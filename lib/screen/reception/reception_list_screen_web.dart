@@ -51,19 +51,11 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
   }
 
   DateTime _pickCreatedAt(Map<String, dynamic> data) {
-    final tsCandidates = [
-      data['createdAtTs'],
-      data['createdAt'],
-      data['reservationDate']
-    ];
+    final tsCandidates = [data['createdAtTs'], data['createdAt'], data['reservationDate']];
     for (final v in tsCandidates) {
       if (v is Timestamp) return v.toDate();
     }
-    final strCandidates = [
-      data['createdAtIso'],
-      data['createdAt'],
-      data['reservationDateTime']
-    ];
+    final strCandidates = [data['createdAtIso'], data['createdAt'], data['reservationDateTime']];
     for (final v in strCandidates) {
       if (v is String && v.trim().isNotEmpty) {
         try {
@@ -89,8 +81,7 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
 // ==========================
   Future<void> _deleteSelectedDocs() async {
     for (final docId in _selectedDocs) {
-      await SoftDeleteService.softDelete(
-          collection: 'receptions', docId: docId);
+      await SoftDeleteService.softDelete(collection: 'receptions', docId: docId);
     }
     setState(() => _selectedDocs.clear());
   }
@@ -130,17 +121,20 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
       childTable: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
             .collection('receptions')
-            .where('isDeleted', isEqualTo: false)
+            .limit(_limit)
             .snapshots(includeMetadataChanges: true),
         builder: (context, snapshot) {
           if (snapshot.hasError) return const Center(child: Text('오류 발생'));
-          if (!snapshot.hasData)
-            return const Center(child: CircularProgressIndicator());
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
 
-          final rawDocs = snapshot.data!.docs.toList();
+          // ✅ Firestore docs 로드
+          final docs = snapshot.data!.docs.where((d) {
+            final data = d.data() as Map<String, dynamic>;
+            return (data['isDeleted'] == true) ? false : true; // true면 제외, null/false면 포함
+          }).toList();
 
-          // 클라이언트 정렬 보강(키 폴백)
-          rawDocs.sort((a, b) {
+          // ✅ 수정(핵심): null(Docs) 정렬 오류 제거 → docs 를 정렬 대상으로 사용
+          docs.sort((a, b) {
             final A = _pickCreatedAt(a.data() as Map<String, dynamic>);
             final B = _pickCreatedAt(b.data() as Map<String, dynamic>);
             return B.compareTo(A);
@@ -151,9 +145,8 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
           // ============================================================
 
           // 검색 필터 (전체)
-          final filteredAll = rawDocs
-              .where((d) => _matchQuery(d.data() as Map<String, dynamic>))
-              .toList();
+          final filteredAll =
+          docs.where((d) => _matchQuery(d.data() as Map<String, dynamic>)).toList();
 
           // 화면 표시용(limit 적용)
           final filtered = filteredAll.take(_limit).toList();
@@ -161,8 +154,7 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
           final total = filteredAll.length;
 
           return DataTable(
-            headingRowColor:
-                MaterialStateColor.resolveWith((_) => Colors.grey[200]!),
+            headingRowColor: MaterialStateColor.resolveWith((_) => Colors.grey[200]!),
             columns: const [
               DataColumn(label: Text('')),
               DataColumn(label: Text('번호')),
@@ -186,10 +178,7 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
               final isSelected = _selectedDocs.contains(doc.id);
               String s(dynamic v) => (v ?? '').toString();
 
-              final rowData = <String, dynamic>{
-                ...data,
-                'id': data['id'] ?? doc.id
-              };
+              final rowData = <String, dynamic>{...data, 'id': data['id'] ?? doc.id};
 
               void goDetail() => widget.onDetailTap?.call(rowData);
 
@@ -199,39 +188,40 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
                   DataCell(
                     Checkbox(
                       value: isSelected,
-                      onChanged: (value) =>
-                          _toggleSelection(doc.id, value ?? false),
+                      onChanged: (value) => _toggleSelection(doc.id, value ?? false),
                     ),
                   ),
                   DataCell(Text('${total - index}'), onTap: goDetail),
                   DataCell(Text(s(data['branch'])), onTap: goDetail),
                   DataCell(Text(s(data['emptyStatus'])), onTap: goDetail),
                   DataCell(
-                      Text(formatTimestamp(data['reservationDate'] ??
-                          data['reservationDateTime'])),
-                      onTap: goDetail),
+                    Text(formatTimestamp(data['reservationDate'] ?? data['reservationDateTime'])),
+                    onTap: goDetail,
+                  ),
                   DataCell(Text(s(data['consultMethod'])), onTap: goDetail),
                   DataCell(
-                      Text(DateFormat('yy-MM-dd HH:mm')
-                          .format(_pickCreatedAt(data))),
-                      onTap: goDetail),
+                    Text(DateFormat('yy-MM-dd HH:mm').format(_pickCreatedAt(data))),
+                    onTap: goDetail,
+                  ),
                   DataCell(
-                      Text(s(data['receptionSource'] ?? data['receptionType'])),
-                      onTap: goDetail),
-                  DataCell(Text(s(data['project'] ?? data['projectName'])),
-                      onTap: goDetail),
-                  DataCell(Text(s(data['address2'] ?? data['addressDetail'])),
-                      onTap: goDetail),
+                    Text(s(data['receptionSource'] ?? data['receptionType'])),
+                    onTap: goDetail,
+                  ),
+                  DataCell(Text(s(data['project'] ?? data['projectName'])), onTap: goDetail),
+                  DataCell(Text(s(data['address2'] ?? data['addressDetail'])), onTap: goDetail),
                   DataCell(Text(s(data['area'])), onTap: goDetail),
                   DataCell(Text(s(data['customerName'])), onTap: goDetail),
                   DataCell(Text(s(data['phone1'])), onTap: goDetail),
                   DataCell(
-                      Text(s(data['managerName'] ??
+                    Text(
+                      s(data['managerName'] ??
                           data['manager'] ??
                           data['assigneeManagerName'] ??
                           data['managerId'] ??
-                          '—')),
-                      onTap: goDetail),
+                          '—'),
+                    ),
+                    onTap: goDetail,
+                  ),
 // ============================================================
 // 수정3차(누적): 접수 리스트 행 '수정' 버튼 공통 버튼(WebCommonButton) 적용
 // ============================================================
