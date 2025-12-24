@@ -11,6 +11,12 @@
 // ✅ 수정4차:
 //   - 수정버튼 제외 클릭 = 상세(onDetailTap)
 //   - 수정버튼만 수정(onEditTap)
+//
+// ✅ 수정5차(이번):
+//   1) 상담 삭제 "실삭제(batch.delete)" 금지 → 소프트삭제로 통일(접수와 동일)
+//   2) limit을 서버에서 먼저 자르면 '배정건'이 뒤에 있을 때 리스트가 비어보일 수 있음
+//      → 서버 limit 제거, 클라이언트에서: 정렬 → 배정필터 → 검색 → take(limit)
+//   3) isDeleted 필드가 null인 문서도 노출되도록 처리(null/false=표시, true=숨김)
 // ===================================================================
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -154,14 +160,22 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
     });
   }
 
+  // ============================================================
+  // ✅ 수정5차: 실삭제 금지 → 소프트삭제로 통일(접수와 동일)
+  // ============================================================
   Future<void> _deleteSelectedDocs() async {
-    final batch = FirebaseFirestore.instance.batch();
-    final col = FirebaseFirestore.instance.collection(kCollection);
     for (final docId in _selectedDocs) {
-      batch.delete(col.doc(docId));
+      await SoftDeleteService.softDelete(
+        collection: kCollection,
+        docId: docId,
+      );
     }
-    await batch.commit();
     setState(() => _selectedDocs.clear());
+  }
+
+  bool _notDeleted(Map<String, dynamic> data) {
+    // ✅ 수정5차: isDeleted == true 만 숨김, null/false는 표시
+    return (data['isDeleted'] == true) ? false : true;
   }
 
   @override
@@ -178,29 +192,36 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
       onRegisterTap: null,
 
       childTable: StreamBuilder<QuerySnapshot>(
+        // ✅ 수정5차: 서버 limit 제거(배정건이 뒤에 있어도 항상 잡히게)
         stream: FirebaseFirestore.instance
             .collection(kCollection)
-            .where('isDeleted', isEqualTo: false)
-            .limit(_limit)
             .snapshots(includeMetadataChanges: true),
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text('오류 발생: ${snapshot.error}'));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
 
-          final docs = snapshot.data!.docs.toList();
+          final raw = snapshot.data!.docs.toList();
 
-          docs.sort((a, b) {
+          // ✅ 수정5차: isDeleted 필터(클라)
+          final visible = raw.where((d) => _notDeleted(d.data() as Map<String, dynamic>)).toList();
+
+          // ✅ 수정5차: createdAt 기준 내림차순 정렬(클라)
+          visible.sort((a, b) {
             final A = _pickCreatedAt(a.data() as Map<String, dynamic>);
             final B = _pickCreatedAt(b.data() as Map<String, dynamic>);
             return B.compareTo(A);
           });
 
-          final assigned = docs
+          // ✅ 배정건만
+          final assignedAll = visible
               .where((d) => _isAssigned(d.data() as Map<String, dynamic>))
               .where((d) => _matchQuery(d.data() as Map<String, dynamic>))
               .toList();
 
-          final total = assigned.length;
+          final total = assignedAll.length;
+
+          // ✅ 수정5차: 화면 표시용 limit 적용(클라)
+          final assigned = assignedAll.take(_limit).toList();
 
           if (assigned.isEmpty) {
             return const Center(child: Text('표시할 상담(배정) 데이터가 없습니다.'));
