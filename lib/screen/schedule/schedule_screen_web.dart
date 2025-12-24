@@ -1,9 +1,11 @@
 // lib/screen/schedule/schedule_screen_web.dart
 // ===================================================================
 // 통합일정 (Web)
-// - 수정1차: UI 1차 구현(좌측 필터 + 월 캘린더 보드형 그리드)
-// - 데이터A: Firestore 기존 컬렉션 기반(1차는 receptions에서 "표시" 위주)
-// - 목표A: 스크린샷과 같은 다크톤 보드 캘린더 레이아웃 재현
+// - 수정1차: 다크톤 보드 캘린더 UI
+// - 수정2차(누적):
+//   1) 라이트(화이트) 모드로 전체 전환
+//   2) BOTTOM OVERFLOWED 해결(세로 높이 제약 적용)
+//   3) 더미 일정 기본 비활성(실제 Firestore 데이터만 표시)
 // ===================================================================
 
 import 'dart:math' as math;
@@ -22,8 +24,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   // ===========================
   // 수정1차: 좌측 필터 상태
   // ===========================
-  String _roleTab = '전체';   // 전체/미팅/시공/디자이너/지원
-  String _spaceTab = '전체';  // 전체/주거/상업
+  String _roleTab = '전체'; // 전체/미팅/시공/디자이너/지원
+  String _spaceTab = '전체'; // 전체/주거/상업
   String _branchTab = '전체'; // 전체/수성/월성
 
   bool _foldProject = false;
@@ -36,16 +38,22 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month, 1);
 
   // ===========================
-  // 수정1차: 다크 테마 컬러
+  // ✅ 수정2차: 라이트(화이트) 테마 컬러
   // ===========================
-  static const Color _bg = Color(0xFF1E1F21);
-  static const Color _panel = Color(0xFF242628);
-  static const Color _line = Color(0xFF34373A);
-  static const Color _text = Color(0xFFEDEDED);
-  static const Color _muted = Color(0xFFB9B9B9);
-  static const Color _accent = Color(0xFF2DD4BF);
-  static const Color _chip = Color(0xFF2A2C2F);
-  static const Color _cellBg = Color(0xFF1C1D1F);
+  static const Color _bg = Color(0xFFF5F7FA); // 전체 배경
+  static const Color _panel = Color(0xFFFFFFFF); // 좌측 패널/카드 배경
+  static const Color _line = Color(0xFFE5E7EB); // 보더
+  static const Color _text = Color(0xFF111827); // 본문 텍스트
+  static const Color _muted = Color(0xFF6B7280); // 보조 텍스트
+  static const Color _accent = Color(0xFF7C4DFF); // 포인트(보라)
+  static const Color _chip = Color(0xFFF3F4F6); // 선택칩 배경
+  static const Color _cellBg = Color(0xFFFFFFFF); // 캘린더 셀 배경
+  static const Color _headerBg = Color(0xFFF9FAFB); // 요일/상단 바
+
+  // ===========================
+  // ✅ 수정2차: 더미 일정 표시 여부(기본 false)
+  // ===========================
+  final bool _useDummy = false;
 
   // ===========================
   // 데이터 유틸
@@ -53,14 +61,14 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   String s(dynamic v) => (v ?? '').toString();
 
   Color _parseHex(String? hex) {
-    if (hex == null) return Colors.white30;
+    if (hex == null) return Colors.black26;
     final h = hex.trim();
-    if (h.isEmpty) return Colors.white30;
+    if (h.isEmpty) return Colors.black26;
     try {
       final v = h.startsWith('#') ? h.replaceFirst('#', '0xff') : '0xff$h';
       return Color(int.parse(v));
     } catch (_) {
-      return Colors.white30;
+      return Colors.black26;
     }
   }
 
@@ -108,7 +116,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   }
 
   Color _eventDotColor(Map<String, dynamic> d) {
-    final hex = (d['managerColor'] ?? d['color'] ?? d['assignedManagerColor'])?.toString();
+    final hex = (d['managerColor'] ?? d['color'] ?? d['assignedManagerColor'])
+        ?.toString();
     return _parseHex(hex);
   }
 
@@ -119,13 +128,16 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     final first = DateTime(month.year, month.month, 1);
     final weekday = first.weekday % 7; // Sun=0
     final start = first.subtract(Duration(days: weekday));
-    return List.generate(42, (i) => DateTime(start.year, start.month, start.day + i));
+    return List.generate(
+        42, (i) => DateTime(start.year, start.month, start.day + i));
   }
 
   bool _inMonth(DateTime d) => d.month == _month.month && d.year == _month.year;
 
-  void _prevMonth() => setState(() => _month = DateTime(_month.year, _month.month - 1, 1));
-  void _nextMonth() => setState(() => _month = DateTime(_month.year, _month.month + 1, 1));
+  void _prevMonth() =>
+      setState(() => _month = DateTime(_month.year, _month.month - 1, 1));
+  void _nextMonth() =>
+      setState(() => _month = DateTime(_month.year, _month.month + 1, 1));
   void _today() {
     final now = DateTime.now();
     setState(() => _month = DateTime(now.year, now.month, 1));
@@ -157,7 +169,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     );
   }
 
-  Widget _segRow(List<String> items, String selected, ValueChanged<String> onTap) {
+  Widget _segRow(
+      List<String> items, String selected, ValueChanged<String> onTap) {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -178,7 +191,9 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
         ),
         child: Row(
           children: [
-            Text(title, style: const TextStyle(color: _text, fontWeight: FontWeight.w800)),
+            Text(title,
+                style:
+                    const TextStyle(color: _text, fontWeight: FontWeight.w800)),
             const Spacer(),
             Icon(folded ? Icons.add : Icons.remove, color: _muted, size: 18),
           ],
@@ -192,7 +207,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF202225),
+        color: _panel,
         border: Border.all(color: _line),
         borderRadius: BorderRadius.circular(8),
       ),
@@ -211,71 +226,78 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('통합일정', style: TextStyle(color: _text, fontSize: 18, fontWeight: FontWeight.w900)),
+          const Text('통합일정',
+              style: TextStyle(
+                  color: _text, fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 12),
-
-          _segRow(const ['전체', '미팅', '시공', '디자이너', '지원'], _roleTab, (v) => _roleTab = v),
+          _segRow(const ['전체', '미팅', '시공', '디자이너', '지원'], _roleTab,
+              (v) => _roleTab = v),
           const SizedBox(height: 12),
-
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF202225),
+              color: _panel,
               border: Border.all(color: _line),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('공간', style: TextStyle(color: _muted, fontWeight: FontWeight.w700)),
+                const Text('공간',
+                    style:
+                        TextStyle(color: _muted, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                _segRow(const ['전체', '주거', '상업'], _spaceTab, (v) => _spaceTab = v),
+                _segRow(
+                    const ['전체', '주거', '상업'], _spaceTab, (v) => _spaceTab = v),
                 const SizedBox(height: 10),
-                const Text('지점', style: TextStyle(color: _muted, fontWeight: FontWeight.w700)),
+                const Text('지점',
+                    style:
+                        TextStyle(color: _muted, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                _segRow(const ['전체', '수성', '월성'], _branchTab, (v) => _branchTab = v),
+                _segRow(const ['전체', '수성', '월성'], _branchTab,
+                    (v) => _branchTab = v),
               ],
             ),
           ),
-
           const SizedBox(height: 12),
-
-          _foldHeader('프로젝트', _foldProject, () => setState(() => _foldProject = !_foldProject)),
+          _foldHeader('프로젝트', _foldProject,
+              () => setState(() => _foldProject = !_foldProject)),
           if (!_foldProject) ...[
             const SizedBox(height: 8),
             _miniListPlaceholder('프로젝트 항목(2차)'),
           ],
           const SizedBox(height: 10),
-
-          _foldHeader('매니저', _foldManager, () => setState(() => _foldManager = !_foldManager)),
+          _foldHeader('매니저', _foldManager,
+              () => setState(() => _foldManager = !_foldManager)),
           if (!_foldManager) ...[
             const SizedBox(height: 8),
             _miniListPlaceholder('매니저 항목(2차)'),
           ],
           const SizedBox(height: 10),
-
-          _foldHeader('공용', _foldCommon, () => setState(() => _foldCommon = !_foldCommon)),
+          _foldHeader('공용', _foldCommon,
+              () => setState(() => _foldCommon = !_foldCommon)),
           if (!_foldCommon) ...[
             const SizedBox(height: 8),
             _miniListPlaceholder('공용 항목(2차)'),
           ],
-
           const SizedBox(height: 12),
-
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF202225),
+              color: _panel,
               border: Border.all(color: _line),
               borderRadius: BorderRadius.circular(8),
             ),
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('오늘상담', style: TextStyle(color: _text, fontWeight: FontWeight.w900)),
+                Text('오늘상담',
+                    style:
+                        TextStyle(color: _text, fontWeight: FontWeight.w900)),
                 SizedBox(height: 8),
-                Text('• (수정1차) 오늘 목록은 2차에서 연결합니다.', style: TextStyle(color: _muted)),
+                Text('• (수정2차) 오늘 목록은 2차에서 연결합니다.',
+                    style: TextStyle(color: _muted)),
               ],
             ),
           ),
@@ -294,7 +316,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
         width: 34,
         height: 30,
         decoration: BoxDecoration(
-          color: const Color(0xFF202225),
+          color: _headerBg,
           border: Border.all(color: _line),
           borderRadius: BorderRadius.circular(6),
         ),
@@ -310,12 +332,32 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
         height: 30,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFF202225),
+          color: _headerBg,
+          border: Border.all(color: _line),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: const Center(
+          child: Text('', style: TextStyle()),
+        ),
+      ),
+    );
+  }
+
+  Widget _pillBtnText(String text, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: _headerBg,
           border: Border.all(color: _line),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Center(
-          child: Text(text, style: const TextStyle(color: _muted, fontWeight: FontWeight.w700, fontSize: 12)),
+          child: Text(text,
+              style: const TextStyle(
+                  color: _muted, fontWeight: FontWeight.w700, fontSize: 12)),
         ),
       ),
     );
@@ -327,7 +369,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       margin: const EdgeInsets.only(left: 6),
       decoration: BoxDecoration(
-        color: active ? _chip : const Color(0xFF202225),
+        color: active ? _chip : _headerBg,
         border: Border.all(color: active ? _accent : _line),
         borderRadius: BorderRadius.circular(6),
       ),
@@ -354,14 +396,12 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
           const SizedBox(width: 6),
           _iconBtn(Icons.chevron_right, _nextMonth),
           const SizedBox(width: 10),
-          _pillBtn('오늘', _today),
-
+          _pillBtnText('오늘', _today),
           const Spacer(),
-
-          Text(title, style: const TextStyle(color: _text, fontSize: 20, fontWeight: FontWeight.w900)),
-
+          Text(title,
+              style: const TextStyle(
+                  color: _text, fontSize: 20, fontWeight: FontWeight.w900)),
           const Spacer(),
-
           Row(
             children: [
               _toggle('월', true),
@@ -379,7 +419,10 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     return Container(
       width: 12,
       height: 12,
-      decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Colors.black26)),
+      decoration: BoxDecoration(
+          color: c,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.black12)),
     );
   }
 
@@ -389,7 +432,9 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
       children: [
         _legendDot(dot),
         const SizedBox(width: 6),
-        Text(text, style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w600)),
+        Text(text,
+            style: const TextStyle(
+                color: _muted, fontSize: 12, fontWeight: FontWeight.w600)),
       ],
     );
   }
@@ -401,7 +446,9 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            const Text('※ 시공항목 체크여부 확인:', style: TextStyle(color: _muted, fontWeight: FontWeight.w700, fontSize: 12)),
+            const Text('※ 시공항목 체크여부 확인:',
+                style: TextStyle(
+                    color: _muted, fontWeight: FontWeight.w700, fontSize: 12)),
             const SizedBox(width: 12),
             _legendItem(const Color(0xFF6B7280), '아직 체크 안함'),
             const SizedBox(width: 10),
@@ -428,15 +475,21 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   Widget _weekdayHeader() {
     const days = ['일', '월', '화', '수', '목', '금', '토'];
     return Container(
-      decoration: BoxDecoration(color: const Color(0xFF202225), border: Border.all(color: _line)),
+      decoration:
+          BoxDecoration(color: _headerBg, border: Border.all(color: _line)),
       child: Row(
         children: List.generate(7, (i) {
           return Expanded(
             child: Container(
               height: 34,
               alignment: Alignment.center,
-              decoration: BoxDecoration(border: Border(right: BorderSide(color: i == 6 ? Colors.transparent : _line))),
-              child: Text(days[i], style: const TextStyle(color: _muted, fontWeight: FontWeight.w800)),
+              decoration: BoxDecoration(
+                  border: Border(
+                      right: BorderSide(
+                          color: i == 6 ? Colors.transparent : _line))),
+              child: Text(days[i],
+                  style: const TextStyle(
+                      color: _muted, fontWeight: FontWeight.w800)),
             ),
           );
         }),
@@ -445,6 +498,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   }
 
   List<_ScheduleItem> _dummyItemsForDay(DateTime day) {
+    if (!_useDummy) return const [];
     if (!_inMonth(day)) return const [];
     if (day.day % 11 != 0) return const [];
     return [
@@ -467,11 +521,20 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     for (final doc in docs) {
       final d = (doc.data() as Map<String, dynamic>);
       final dt = _pickEventDate(d);
+
+      debugPrint('[SCHEDULE] doc=${doc.id} dt=$dt '
+          'reservationDateTime=${d['reservationDateTime']} '
+          'consultReservedAt=${d['consultReservedAt']} '
+          'reservedAt=${d['reservedAt']} '
+          'scheduleAt=${d['scheduleAt']} '
+          'consultationAt=${d['consultationAt']}');
+
       if (dt == null) continue;
 
       // 수정1차: 필터는 "필드가 있을 때만" 보수적으로 적용
       if (_roleTab != '전체') {
-        final roleGuess = s(d['scheduleType'] ?? d['roleType'] ?? d['category']);
+        final roleGuess =
+            s(d['scheduleType'] ?? d['roleType'] ?? d['category']);
         if (roleGuess.isNotEmpty && !roleGuess.contains(_roleTab)) continue;
       }
       if (_spaceTab != '전체') {
@@ -497,7 +560,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   Map<String, List<_ScheduleItem>> _groupByDay(List<_ScheduleItem> items) {
     final map = <String, List<_ScheduleItem>>{};
     for (final it in items) {
-      final key = DateFormat('yyyy-MM-dd').format(DateTime(it.when.year, it.when.month, it.when.day));
+      final key = DateFormat('yyyy-MM-dd')
+          .format(DateTime(it.when.year, it.when.month, it.when.day));
       map.putIfAbsent(key, () => []);
       map[key]!.add(it);
     }
@@ -533,10 +597,10 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   Widget _calendarGrid(AsyncSnapshot<QuerySnapshot> snap) {
     final cells = _buildMonthCells(_month);
 
-    final firestoreItems = snap.hasData ? _mapDocsToItems(snap.data!.docs) : <_ScheduleItem>[];
+    final firestoreItems =
+        snap.hasData ? _mapDocsToItems(snap.data!.docs) : <_ScheduleItem>[];
     final allItems = <_ScheduleItem>[
       ...firestoreItems,
-      ...cells.expand(_dummyItemsForDay),
     ];
     final byDay = _groupByDay(allItems);
 
@@ -547,57 +611,64 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
           child: Column(
             children: List.generate(6, (week) {
               final rowDays = cells.sublist(week * 7, week * 7 + 7);
-              return Row(
-                children: rowDays.map((day) {
-                  final key = DateFormat('yyyy-MM-dd').format(day);
-                  final list = byDay[key] ?? const <_ScheduleItem>[];
-                  final dim = _inMonth(day) ? 1.0 : 0.45;
 
-                  return Expanded(
-                    child: Container(
-                      height: 155,
-                      decoration: BoxDecoration(
-                        color: _cellBg,
-                        border: Border(
-                          right: BorderSide(color: _line),
-                          bottom: BorderSide(color: _line),
+              return Expanded(
+                // ✅ 수정4차: 6주를 남은 높이에 균등 분배 (오버플로우 해결)
+                child: Row(
+                  children: rowDays.map((day) {
+                    final key = DateFormat('yyyy-MM-dd').format(day);
+                    final list = byDay[key] ?? const <_ScheduleItem>[];
+                    final dim = _inMonth(day) ? 1.0 : 0.45;
+
+                    return Expanded(
+                      child: Container(
+                        // ✅ 수정4차: 고정 height 제거
+                        decoration: BoxDecoration(
+                          color: _cellBg,
+                          border: Border(
+                            right: BorderSide(color: _line),
+                            bottom: BorderSide(color: _line),
+                          ),
                         ),
-                      ),
-                      child: Opacity(
-                        opacity: dim,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    '${day.day}',
-                                    style: TextStyle(
-                                      color: _inMonth(day) ? _text : _muted,
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 12,
+                        child: Opacity(
+                          opacity: dim,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(
+                                      '${day.day}',
+                                      style: TextStyle(
+                                        color: _inMonth(day) ? _text : _muted,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 12,
+                                      ),
                                     ),
-                                  ),
-                                  const Spacer(),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Expanded(
-                                child: ListView.builder(
-                                  itemCount: list.length,
-                                  padding: EdgeInsets.zero,
-                                  itemBuilder: (context, i) => _scheduleLine(list[i]),
+                                    const Spacer(),
+                                  ],
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 6),
+
+                                // ✅ 수정4차: 셀 내부 리스트가 높이를 넘지 않도록 Expanded + ListView
+                                Expanded(
+                                  child: ListView.builder(
+                                    itemCount: list.length,
+                                    padding: EdgeInsets.zero,
+                                    itemBuilder: (context, i) =>
+                                        _scheduleLine(list[i]),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                }).toList(),
+                    );
+                  }).toList(),
+                ),
               );
             }),
           ),
@@ -619,13 +690,12 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                 _topHeader(),
                 _legendRow(),
                 const Divider(height: 1, color: _line),
-
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xFF202225),
+                        color: _panel,
                         border: Border.all(color: _line),
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -646,17 +716,21 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                             );
                           }
                           if (!snap.hasData) {
-                            return const Center(child: CircularProgressIndicator());
+                            return const Center(
+                                child: CircularProgressIndicator());
                           }
 
-                          // 수정1차: 가로 폭은 화면에 맞추되, 셀이 너무 좁아지지 않게 최소폭 적용
+                          // ✅ 수정2차: 세로 높이 제약을 걸어 Expanded(unbounded height)로 인한 overflow 제거
                           return LayoutBuilder(
                             builder: (context, constraints) {
-                              final minW = math.max(980.0, constraints.maxWidth);
+                              final minW =
+                                  math.max(980.0, constraints.maxWidth);
                               return SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: SizedBox(
                                   width: minW,
+                                  height:
+                                      constraints.maxHeight, // ✅ 핵심: 세로 높이 고정
                                   child: _calendarGrid(snap),
                                 ),
                               );
