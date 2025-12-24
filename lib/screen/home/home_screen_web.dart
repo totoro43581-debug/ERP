@@ -1,13 +1,9 @@
 // lib/screen/home/home_screen_web.dart
 // ============================================================
-// HomeScreenWeb — 수정1차
-// - 상담 탭 강제 경로 고정: _ForceConsultation 사용 (임시 4px 보라색 바 표시)
-// - v2, 새 파일 없이 기존 ConsultationListScreenWeb 그대로 사용
-//
-// HomeScreenWeb — ✅ 수정2차
-// - 상담 상세(detail) 서브상태 추가
-// - 상담 상세 화면은 접수 상세(ReceptionDetailScreenWeb) 재사용(= 동일 UI 확정)
-// - ConsultationListScreenWeb → onDetailTap 콜백을 받아 HomeScreenWeb 상태로 제어
+// HomeScreenWeb — 수정1차(복구)
+// - HomeScreenWeb 클래스 누락 문제 복구(빌드 에러 해결)
+// - 통합일정 메뉴 연결(case 4) 포함
+// - 기존 상담 강제 경로(_ForceConsultation) 유지
 // ============================================================
 
 import 'package:flutter/material.dart';
@@ -21,16 +17,14 @@ import 'package:hoho/screen/reception/reception_register_screen_web.dart';
 import 'package:hoho/screen/reception/reception_detail_screen_web.dart';
 import 'package:hoho/screen/reception/reception_timeline_screen_web.dart';
 
-// 상담 (기존 파일 그대로)
+// 상담
 import 'package:hoho/screen/consultation/consultation_list_screen_web.dart';
-import 'package:hoho/screen/consultation/consultation_edit_screen_web.dart';
 
-// 설정 + 사용자 리스트
-//import 'package:hoho/screen/setting/setting_screen_web.dart';
+// 사용자
 import 'package:hoho/screen/setting/user_list_screen_web.dart';
 import 'package:hoho/screen/setting/user_edit_screen_web.dart';
 
-// 삭제 + 휴지통
+// 휴지통
 import 'package:hoho/screen/common/recycle_bin_screen_web.dart';
 
 // 통합일정
@@ -44,8 +38,8 @@ class HomeScreenWeb extends StatefulWidget {
 }
 
 class _HomeScreenWebState extends State<HomeScreenWeb> {
-  int _selectedIndex = 0; // 0=접수, 1=상담, ...
-  int? _popupIndex; // 99=설정, 98=사용자
+  int _selectedIndex = 0; // 0=접수, 1=상담, 2=견적, 3=프로젝트, 4=통합일정 ...
+  int? _popupIndex; // 98=사용자, 97=휴지통
   String _userName = '사용자';
 
   // 접수 서브상태
@@ -54,9 +48,9 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   Map<String, dynamic>? _selectedReceptionData;
 
   // 상담 서브상태
-  String _consultationSubScreen = 'list'; // 'list' | 'detail' | 'edit'   ✅ 수정2차
+  String _consultationSubScreen = 'list'; // 'list' | 'detail' | 'edit'
   String? _selectedConsultationId;
-  Map<String, dynamic>? _selectedConsultationData; // ✅ 수정2차: 상담 상세에 넘길 rowData
+  Map<String, dynamic>? _selectedConsultationData;
 
   // 사용자 서브상태
   String _userSubScreen = 'list';
@@ -92,6 +86,11 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     }
   }
 
+  String _displayUserName(String? v) {
+    if (v == null || v.isEmpty) return '사용자';
+    return v.endsWith('님') ? v : '$v님';
+  }
+
   Widget _buildTopBar() {
     return Container(
       height: 64,
@@ -122,17 +121,12 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     );
   }
 
-  String _displayUserName(String? v) {
-    if (v == null || v.isEmpty) return '사용자';
-    return v.endsWith('님') ? v : '$v님';
-  }
-
   Widget _buildPopupMenu() {
     return PopupMenuButton<int>(
       icon: const Icon(Icons.settings, color: Colors.white),
       onSelected: (value) {
         if (value == 1) {
-          _onPopupTap(98); // 사용자 리스트
+          _onPopupTap(98); // 사용자
         } else if (value == 2) {
           _onPopupTap(97); // 휴지통
         } else if (value == 3) {
@@ -161,7 +155,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: List.generate(_menuItems.length, (index) {
-          final isSelected = _selectedIndex == index;
+          final isSelected = _selectedIndex == index && _popupIndex == null;
           return GestureDetector(
             onTap: () => _onMenuTap(index),
             child: Container(
@@ -191,6 +185,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     setState(() {
       _selectedIndex = index;
       _popupIndex = null;
+
       if (index == 0) {
         _receptionSubScreen = 'list';
         _selectedReceptionId = null;
@@ -198,7 +193,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       } else if (index == 1) {
         _consultationSubScreen = 'list';
         _selectedConsultationId = null;
-        _selectedConsultationData = null; // ✅ 수정2차
+        _selectedConsultationData = null;
       }
     });
   }
@@ -211,21 +206,16 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   }
 
   Widget _buildContent() {
-    // ====== 수정1차: 상담 탭이면 경로를 강제로 고정 (_ForceConsultation) ======
+    // ===== 상담 탭(강제 라우팅 유지) =====
     if (_popupIndex == null && _selectedIndex == 1) {
       return _ForceConsultation(
-        // ✅ 수정2차: list/detail/edit 모두 이 위젯에서 제어
         mode: _consultationSubScreen,
-
-        // 리스트에서 "수정" 버튼 눌렀을 때
         onEditTap: (id) {
           setState(() {
             _selectedConsultationId = id;
             _consultationSubScreen = 'edit';
           });
         },
-
-        // ✅ 수정2차: 리스트에서 "상담상세" 진입(행 클릭 or 상세 버튼)
         onDetailTap: (rowData) {
           setState(() {
             _selectedConsultationData = rowData;
@@ -233,27 +223,22 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
             _consultationSubScreen = 'detail';
           });
         },
-
-        // 편집 모드로 진입 시 기존 편집 화면 그대로 사용
         editBuilder: () {
           if (_selectedConsultationId == null) {
             setState(() => _consultationSubScreen = 'list');
             return const SizedBox.shrink();
           }
-          // ✅ 기존 유지: 편집 화면은 ReceptionRegisterScreenWeb 재사용 중
           return ReceptionRegisterScreenWeb(
             editingDocId: _selectedConsultationId!,
             onCancel: () {
               setState(() {
                 _consultationSubScreen = 'list';
                 _selectedConsultationId = null;
-                _selectedConsultationData = null; // ✅ 수정2차
+                _selectedConsultationData = null;
               });
             },
           );
         },
-
-        // ✅ 수정2차: 상세 모드(접수 상세 UI 그대로 재사용)
         detailBuilder: () {
           if (_selectedConsultationData == null) {
             setState(() => _consultationSubScreen = 'list');
@@ -274,21 +259,13 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
                 _consultationSubScreen = 'edit';
               });
             },
-            onTimeline: (detailData) {
-              // ✅ 상담 상세에서도 타임라인은 동일 흐름 유지(원하시면 상담에서는 막을 수도 있음)
-              setState(() {
-                _selectedConsultationData = detailData;
-                // 접수 흐름과 동일하게 timeline로 보내려면 상담쪽에 timeline 서브상태가 필요하지만,
-                // 지금은 "상담 상세 = 접수 상세 동일" 요구라서 그대로 유지합니다.
-                // 필요 시 다음 수정차에서 상담 timeline 분리/차단 처리하겠습니다.
-              });
-            },
+            onTimeline: (_) {},
           );
         },
       );
     }
-    // =====================================================================
 
+    // ===== 팝업: 사용자 =====
     if (_popupIndex == 98) {
       if (_userSubScreen == 'edit' && _selectedUserId != null) {
         return UserEditScreenWeb(
@@ -318,6 +295,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       );
     }
 
+    // ===== 팝업: 휴지통 =====
     if (_popupIndex == 97) {
       return RecycleBinScreenWeb(
         onBack: () {
@@ -329,11 +307,12 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       );
     }
 
+    // ===== 메인 메뉴 =====
     switch (_selectedIndex) {
       case 0:
         return _buildReceptionContent();
 
-    // ✅ 수정1차: 통합일정 연결 (menu index = 4)
+    // ✅ 수정1차: 통합일정 연결
       case 4:
         return const ScheduleScreenWeb();
 
@@ -399,16 +378,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         }
         return ReceptionTimelineScreenWeb(
           data: _selectedReceptionData!,
-          onBack: () {
-            setState(() {
-              _receptionSubScreen = 'detail';
-            });
-          },
-          onDetail: () {
-            setState(() {
-              _receptionSubScreen = 'detail';
-            });
-          },
+          onBack: () => setState(() => _receptionSubScreen = 'detail'),
+          onDetail: () => setState(() => _receptionSubScreen = 'detail'),
         );
       case 'list':
       default:
@@ -465,24 +436,15 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 }
 
 // ============================================================
-// 상담 강제 경로 위젯 (수정1차)
-// - mode == 'edit' 이면 편집화면 표시, 그 외엔 새 리스트 표시
-// - 상단 4px 보라색 바가 보이면 "상담 경로가 이 위젯으로 바뀐 것"이 확정
-//   확인 후 Container(height:4, ...) 줄은 삭제하셔도 됩니다.
-//
-// ✅ 수정2차
-// - mode == 'detail' 추가
-// - detailBuilder / onDetailTap 추가
+// 상담 강제 경로 위젯
 // ============================================================
 class _ForceConsultation extends StatelessWidget {
-  final String mode; // 'list' | 'detail' | 'edit' ✅ 수정2차
+  final String mode; // 'list' | 'detail' | 'edit'
   final VoidCallback? onRegisterTap;
   final void Function(String id)? onEditTap;
-
-  // ✅ 수정2차
   final void Function(Map<String, dynamic> rowData)? onDetailTap;
-  final Widget Function()? detailBuilder;
 
+  final Widget Function()? detailBuilder;
   final Widget Function()? editBuilder;
 
   const _ForceConsultation({
@@ -496,26 +458,13 @@ class _ForceConsultation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (mode == 'edit' && editBuilder != null) {
-      return editBuilder!.call();
-    }
-    if (mode == 'detail' && detailBuilder != null) {
-      return detailBuilder!.call();
-    }
+    if (mode == 'edit' && editBuilder != null) return editBuilder!.call();
+    if (mode == 'detail' && detailBuilder != null) return detailBuilder!.call();
 
-    return Column(
-      children: [
-        // ==== 임시 확인 바 (보이면 새 경로가 맞음) ====
-        // Container(height: 4, color: const Color(0xFF7C4DFF)), // 확인 후 삭제 가능
-        Expanded(
-          child: ConsultationListScreenWeb(
-            onRegisterTap: onRegisterTap,
-            onEditTap: onEditTap,
-            // ✅ 수정2차: 상담리스트에서 "상담상세"로 들어갈 콜백
-            onDetailTap: onDetailTap,
-          ),
-        ),
-      ],
+    return ConsultationListScreenWeb(
+      onRegisterTap: onRegisterTap,
+      onEditTap: onEditTap,
+      onDetailTap: onDetailTap,
     );
   }
 }
