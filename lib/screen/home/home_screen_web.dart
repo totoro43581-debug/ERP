@@ -4,6 +4,12 @@
 // - HomeScreenWeb 클래스 누락 문제 복구(빌드 에러 해결)
 // - 통합일정 메뉴 연결(case 4) 포함
 // - 기존 상담 강제 경로(_ForceConsultation) 유지
+//
+// ✅ 수정2차(통합일정 상세 연결)
+// - 통합일정(ScheduleScreenWeb)에서 일정 클릭 시 receptionId(docId) 전달
+// - HomeScreenWeb이 receptions/docId를 조회하여 data 생성
+// - ReceptionDetailScreenWeb(data, onBack...)를 메인 컨텐츠 영역에 렌더링
+// - "호출부 시그니처 불일치" 에러 근본 해결
 // ============================================================
 
 import 'package:flutter/material.dart';
@@ -55,6 +61,11 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   // 사용자 서브상태
   String _userSubScreen = 'list';
   String? _selectedUserId;
+
+  // ✅ 수정2차: 통합일정 서브상태
+  String _scheduleSubScreen = 'calendar'; // 'calendar' | 'detail'
+  String? _selectedScheduleReceptionId;
+  Map<String, dynamic>? _selectedScheduleReceptionData;
 
   final List<String> _menuItems = const [
     '접수',
@@ -194,6 +205,11 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         _consultationSubScreen = 'list';
         _selectedConsultationId = null;
         _selectedConsultationData = null;
+      } else if (index == 4) {
+        // ✅ 수정2차: 통합일정 탭 진입 시 초기화
+        _scheduleSubScreen = 'calendar';
+        _selectedScheduleReceptionId = null;
+        _selectedScheduleReceptionData = null;
       }
     });
   }
@@ -203,6 +219,28 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       _popupIndex = index;
       _selectedIndex = -1;
     });
+  }
+
+  // ✅ 수정2차: 통합일정에서 클릭된 receptionId → doc 조회 → 상세(data) 렌더링
+  Future<void> _openScheduleReceptionDetail(String receptionId) async {
+    try {
+      final doc = await FirebaseFirestore.instance.collection('receptions').doc(receptionId).get();
+      if (!doc.exists) return;
+
+      final data = doc.data() ?? <String, dynamic>{};
+
+      // ✅ 리스트/상세에서 쓰는 패턴과 동일: data에 id를 포함시켜주는 것이 안전
+      data['id'] = doc.id;
+
+      if (!mounted) return;
+      setState(() {
+        _selectedScheduleReceptionId = receptionId;
+        _selectedScheduleReceptionData = data;
+        _scheduleSubScreen = 'detail';
+      });
+    } catch (_) {
+      // 필요 시 스낵바 처리 가능(현 단계는 조용히)
+    }
   }
 
   Widget _buildContent() {
@@ -313,8 +351,46 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         return _buildReceptionContent();
 
     // ✅ 수정1차: 통합일정 연결
+    // ✅ 수정2차: 통합일정 상세 연결 (calendar/detail)
       case 4:
-        return const ScheduleScreenWeb();
+        if (_scheduleSubScreen == 'detail') {
+          if (_selectedScheduleReceptionData == null) {
+            // 방어 로직
+            setState(() => _scheduleSubScreen = 'calendar');
+            return const SizedBox.shrink();
+          }
+          return ReceptionDetailScreenWeb(
+            data: _selectedScheduleReceptionData!,
+            onBack: () {
+              setState(() {
+                _scheduleSubScreen = 'calendar';
+                _selectedScheduleReceptionId = null;
+                _selectedScheduleReceptionData = null;
+              });
+            },
+            onEdit: (id) {
+              // 통합일정에서 상세 → 수정까지 연결하고 싶으면 여기에서 접수 edit로 넘기는 방식도 가능
+              setState(() {
+                _selectedReceptionId = id;
+                _receptionSubScreen = 'edit';
+                _selectedIndex = 0; // 접수 탭으로 이동
+              });
+            },
+            onTimeline: (detailData) {
+              setState(() {
+                _selectedReceptionData = detailData;
+                _receptionSubScreen = 'timeline';
+                _selectedIndex = 0; // 접수 탭으로 이동(타임라인은 접수 흐름)
+              });
+            },
+          );
+        }
+
+        // calendar 모드
+        return ScheduleScreenWeb(
+          // ✅ 수정2차: 일정 클릭 시 docId 전달받기
+          onOpenDetail: (receptionId) => _openScheduleReceptionDetail(receptionId),
+        );
 
       default:
         final safe = (_selectedIndex >= 0 && _selectedIndex < _menuItems.length) ? _menuItems[_selectedIndex] : '';
