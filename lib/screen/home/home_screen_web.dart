@@ -44,30 +44,14 @@ class HomeScreenWeb extends StatefulWidget {
 }
 
 class _HomeScreenWebState extends State<HomeScreenWeb> {
-  int _selectedIndex = 0; // 0=접수, 1=상담, 2=견적, 3=프로젝트, 4=통합일정 ...
-  int? _popupIndex; // 98=사용자, 97=휴지통
-  String _userName = '사용자';
+  // =========================
+  // 수정1차/2차 기능 유지 + 코드 경량화
+  // - UI/상태 흐름 동일
+  // - 중복 setState/중복 분기 최소화
+  // =========================
 
-  // 접수 서브상태
-  String _receptionSubScreen = 'list';
-  String? _selectedReceptionId;
-  Map<String, dynamic>? _selectedReceptionData;
-
-  // 상담 서브상태
-  String _consultationSubScreen = 'list'; // 'list' | 'detail' | 'edit'
-  String? _selectedConsultationId;
-  Map<String, dynamic>? _selectedConsultationData;
-
-  // 사용자 서브상태
-  String _userSubScreen = 'list';
-  String? _selectedUserId;
-
-  // ✅ 수정2차: 통합일정 서브상태
-  String _scheduleSubScreen = 'calendar'; // 'calendar' | 'detail'
-  String? _selectedScheduleReceptionId;
-  Map<String, dynamic>? _selectedScheduleReceptionData;
-
-  final List<String> _menuItems = const [
+  // 메뉴
+  static const List<String> _menuItems = [
     '접수',
     '상담',
     '견적',
@@ -78,6 +62,28 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     '관리',
   ];
 
+  int _selectedIndex = 0; // 0=접수, 1=상담, 4=통합일정 ...
+  int? _popupIndex; // 98=사용자, 97=휴지통
+  String _userName = '사용자';
+
+  // 접수 서브상태
+  String _receptionSubScreen = 'list'; // list | register | edit | detail | timeline
+  String? _selectedReceptionId;
+  Map<String, dynamic>? _selectedReceptionData;
+
+  // 상담 서브상태
+  String _consultationSubScreen = 'list'; // list | detail | edit
+  String? _selectedConsultationId;
+  Map<String, dynamic>? _selectedConsultationData;
+
+  // 사용자 서브상태
+  String _userSubScreen = 'list'; // list | edit
+  String? _selectedUserId;
+
+  // ✅ 수정2차: 통합일정 서브상태
+  String _scheduleSubScreen = 'calendar'; // calendar | detail
+  Map<String, dynamic>? _selectedScheduleReceptionData;
+
   @override
   void initState() {
     super.initState();
@@ -86,69 +92,44 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
   Future<void> _loadUserName() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
+    if (user == null) return;
+
+    try {
       final snap = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
       final data = snap.data();
-      if (data != null && (data['name'] ?? '').toString().isNotEmpty) {
-        setState(() => _userName = data['name'].toString());
+      if (!mounted) return;
+
+      final name = (data?['name'] ?? '').toString();
+      if (name.isNotEmpty) {
+        setState(() => _userName = name);
       } else {
         setState(() => _userName = (user.email ?? '사용자').split('@').first);
       }
+    } catch (_) {
+      // 실패해도 기본값 유지
     }
   }
 
-  String _displayUserName(String? v) {
-    if (v == null || v.isEmpty) return '사용자';
-    return v.endsWith('님') ? v : '$v님';
-  }
+  String _displayUserName(String v) => v.endsWith('님') ? v : '${v}님';
 
+  // =========================
+  // 상단바/메뉴바 (경량화: 위젯으로 분리했지만 "파일 분리"는 안 함)
+  // =========================
   Widget _buildTopBar() {
-    return Container(
-      height: 64,
-      color: const Color(0xFF2D2B31),
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          const Center(
-            child: Text('호호', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-          ),
-          Positioned(
-            right: 0,
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: Colors.grey[700], borderRadius: BorderRadius.circular(20)),
-                  child: Text(_displayUserName(_userName), style: const TextStyle(color: Colors.white)),
-                ),
-                const SizedBox(width: 8),
-                _buildPopupMenu(),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return _WebTopBar(
+      title: '호호',
+      userName: _displayUserName(_userName),
+      onOpenUsers: () => _onPopupTap(98),
+      onOpenRecycleBin: () => _onPopupTap(97),
+      onLogout: _logout,
     );
   }
 
-  Widget _buildPopupMenu() {
-    return PopupMenuButton<int>(
-      icon: const Icon(Icons.settings, color: Colors.white),
-      onSelected: (value) {
-        if (value == 1) {
-          _onPopupTap(98); // 사용자
-        } else if (value == 2) {
-          _onPopupTap(97); // 휴지통
-        } else if (value == 3) {
-          _logout();
-        }
-      },
-      itemBuilder: (context) => const [
-        PopupMenuItem(value: 1, child: Text('사용자')),
-        PopupMenuItem(value: 2, child: Text('휴지통')),
-        PopupMenuItem(value: 3, child: Text('로그아웃')),
-      ],
+  Widget _buildMenuBar() {
+    return _WebMenuBar(
+      items: _menuItems,
+      selectedIndex: (_popupIndex == null) ? _selectedIndex : -1,
+      onTap: _onMenuTap,
     );
   }
 
@@ -156,40 +137,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('last_route');
     await FirebaseAuth.instance.signOut();
-    if (mounted) Navigator.pushReplacementNamed(context, '/');
-  }
-
-  Widget _buildMenuBar() {
-    return Container(
-      height: 52,
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.black12))),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: List.generate(_menuItems.length, (index) {
-          final isSelected = _selectedIndex == index && _popupIndex == null;
-          return GestureDetector(
-            onTap: () => _onMenuTap(index),
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 18),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    _menuItems[index],
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: isSelected ? Colors.black : Colors.black45,
-                    ),
-                  ),
-                  if (isSelected) Container(margin: const EdgeInsets.only(top: 4), height: 2, width: 20, color: Colors.black),
-                ],
-              ),
-            ),
-          );
-        }),
-      ),
-    );
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(context, '/');
   }
 
   void _onMenuTap(int index) {
@@ -197,18 +146,20 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       _selectedIndex = index;
       _popupIndex = null;
 
+      // 탭 진입 시 초기화(필요한 것만)
       if (index == 0) {
+        // 접수
         _receptionSubScreen = 'list';
         _selectedReceptionId = null;
         _selectedReceptionData = null;
       } else if (index == 1) {
+        // 상담
         _consultationSubScreen = 'list';
         _selectedConsultationId = null;
         _selectedConsultationData = null;
       } else if (index == 4) {
-        // ✅ 수정2차: 통합일정 탭 진입 시 초기화
+        // ✅ 수정2차: 통합일정
         _scheduleSubScreen = 'calendar';
-        _selectedScheduleReceptionId = null;
         _selectedScheduleReceptionData = null;
       }
     });
@@ -228,81 +179,22 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       if (!doc.exists) return;
 
       final data = doc.data() ?? <String, dynamic>{};
-
-      // ✅ 리스트/상세에서 쓰는 패턴과 동일: data에 id를 포함시켜주는 것이 안전
-      data['id'] = doc.id;
+      data['id'] = doc.id; // ✅ 상세/리스트 공통 패턴
 
       if (!mounted) return;
       setState(() {
-        _selectedScheduleReceptionId = receptionId;
         _selectedScheduleReceptionData = data;
         _scheduleSubScreen = 'detail';
       });
     } catch (_) {
-      // 필요 시 스낵바 처리 가능(현 단계는 조용히)
+      // 조용히 무시(현재 단계)
     }
   }
 
+  // =========================
+  // 메인 컨텐츠 라우팅
+  // =========================
   Widget _buildContent() {
-    // ===== 상담 탭(강제 라우팅 유지) =====
-    if (_popupIndex == null && _selectedIndex == 1) {
-      return _ForceConsultation(
-        mode: _consultationSubScreen,
-        onEditTap: (id) {
-          setState(() {
-            _selectedConsultationId = id;
-            _consultationSubScreen = 'edit';
-          });
-        },
-        onDetailTap: (rowData) {
-          setState(() {
-            _selectedConsultationData = rowData;
-            _selectedConsultationId = rowData['id']?.toString();
-            _consultationSubScreen = 'detail';
-          });
-        },
-        editBuilder: () {
-          if (_selectedConsultationId == null) {
-            setState(() => _consultationSubScreen = 'list');
-            return const SizedBox.shrink();
-          }
-          return ReceptionRegisterScreenWeb(
-            editingDocId: _selectedConsultationId!,
-            onCancel: () {
-              setState(() {
-                _consultationSubScreen = 'list';
-                _selectedConsultationId = null;
-                _selectedConsultationData = null;
-              });
-            },
-          );
-        },
-        detailBuilder: () {
-          if (_selectedConsultationData == null) {
-            setState(() => _consultationSubScreen = 'list');
-            return const SizedBox.shrink();
-          }
-          return ReceptionDetailScreenWeb(
-            data: _selectedConsultationData!,
-            onBack: () {
-              setState(() {
-                _consultationSubScreen = 'list';
-                _selectedConsultationId = null;
-                _selectedConsultationData = null;
-              });
-            },
-            onEdit: (id) {
-              setState(() {
-                _selectedConsultationId = id;
-                _consultationSubScreen = 'edit';
-              });
-            },
-            onTimeline: (_) {},
-          );
-        },
-      );
-    }
-
     // ===== 팝업: 사용자 =====
     if (_popupIndex == 98) {
       if (_userSubScreen == 'edit' && _selectedUserId != null) {
@@ -345,6 +237,68 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       );
     }
 
+    // ===== 상담 탭(강제 라우팅 유지) =====
+    if (_selectedIndex == 1) {
+      return _ForceConsultation(
+        mode: _consultationSubScreen,
+        onEditTap: (id) {
+          setState(() {
+            _selectedConsultationId = id;
+            _consultationSubScreen = 'edit';
+          });
+        },
+        onDetailTap: (rowData) {
+          setState(() {
+            _selectedConsultationData = rowData;
+            _selectedConsultationId = rowData['id']?.toString();
+            _consultationSubScreen = 'detail';
+          });
+        },
+        editBuilder: () {
+          if (_selectedConsultationId == null) {
+            setState(() => _consultationSubScreen = 'list');
+            return const SizedBox.shrink();
+          }
+
+          // ✅ 기존 흐름 유지: 상담 수정은 ReceptionRegisterScreenWeb(editingDocId) 재사용
+          return ReceptionRegisterScreenWeb(
+            editingDocId: _selectedConsultationId!,
+            onCancel: () {
+              setState(() {
+                _consultationSubScreen = 'list';
+                _selectedConsultationId = null;
+                _selectedConsultationData = null;
+              });
+            },
+          );
+        },
+        detailBuilder: () {
+          if (_selectedConsultationData == null) {
+            setState(() => _consultationSubScreen = 'list');
+            return const SizedBox.shrink();
+          }
+
+          return ReceptionDetailScreenWeb(
+            data: _selectedConsultationData!,
+            onBack: () {
+              setState(() {
+                _consultationSubScreen = 'list';
+                _selectedConsultationId = null;
+                _selectedConsultationData = null;
+              });
+            },
+            onEdit: (id) {
+              setState(() {
+                _selectedConsultationId = id;
+                _consultationSubScreen = 'edit';
+              });
+            },
+            onTimeline: (_) {},
+          );
+        },
+      );
+    }
+
     // ===== 메인 메뉴 =====
     switch (_selectedIndex) {
       case 0:
@@ -354,41 +308,39 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     // ✅ 수정2차: 통합일정 상세 연결 (calendar/detail)
       case 4:
         if (_scheduleSubScreen == 'detail') {
-          if (_selectedScheduleReceptionData == null) {
-            // 방어 로직
-            setState(() => _scheduleSubScreen = 'calendar');
+          final data = _selectedScheduleReceptionData;
+          if (data == null) {
+            setState(() => _scheduleSubScreen = 'calendar'); // 방어
             return const SizedBox.shrink();
           }
+
           return ReceptionDetailScreenWeb(
-            data: _selectedScheduleReceptionData!,
+            data: data,
             onBack: () {
               setState(() {
                 _scheduleSubScreen = 'calendar';
-                _selectedScheduleReceptionId = null;
                 _selectedScheduleReceptionData = null;
               });
             },
             onEdit: (id) {
-              // 통합일정에서 상세 → 수정까지 연결하고 싶으면 여기에서 접수 edit로 넘기는 방식도 가능
+              // 통합일정 상세 → 접수 수정 흐름으로 연결(기존 주석 유지)
               setState(() {
                 _selectedReceptionId = id;
                 _receptionSubScreen = 'edit';
-                _selectedIndex = 0; // 접수 탭으로 이동
+                _selectedIndex = 0;
               });
             },
             onTimeline: (detailData) {
               setState(() {
                 _selectedReceptionData = detailData;
                 _receptionSubScreen = 'timeline';
-                _selectedIndex = 0; // 접수 탭으로 이동(타임라인은 접수 흐름)
+                _selectedIndex = 0;
               });
             },
           );
         }
 
-        // calendar 모드
         return ScheduleScreenWeb(
-          // ✅ 수정2차: 일정 클릭 시 docId 전달받기
           onOpenDetail: (receptionId) => _openScheduleReceptionDetail(receptionId),
         );
 
@@ -405,13 +357,15 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         return ReceptionRegisterScreenWeb(
           onCancel: () => setState(() => _receptionSubScreen = 'list'),
         );
+
       case 'edit':
-        if (_selectedReceptionId == null) {
+        final id = _selectedReceptionId;
+        if (id == null) {
           _receptionSubScreen = 'list';
           return _buildReceptionContent();
         }
         return ReceptionRegisterScreenWeb(
-          editingDocId: _selectedReceptionId,
+          editingDocId: id,
           onCancel: () {
             setState(() {
               _receptionSubScreen = 'list';
@@ -420,13 +374,15 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
             });
           },
         );
+
       case 'detail':
-        if (_selectedReceptionData == null) {
+        final data = _selectedReceptionData;
+        if (data == null) {
           _receptionSubScreen = 'list';
           return _buildReceptionContent();
         }
         return ReceptionDetailScreenWeb(
-          data: _selectedReceptionData!,
+          data: data,
           onBack: () {
             setState(() {
               _receptionSubScreen = 'list';
@@ -447,16 +403,19 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
             });
           },
         );
+
       case 'timeline':
-        if (_selectedReceptionData == null) {
+        final data = _selectedReceptionData;
+        if (data == null) {
           _receptionSubScreen = 'list';
           return _buildReceptionContent();
         }
         return ReceptionTimelineScreenWeb(
-          data: _selectedReceptionData!,
+          data: data,
           onBack: () => setState(() => _receptionSubScreen = 'detail'),
           onDetail: () => setState(() => _receptionSubScreen = 'detail'),
         );
+
       case 'list':
       default:
         return ReceptionListScreen(
@@ -497,7 +456,12 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: const [
-                    BoxShadow(blurRadius: 12, spreadRadius: 0, offset: Offset(0, 4), color: Color(0x14000000)),
+                    BoxShadow(
+                      blurRadius: 12,
+                      spreadRadius: 0,
+                      offset: Offset(0, 4),
+                      color: Color(0x14000000),
+                    ),
                   ],
                   border: const Border.fromBorderSide(BorderSide(color: Color(0xFFE5E7EB))),
                 ),
@@ -541,6 +505,127 @@ class _ForceConsultation extends StatelessWidget {
       onRegisterTap: onRegisterTap,
       onEditTap: onEditTap,
       onDetailTap: onDetailTap,
+    );
+  }
+}
+
+// ============================================================
+// 파일 분리 없이(최소 분리), HomeScreenWeb 안에서만 쓰는 내부 위젯
+// ============================================================
+class _WebTopBar extends StatelessWidget {
+  final String title;
+  final String userName;
+  final VoidCallback onOpenUsers;
+  final VoidCallback onOpenRecycleBin;
+  final Future<void> Function() onLogout;
+
+  const _WebTopBar({
+    required this.title,
+    required this.userName,
+    required this.onOpenUsers,
+    required this.onOpenRecycleBin,
+    required this.onLogout,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 64,
+      color: const Color(0xFF2D2B31),
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Center(
+            child: Text(
+              title,
+              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.grey[700], borderRadius: BorderRadius.circular(20)),
+                  child: Text(userName, style: const TextStyle(color: Colors.white)),
+                ),
+                const SizedBox(width: 8),
+                PopupMenuButton<int>(
+                  icon: const Icon(Icons.settings, color: Colors.white),
+                  onSelected: (value) async {
+                    if (value == 1) {
+                      onOpenUsers();
+                    } else if (value == 2) {
+                      onOpenRecycleBin();
+                    } else if (value == 3) {
+                      await onLogout();
+                    }
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 1, child: Text('사용자')),
+                    PopupMenuItem(value: 2, child: Text('휴지통')),
+                    PopupMenuItem(value: 3, child: Text('로그아웃')),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WebMenuBar extends StatelessWidget {
+  final List<String> items;
+  final int selectedIndex;
+  final void Function(int index) onTap;
+
+  const _WebMenuBar({
+    required this.items,
+    required this.selectedIndex,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 52,
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.black12))),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: List.generate(items.length, (index) {
+          final isSelected = selectedIndex == index;
+          return GestureDetector(
+            onTap: () => onTap(index),
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 18),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    items[index],
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: isSelected ? Colors.black : Colors.black45,
+                    ),
+                  ),
+                  if (isSelected)
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      height: 2,
+                      width: 20,
+                      color: Colors.black,
+                    ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ),
     );
   }
 }

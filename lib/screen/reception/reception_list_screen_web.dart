@@ -1,9 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:hoho/widget/web_list_scaffold.dart'; // ✅ 수정2차: 공통 리스트 프레임
+
+import 'package:hoho/widget/list/web_list_scaffold.dart'; // ✅ 공통 리스트 프레임
 import 'package:hoho/widget/web_common_button.dart';
 import 'package:hoho/service/soft_delete_service.dart';
+
+// ✅ 유틸/테이블 스타일
+import 'package:hoho/widget/list/web_list_utils.dart';
+import 'package:hoho/widget/list/web_table_style.dart';
 
 class ReceptionListScreen extends StatefulWidget {
   final VoidCallback? onRegisterTap;
@@ -22,49 +26,11 @@ class ReceptionListScreen extends StatefulWidget {
 }
 
 class _ReceptionListScreenState extends State<ReceptionListScreen> {
-  // ==========================
-  // 수정2차: WebListScaffold 적용
-  // - 갯수(10/25/50/100) + 팝업 화이트
-  // - 가로 반응형 스크롤 공통화
-  // ==========================
-
   final Set<String> _selectedDocs = {};
   int _limit = 25;
   String _query = '';
 
-  String formatTimestamp(dynamic value) {
-    if (value == null) return '-';
-    try {
-      if (value is Timestamp) {
-        return DateFormat('yy-MM-dd HH:mm').format(value.toDate());
-      } else if (value is String) {
-        try {
-          final dt = DateTime.parse(value);
-          return DateFormat('yy-MM-dd HH:mm').format(dt);
-        } catch (_) {
-          final parsed = DateFormat('yyyy-MM-dd HH:mm').parseStrict(value);
-          return DateFormat('yy-MM-dd HH:mm').format(parsed);
-        }
-      }
-    } catch (_) {}
-    return '-';
-  }
-
-  DateTime _pickCreatedAt(Map<String, dynamic> data) {
-    final tsCandidates = [data['createdAtTs'], data['createdAt'], data['reservationDate']];
-    for (final v in tsCandidates) {
-      if (v is Timestamp) return v.toDate();
-    }
-    final strCandidates = [data['createdAtIso'], data['createdAt'], data['reservationDateTime']];
-    for (final v in strCandidates) {
-      if (v is String && v.trim().isNotEmpty) {
-        try {
-          return DateTime.parse(v);
-        } catch (_) {}
-      }
-    }
-    return DateTime.fromMillisecondsSinceEpoch(0);
-  }
+  String _s(dynamic v) => (v ?? '').toString();
 
   void _toggleSelection(String docId, bool selected) {
     setState(() {
@@ -76,9 +42,9 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
     });
   }
 
-// ==========================
-// 수정3차(누적): 실삭제(delete) 금지 → 소프트삭제로 전환
-// ==========================
+  // ============================================================
+  // ✅ 실삭제 금지 → 소프트삭제
+  // ============================================================
   Future<void> _deleteSelectedDocs() async {
     for (final docId in _selectedDocs) {
       await SoftDeleteService.softDelete(collection: 'receptions', docId: docId);
@@ -86,22 +52,27 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
     setState(() => _selectedDocs.clear());
   }
 
-  bool _matchQuery(Map<String, dynamic> data) {
-    final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return true;
+  bool _notDeleted(Map<String, dynamic> data) {
+    // true만 숨김, null/false는 노출
+    return (data['isDeleted'] == true) ? false : true;
+  }
 
-    String s(dynamic v) => (v ?? '').toString().toLowerCase();
-    final candidates = <String>[
-      s(data['project']),
-      s(data['projectName']),
-      s(data['customerName']),
-      s(data['phone1']),
-      s(data['address1']),
-      s(data['address2']),
-      s(data['addressDetail']),
-      s(data['branch']),
-    ];
-    return candidates.any((v) => v.contains(q));
+  bool _matchQuery(Map<String, dynamic> data) {
+    return WebListUtils.matchQuery(
+      query: _query,
+      candidates: <String>[
+        _s(data['project']),
+        _s(data['projectName']),
+        _s(data['customerName']),
+        _s(data['phone1']),
+        _s(data['address1']),
+        _s(data['address2']),
+        _s(data['addressDetail']),
+        _s(data['branch']),
+        // ✅ (선택) 담당자 텍스트도 검색 후보에 포함하면 UX 좋아짐
+        WebListUtils.assignedText(data),
+      ],
+    );
   }
 
   @override
@@ -119,42 +90,42 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
       onRegisterTap: () => widget.onRegisterTap?.call(),
 
       childTable: StreamBuilder<QuerySnapshot>(
+        // ✅ 수정1차(정리): 서버 limit 제거
+        // - 정렬/삭제필터/검색 후 take(limit) 적용
+        // - "뒤에 있는 데이터가 화면에 안 뜨는 문제" 방지
         stream: FirebaseFirestore.instance
             .collection('receptions')
-            .limit(_limit)
             .snapshots(includeMetadataChanges: true),
         builder: (context, snapshot) {
           if (snapshot.hasError) return const Center(child: Text('오류 발생'));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
 
-          // ✅ Firestore docs 로드
-          final docs = snapshot.data!.docs.where((d) {
-            final data = d.data() as Map<String, dynamic>;
-            return (data['isDeleted'] == true) ? false : true; // true면 제외, null/false면 포함
-          }).toList();
+          final raw = snapshot.data!.docs.toList();
 
-          // ✅ 수정(핵심): null(Docs) 정렬 오류 제거 → docs 를 정렬 대상으로 사용
-          docs.sort((a, b) {
-            final A = _pickCreatedAt(a.data() as Map<String, dynamic>);
-            final B = _pickCreatedAt(b.data() as Map<String, dynamic>);
+          // 1) 삭제 필터
+          final visible = raw.where((d) => _notDeleted(d.data() as Map<String, dynamic>)).toList();
+
+          // 2) createdAt DESC 정렬(클라)
+          visible.sort((a, b) {
+            final A = WebListUtils.pickCreatedAt(a.data() as Map<String, dynamic>);
+            final B = WebListUtils.pickCreatedAt(b.data() as Map<String, dynamic>);
             return B.compareTo(A);
           });
 
-          // ============================================================
-          // 수정4차(누적): 검색 → limit 순서 클라이언트 처리
-          // ============================================================
+          // 3) 검색 필터 (전체)
+          final filteredAll = visible.where((d) => _matchQuery(d.data() as Map<String, dynamic>)).toList();
 
-          // 검색 필터 (전체)
-          final filteredAll =
-          docs.where((d) => _matchQuery(d.data() as Map<String, dynamic>)).toList();
-
-          // 화면 표시용(limit 적용)
+          // 4) 화면 표시용 limit 적용
           final filtered = filteredAll.take(_limit).toList();
 
           final total = filteredAll.length;
 
+          if (filtered.isEmpty) {
+            return const Center(child: Text('표시할 접수 데이터가 없습니다.'));
+          }
+
           return DataTable(
-            headingRowColor: MaterialStateColor.resolveWith((_) => Colors.grey[200]!),
+            headingRowColor: WebTableStyle.headingRowColor(),
             columns: const [
               DataColumn(label: Text('')),
               DataColumn(label: Text('번호')),
@@ -176,9 +147,11 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
               final doc = filtered[index];
               final data = doc.data() as Map<String, dynamic>;
               final isSelected = _selectedDocs.contains(doc.id);
-              String s(dynamic v) => (v ?? '').toString();
 
-              final rowData = <String, dynamic>{...data, 'id': data['id'] ?? doc.id};
+              final rowData = <String, dynamic>{
+                ...data,
+                'id': data['id'] ?? doc.id,
+              };
 
               void goDetail() => widget.onDetailTap?.call(rowData);
 
@@ -192,39 +165,30 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
                     ),
                   ),
                   DataCell(Text('${total - index}'), onTap: goDetail),
-                  DataCell(Text(s(data['branch'])), onTap: goDetail),
-                  DataCell(Text(s(data['emptyStatus'])), onTap: goDetail),
+                  DataCell(Text(_s(data['branch'])), onTap: goDetail),
+                  DataCell(Text(_s(data['emptyStatus'])), onTap: goDetail),
                   DataCell(
-                    Text(formatTimestamp(data['reservationDate'] ?? data['reservationDateTime'])),
+                    Text(WebListUtils.formatTimestamp(data['reservationDate'] ?? data['reservationDateTime'])),
                     onTap: goDetail,
                   ),
-                  DataCell(Text(s(data['consultMethod'])), onTap: goDetail),
+                  DataCell(Text(_s(data['consultMethod'])), onTap: goDetail),
+
+                  // ✅ 수정1차(정리): DateFormat 직접 사용 제거 → utils로 통일
                   DataCell(
-                    Text(DateFormat('yy-MM-dd HH:mm').format(_pickCreatedAt(data))),
+                    Text(WebListUtils.formatCreatedAt(data)),
                     onTap: goDetail,
                   ),
-                  DataCell(
-                    Text(s(data['receptionSource'] ?? data['receptionType'])),
-                    onTap: goDetail,
-                  ),
-                  DataCell(Text(s(data['project'] ?? data['projectName'])), onTap: goDetail),
-                  DataCell(Text(s(data['address2'] ?? data['addressDetail'])), onTap: goDetail),
-                  DataCell(Text(s(data['area'])), onTap: goDetail),
-                  DataCell(Text(s(data['customerName'])), onTap: goDetail),
-                  DataCell(Text(s(data['phone1'])), onTap: goDetail),
-                  DataCell(
-                    Text(
-                      s(data['managerName'] ??
-                          data['manager'] ??
-                          data['assigneeManagerName'] ??
-                          data['managerId'] ??
-                          '—'),
-                    ),
-                    onTap: goDetail,
-                  ),
-// ============================================================
-// 수정3차(누적): 접수 리스트 행 '수정' 버튼 공통 버튼(WebCommonButton) 적용
-// ============================================================
+
+                  DataCell(Text(_s(data['receptionSource'] ?? data['receptionType'])), onTap: goDetail),
+                  DataCell(Text(_s(data['project'] ?? data['projectName'])), onTap: goDetail),
+                  DataCell(Text(_s(data['address2'] ?? data['addressDetail'])), onTap: goDetail),
+                  DataCell(Text(_s(data['area'])), onTap: goDetail),
+                  DataCell(Text(_s(data['customerName'])), onTap: goDetail),
+                  DataCell(Text(_s(data['phone1'])), onTap: goDetail),
+
+                  // ✅ 수정1차(정리): 담당자 표기 로직 Screen에서 제거 → utils로 통일
+                  DataCell(Text(WebListUtils.assignedText(data)), onTap: goDetail),
+
                   DataCell(
                     WebCommonButton.pill(
                       text: '수정',

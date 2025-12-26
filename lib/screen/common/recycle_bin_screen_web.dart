@@ -3,15 +3,22 @@
 // RecycleBinScreenWeb (휴지통)
 // - 수정1차: 접수/상담 소프트삭제 데이터 조회 + 복원 UI
 // - 수정2차: WebListScaffold + WebCommonButton 스타일 통일
+//
+// ✅ 수정3차(이번):
+// 1) 검색/날짜/테이블헤더 스타일 공통화(WebListUtils/WebTableStyle)
+// 2) 중복 DateFormat/매칭 로직 제거 → 코드 경량화
 // ===================================================================
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
-import 'package:hoho/widget/web_list_scaffold.dart';
+import 'package:hoho/widget/list/web_list_scaffold.dart';
 import 'package:hoho/widget/web_common_button.dart';
 import 'package:hoho/service/soft_delete_service.dart';
+
+// ✅ 수정3차: 공통 유틸/스타일
+import 'package:hoho/widget/list/web_list_utils.dart';
+import 'package:hoho/widget/list/web_table_style.dart';
 
 class RecycleBinScreenWeb extends StatefulWidget {
   final VoidCallback onBack;
@@ -29,36 +36,25 @@ class _RecycleBinScreenWebState extends State<RecycleBinScreenWeb> {
   int _tab = 0;
 
   String _collection() => _tab == 0 ? 'receptions' : 'consultations';
-
   String _title() => _tab == 0 ? '휴지통 - 접수' : '휴지통 - 상담';
 
+  String _s(dynamic v) => (v ?? '').toString();
+
   bool _matchQuery(Map<String, dynamic> data) {
-    final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    String s(dynamic v) => (v ?? '').toString().toLowerCase();
-
-    final candidates = <String>[
-      s(data['project']),
-      s(data['projectName']),
-      s(data['customerName']),
-      s(data['phone1']),
-      s(data['address1']),
-      s(data['address2']),
-      s(data['branch']),
-      s(data['managerName']),
-      s(data['manager']),
-    ];
-    return candidates.any((v) => v.contains(q));
-  }
-
-  String _fmtTs(dynamic v) {
-    if (v == null) return '-';
-    try {
-      if (v is Timestamp) {
-        return DateFormat('yy-MM-dd HH:mm').format(v.toDate());
-      }
-    } catch (_) {}
-    return '-';
+    return WebListUtils.matchQuery(
+      query: _query,
+      candidates: <String>[
+        _s(data['project']),
+        _s(data['projectName']),
+        _s(data['customerName']),
+        _s(data['phone1']),
+        _s(data['address1']),
+        _s(data['address2']),
+        _s(data['branch']),
+        _s(data['managerName']),
+        _s(data['manager']),
+      ],
+    );
   }
 
   @override
@@ -70,7 +66,10 @@ class _RecycleBinScreenWebState extends State<RecycleBinScreenWeb> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
           child: Row(
             children: [
-              Text(_title(), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(
+                _title(),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(width: 14),
 
               // 탭 (접수/상담)
@@ -79,8 +78,14 @@ class _RecycleBinScreenWebState extends State<RecycleBinScreenWeb> {
                 onPressed: (i) => setState(() => _tab = i),
                 borderRadius: BorderRadius.circular(10),
                 children: const [
-                  Padding(padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: Text('접수')),
-                  Padding(padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: Text('상담')),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: Text('접수'),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: Text('상담'),
+                  ),
                 ],
               ),
 
@@ -115,10 +120,14 @@ class _RecycleBinScreenWebState extends State<RecycleBinScreenWeb> {
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
 
                 final docs = snapshot.data!.docs.toList();
-                final filtered = docs.where((d) => _matchQuery(d.data() as Map<String, dynamic>)).toList();
+
+                // ✅ 검색은 클라이언트 처리
+                final filtered = docs
+                    .where((d) => _matchQuery(d.data() as Map<String, dynamic>))
+                    .toList();
 
                 return DataTable(
-                  headingRowColor: MaterialStateColor.resolveWith((_) => Colors.grey[200]!),
+                  headingRowColor: WebTableStyle.headingRowColor(),
                   columns: const [
                     DataColumn(label: Text('삭제일')),
                     DataColumn(label: Text('프로젝트명')),
@@ -129,20 +138,22 @@ class _RecycleBinScreenWebState extends State<RecycleBinScreenWeb> {
                   ],
                   rows: filtered.map((doc) {
                     final data = doc.data() as Map<String, dynamic>;
-                    String s(dynamic v) => (v ?? '').toString();
 
                     return DataRow(
                       cells: [
-                        DataCell(Text(_fmtTs(data['deletedAt']))),
-                        DataCell(Text(s(data['project'] ?? data['projectName']))),
-                        DataCell(Text(s(data['customerName']))),
-                        DataCell(Text(s(data['phone1']))),
-                        DataCell(Text(s(data['managerName'] ?? data['manager'] ?? '—'))),
+                        DataCell(Text(WebListUtils.formatTimestamp(data['deletedAt']))),
+                        DataCell(Text(_s(data['project'] ?? data['projectName']))),
+                        DataCell(Text(_s(data['customerName']))),
+                        DataCell(Text(_s(data['phone1']))),
+                        DataCell(Text(_s(data['managerName'] ?? data['manager'] ?? '—'))),
                         DataCell(
                           WebCommonButton.pill(
                             text: '복원',
                             onPressed: () async {
-                              await SoftDeleteService.restore(collection: _collection(), docId: doc.id);
+                              await SoftDeleteService.restore(
+                                collection: _collection(),
+                                docId: doc.id,
+                              );
                             },
                             minWidth: 72,
                             height: 30,

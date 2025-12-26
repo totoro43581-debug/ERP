@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../register/register_screen_web.dart';
-import '../home/home_screen_web.dart';
+
+import 'package:hoho/screen/register/register_screen_web.dart';
+import 'package:hoho/screen/home/home_screen_web.dart';
+
+// ✅ 수정1차: service 분리 적용
+import 'package:hoho/service/auth/auth_service.dart';
+import 'package:hoho/service/local/email_storage_service.dart';
 
 class LoginScreenWeb extends StatefulWidget {
   const LoginScreenWeb({super.key});
@@ -23,41 +27,40 @@ class _LoginScreenWebState extends State<LoginScreenWeb> {
     _loadSavedEmail();
   }
 
+  // ✅ 수정1차: 컨트롤러 dispose
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  // ✅ 수정1차: EmailStorageService 사용
   Future<void> _loadSavedEmail() async {
-    final prefs = await SharedPreferences.getInstance();
-    final savedEmail = prefs.getString('saved_email');
-
-    if (savedEmail != null) {
-      _emailController.text = savedEmail;
-      setState(() {
-        _rememberEmail = true;
-      });
+    final saved = await EmailStorageService.instance.getSavedEmail();
+    if (saved != null && saved.trim().isNotEmpty) {
+      _emailController.text = saved;
+      if (mounted) setState(() => _rememberEmail = true);
     }
   }
 
-  Future<void> _handleEmailStorage(String email) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (_rememberEmail) {
-      await prefs.setString('saved_email', email);
-    } else {
-      await prefs.remove('saved_email');
-    }
-  }
-
-  void _login() async {
+  Future<void> _login() async {
     setState(() => _isLoading = true);
 
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
     try {
-      await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
+      await AuthService.instance.signInWithEmail(
         email: email,
         password: password,
+        useLocalPersistence: true, // 웹 권장
       );
 
-      await _handleEmailStorage(email);
+      await EmailStorageService.instance.setRememberedEmail(
+        remember: _rememberEmail,
+        email: email,
+      );
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -69,15 +72,16 @@ class _LoginScreenWebState extends State<LoginScreenWeb> {
         MaterialPageRoute(builder: (_) => const HomeScreenWeb()),
       );
     } on FirebaseAuthException catch (e) {
-      String message = '로그인 실패';
-      if (e.code == 'user-not-found') {
-        message = '등록되지 않은 이메일입니다.';
-      } else if (e.code == 'wrong-password') {
-        message = '비밀번호가 틀렸습니다.';
-      }
+      final msg = AuthService.instance.mapLoginError(e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
+          SnackBar(content: Text(msg)),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('로그인 오류: $e')),
         );
       }
     } finally {
@@ -107,10 +111,7 @@ class _LoginScreenWebState extends State<LoginScreenWeb> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                '로그인해 주세요.',
-                style: TextStyle(fontSize: 16.0),
-              ),
+              const Text('로그인해 주세요.', style: TextStyle(fontSize: 16.0)),
               const SizedBox(height: 24.0),
 
               TextField(

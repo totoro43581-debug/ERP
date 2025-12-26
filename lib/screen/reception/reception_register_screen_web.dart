@@ -6,15 +6,36 @@
 // - 담당자 드롭다운(상담/계약담당자, 현장 정담당자, 현장 부담당자, 디자이너)은
 //   Firestore users 컬렉션 연동. 드롭다운 value = String(id) 로 통일하여
 //   재진입(수정 화면) 시 DropdownButton의 value 매칭 에러를 방지.
+//
+// ✅ 수정1차(신규 공통 분리 적용):
+// - _DropdownOverlayRegistry 제거 → OverlayRegistry 사용(공통)
+// - _MenuField 제거 → MenuField(공통) 사용
+// - _buildPopover/_anchorRect/_removePopover 중복 제거 → AnchoredPopoverController(공통) 사용
+// - _showSingleDatePopover 제거 → CalendarSinglePickerPopover(공통) 사용
+// - _showDateTimePopover 제거 → CalendarDateTimePickerPopover(공통) 사용
+//
+// ✅ 수정2차(버그/중복 정리):
+// - initState()에서 _loadUserOptions() 중복 호출 2회 → 1회로 정리
+// - isConsultTarget: _selectedManagerId(더미) 제거 → _managerId 기준으로 저장(실제 동작)
+// - 불필요한 UserOption/_UserDropdown/_DowText 제거(파일 경량화)
 // ============================================================================
 
 import 'dart:convert';
 import 'dart:html' as html;
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+
+// ✅ 공통 분리 파일들
+import 'package:hoho/widget/overlay/overlay_registry.dart';
+import 'package:hoho/widget/overlay/anchored_popover.dart';
+import 'package:hoho/widget/common/menu_field.dart';
+import 'package:hoho/widget/calendar/calendar_utils.dart';
+import 'package:hoho/widget/calendar/calendar_single_picker.dart';
+import 'package:hoho/widget/calendar/calendar_datetime_picker.dart';
 
 // ----------------------------------------------------------------------------
 // (A) 가벼운 사용자 뷰모델: 드롭다운은 문자열 id만 value로 사용
@@ -37,9 +58,9 @@ class _ConsultRound {
   _ConsultRound({required this.date, required this.method});
 
   Map<String, dynamic> toMap() => {
-        'dateTime': date.toIso8601String(),
-        'method': method,
-      };
+    'dateTime': date.toIso8601String(),
+    'method': method,
+  };
 
   static _ConsultRound? fromMap(dynamic raw) {
     if (raw is! Map) return null;
@@ -52,37 +73,6 @@ class _ConsultRound {
       return null;
     }
   }
-}
-
-/// 드롭다운에 쓰는 사용자 옵션 (문서 밖, top-level)
-class UserOption {
-  final String id; // users 문서 id (또는 uid)
-  final String name; // 표시용 이름
-  final String? email; // (있으면 저장)
-
-  const UserOption({required this.id, required this.name, this.email});
-
-  Map<String, dynamic> toMap() => {
-        'id': id,
-        'name': name,
-        if (email != null) 'email': email,
-      };
-
-  static UserOption? fromMap(dynamic raw) {
-    if (raw is! Map) return null;
-    final id = (raw['id'] ?? '').toString();
-    final name = (raw['name'] ?? '').toString();
-    if (id.isEmpty || name.isEmpty) return null;
-    return UserOption(
-        id: id, name: name, email: (raw['email'] ?? '').toString());
-  }
-}
-
-// 간단 월 더하기/빼기
-DateTime _addMonths(DateTime base, int add) {
-  final y = base.year + ((base.month - 1 + add) ~/ 12);
-  final m = ((base.month - 1 + add) % 12) + 1;
-  return DateTime(y, m, 1);
 }
 
 class ReceptionRegisterScreenWeb extends StatefulWidget {
@@ -100,12 +90,10 @@ class ReceptionRegisterScreenWeb extends StatefulWidget {
   });
 
   @override
-  State<ReceptionRegisterScreenWeb> createState() =>
-      _ReceptionRegisterScreenWebState();
+  State<ReceptionRegisterScreenWeb> createState() => _ReceptionRegisterScreenWebState();
 }
 
-class _ReceptionRegisterScreenWebState
-    extends State<ReceptionRegisterScreenWeb> {
+class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb> {
   // == 편집 모드 여부
   bool get _isEdit => widget.editingDocId != null;
 
@@ -113,6 +101,11 @@ class _ReceptionRegisterScreenWebState
   TextEditingController get _address1Controller => _addr1;
   TextEditingController get _address2Controller => _addr2;
   TextEditingController get _projectNameController => _project;
+
+  // ✅ 수정1차: 공통 오버레이 닫기/팝오버 컨트롤러
+  final AnchoredPopoverController _popover = AnchoredPopoverController();
+  final CalendarSinglePickerPopover _singlePicker = CalendarSinglePickerPopover();
+  final CalendarDateTimePickerPopover _dateTimePicker = CalendarDateTimePickerPopover();
 
   // setState 지연 적용(마우스 트래커 경고 회피)
   @override
@@ -168,9 +161,6 @@ class _ReceptionRegisterScreenWebState
 
   // 카카오 팝업 메시지 수신
   html.EventListener? _popupListener;
-
-  // 현재 떠있는 팝오버
-  OverlayEntry? _currentPopover;
 
   // 프로젝트명 자동 채우기 추적
   bool _projectUserEdited = false; // 사용자가 직접 수정했는지
@@ -248,13 +238,11 @@ class _ReceptionRegisterScreenWebState
           if (me.data is String) {
             final obj = jsonDecode(me.data as String);
             if (obj is Map &&
-                (obj['type'] == 'kakao-postcode-result' ||
-                    obj['type'] == 'postcode_result')) {
+                (obj['type'] == 'kakao-postcode-result' || obj['type'] == 'postcode_result')) {
               final address = (obj['address'] ?? '') as String;
               final building = (obj['buildingName'] ?? '') as String;
 
-              final combined =
-                  building.isNotEmpty ? '$address ($building)' : address;
+              final combined = building.isNotEmpty ? '$address ($building)' : address;
               _address1Controller.text = combined;
 
               // 프로젝트명 자동 채우기 (빌딩명)
@@ -276,17 +264,21 @@ class _ReceptionRegisterScreenWebState
       html.window.addEventListener('message', _popupListener);
     }
 
-    // 사용자 목록 먼저 로딩 (드롭다운)
+    // ✅ 수정2차: 사용자 목록 로딩 1회만
     _loadUserOptions();
 
     // 수정 모드면 기존 데이터 로드
     if (_isEdit) _loadEditDocument();
-    _loadUserOptions();
   }
 
   @override
   void dispose() {
-    _removePopover();
+    // ✅ 수정1차: 공통 오버레이 닫기
+    OverlayRegistry.closeAll();
+    _popover.close();
+    _singlePicker.close();
+    _dateTimePicker.close();
+
     if (_popupListener != null) {
       html.window.removeEventListener('message', _popupListener);
       _popupListener = null;
@@ -350,7 +342,7 @@ class _ReceptionRegisterScreenWebState
     try {
       final qs = await FirebaseFirestore.instance
           .collection('users')
-          // 운영 전환 시 A안(권장): .where('isActive', isEqualTo: true)
+      // 운영 전환 시 A안(권장): .where('isActive', isEqualTo: true)
           .get();
 
       final list = <_UserLite>[];
@@ -372,14 +364,10 @@ class _ReceptionRegisterScreenWebState
         _userOptions = dedup;
         _userById = {for (final u in dedup) u.id: u};
 
-        if (_managerId != null && !_userById.containsKey(_managerId!))
-          _managerId = null;
-        if (_siteMainId != null && !_userById.containsKey(_siteMainId!))
-          _siteMainId = null;
-        if (_siteSubId != null && !_userById.containsKey(_siteSubId!))
-          _siteSubId = null;
-        if (_designerId != null && !_userById.containsKey(_designerId!))
-          _designerId = null;
+        if (_managerId != null && !_userById.containsKey(_managerId!)) _managerId = null;
+        if (_siteMainId != null && !_userById.containsKey(_siteMainId!)) _siteMainId = null;
+        if (_siteSubId != null && !_userById.containsKey(_siteSubId!)) _siteSubId = null;
+        if (_designerId != null && !_userById.containsKey(_designerId!)) _designerId = null;
       });
     } catch (e) {
       if (!mounted) return;
@@ -412,7 +400,8 @@ class _ReceptionRegisterScreenWebState
         (_consultMethod != null) &&
         (_reservationDate != null) &&
         _memo.text.trim().isNotEmpty &&
-        _customerName.text.trim().isNotEmpty;    // 담당자 4개는 선택 필수로 두지 않았습니다. (원하면 여기에 && _managerId != null 등 추가)
+        _customerName.text.trim().isNotEmpty;
+    // 담당자 4개는 선택 필수로 두지 않았습니다. (원하면 여기에 && _managerId != null 등 추가)
   }
 
   // ===== 저장 =====
@@ -464,12 +453,12 @@ class _ReceptionRegisterScreenWebState
       'designerId': _designerId,
       'designerName': _userById[_designerId]?.name,
 
-      //삭제기능
+      // 삭제기능(소프트삭제)
       'isDeleted': false,
       'deletedAt': null,
-      
-      'isConsultTarget':
-          _selectedManagerId != null && _selectedManagerId!.isNotEmpty,
+
+      // ✅ 수정2차: 상담 대상으로 볼지 여부(실동작 기준)
+      'isConsultTarget': _managerId != null && _managerId!.isNotEmpty,
 
       // (수정폼 전용) 상담 차수
       if (_isEdit) 'consultRounds': _rounds.map((r) => r.toMap()).toList(),
@@ -477,21 +466,16 @@ class _ReceptionRegisterScreenWebState
 
     try {
       if (_isEdit) {
-        await FirebaseFirestore.instance
-            .collection('receptions')
-            .doc(widget.editingDocId)
-            .update({
+        await FirebaseFirestore.instance.collection('receptions').doc(widget.editingDocId).update({
           ...map,
           'updatedAt': FieldValue.serverTimestamp(),
         });
 
         if (widget.onSubmit != null) {
-          await Future.sync(
-              () => widget.onSubmit!({...map, 'id': widget.editingDocId}));
+          await Future.sync(() => widget.onSubmit!({...map, 'id': widget.editingDocId}));
         }
       } else {
-        final docRef =
-            await FirebaseFirestore.instance.collection('receptions').add({
+        final docRef = await FirebaseFirestore.instance.collection('receptions').add({
           ...map,
           'createdAtTs': FieldValue.serverTimestamp(),
           'createdAt': FieldValue.serverTimestamp(),
@@ -512,8 +496,7 @@ class _ReceptionRegisterScreenWebState
       widget.onCancel();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('저장 실패: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('저장 실패: $e')));
       setState(() => _saving = false);
     }
   }
@@ -521,10 +504,7 @@ class _ReceptionRegisterScreenWebState
   Future<void> _loadEditDocument() async {
     setState(() => _loadingEdit = true);
     try {
-      final snap = await FirebaseFirestore.instance
-          .collection('receptions')
-          .doc(widget.editingDocId)
-          .get();
+      final snap = await FirebaseFirestore.instance.collection('receptions').doc(widget.editingDocId).get();
 
       if (!snap.exists) {
         if (mounted) {
@@ -611,8 +591,7 @@ class _ReceptionRegisterScreenWebState
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingEdit = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('불러오기 실패: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('불러오기 실패: $e')));
       widget.onCancel();
     }
   }
@@ -623,6 +602,7 @@ class _ReceptionRegisterScreenWebState
     if (_isEdit && _loadingEdit) {
       return const Center(child: CircularProgressIndicator());
     }
+
     final dark = Theme.of(context).brightness == Brightness.dark;
     final labelStyle = TextStyle(
       fontWeight: FontWeight.w600,
@@ -656,11 +636,9 @@ class _ReceptionRegisterScreenWebState
     );
   }
 
-  final _keyConstruct = GlobalKey();
-  final _keyMoveIn = GlobalKey();
-  final _keyReserve = GlobalKey();
-
-  get _selectedManagerId => null;
+  final GlobalKey _keyConstruct = GlobalKey();
+  final GlobalKey _keyMoveIn = GlobalKey();
+  final GlobalKey _keyReserve = GlobalKey();
 
   Widget _form(TextStyle labelStyle) {
     return Column(
@@ -676,12 +654,12 @@ class _ReceptionRegisterScreenWebState
             children: _receptionSources
                 .map(
                   (e) => _radioChip(
-                    groupValue: _receptionSource,
-                    value: e,
-                    onChanged: (v) => setState(() => _receptionSource = v),
-                    label: e,
-                  ),
-                )
+                groupValue: _receptionSource,
+                value: e,
+                onChanged: (v) => setState(() => _receptionSource = v),
+                label: e,
+              ),
+            )
                 .toList(),
           ),
         ),
@@ -705,9 +683,7 @@ class _ReceptionRegisterScreenWebState
                         padding: const EdgeInsets.only(top: 12),
                         child: Text(
                           '1차',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black87),
+                          style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
                         ),
                       ),
                     ),
@@ -717,13 +693,13 @@ class _ReceptionRegisterScreenWebState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _dateFieldAnchor(
-                            key: _keyReserve,
+                            anchorKey: _keyReserve,
                             text: _reservationDate == null
                                 ? ''
                                 : '${DateFormat('yyyy-MM-dd').format(_reservationDate!)} '
-                                    '${_twod(_reservationHour)}:${_twod(_reservationMinute)}',
+                                '${CalendarUtils.two(_reservationHour)}:${CalendarUtils.two(_reservationMinute)}',
                             hint: '상담일시 선택',
-                            onTap: () => _showDateTimePopover(
+                            onTap: () => _openDateTimePicker(
                               anchorKey: _keyReserve,
                               initialDate: _reservationDate,
                               initialHour: _reservationHour,
@@ -748,8 +724,7 @@ class _ReceptionRegisterScreenWebState
                                   _reservationMinute = 30;
                                 });
                               },
-                              child: const Text('초기화',
-                                  style: TextStyle(fontSize: 12)),
+                              child: const Text('초기화', style: TextStyle(fontSize: 12)),
                             ),
                           ),
                         ],
@@ -764,13 +739,12 @@ class _ReceptionRegisterScreenWebState
                         children: _consultMethods
                             .map(
                               (e) => _radioChip(
-                                groupValue: _consultMethod,
-                                value: e,
-                                onChanged: (v) =>
-                                    setState(() => _consultMethod = v),
-                                label: e,
-                              ),
-                            )
+                            groupValue: _consultMethod,
+                            value: e,
+                            onChanged: (v) => setState(() => _consultMethod = v),
+                            label: e,
+                          ),
+                        )
                             .toList(),
                       ),
                     ),
@@ -801,19 +775,17 @@ class _ReceptionRegisterScreenWebState
                         Expanded(
                           flex: 2,
                           child: _dateFieldAnchor(
-                            key: key,
+                            anchorKey: key,
                             text: DateFormat('yyyy-MM-dd HH:mm').format(r.date),
                             hint: '날짜/시간',
-                            onTap: () => _showDateTimePopover(
+                            onTap: () => _openDateTimePicker(
                               anchorKey: key,
-                              initialDate: DateTime(
-                                  r.date.year, r.date.month, r.date.day),
+                              initialDate: DateTime(r.date.year, r.date.month, r.date.day),
                               initialHour: r.date.hour,
                               initialMinute: r.date.minute,
                               onPicked: (d, h, m) {
                                 setState(() {
-                                  r.date =
-                                      DateTime(d.year, d.month, d.day, h, m);
+                                  r.date = DateTime(d.year, d.month, d.day, h, m);
                                 });
                               },
                             ),
@@ -822,7 +794,7 @@ class _ReceptionRegisterScreenWebState
                         const SizedBox(width: 12),
                         Expanded(
                           flex: 2,
-                          child: _MenuField<String>(
+                          child: _menuField<String>(
                             label: '상담방법',
                             value: r.method,
                             items: _consultMethods,
@@ -855,7 +827,7 @@ class _ReceptionRegisterScreenWebState
           _divider(),
         ],
 
-        // === 담당자 4개 드롭다운 (등록/수정 공통) ===
+        // === 담당자 4개 드롭다운 (수정 모드에서만 노출 유지) ===
         if (_isEdit) ...[
           _row(
             '상담/계약담당자',
@@ -898,6 +870,7 @@ class _ReceptionRegisterScreenWebState
           ),
           _divider(),
         ],
+
         // 유형
         _row(
           '유형',
@@ -908,12 +881,12 @@ class _ReceptionRegisterScreenWebState
             children: _types
                 .map(
                   (e) => _radioChip(
-                    groupValue: _type,
-                    value: e,
-                    onChanged: (v) => setState(() => _type = v),
-                    label: e,
-                  ),
-                )
+                groupValue: _type,
+                value: e,
+                onChanged: (v) => setState(() => _type = v),
+                label: e,
+              ),
+            )
                 .toList(),
           ),
         ),
@@ -936,7 +909,7 @@ class _ReceptionRegisterScreenWebState
               Expanded(
                 child: _tf(
                   _phone2,
-                  hint: '고객연락처(000-0000-0000)',
+                  hint: '부연락처(000-0000-0000)',
                   inputType: TextInputType.phone,
                 ),
               ),
@@ -955,12 +928,12 @@ class _ReceptionRegisterScreenWebState
             children: _regions
                 .map(
                   (e) => _radioChip(
-                    groupValue: _region,
-                    value: e,
-                    onChanged: (v) => setState(() => _region = v),
-                    label: e,
-                  ),
-                )
+                groupValue: _region,
+                value: e,
+                onChanged: (v) => setState(() => _region = v),
+                label: e,
+              ),
+            )
                 .toList(),
           ),
         ),
@@ -976,13 +949,13 @@ class _ReceptionRegisterScreenWebState
             children: _branches
                 .map(
                   (e) => _radioChip(
-                    groupValue: _branch,
-                    value: e,
-                    onChanged: (v) => setState(() => _branch = v),
-                    label: e,
-                    selectedColor: Colors.black,
-                  ),
-                )
+                groupValue: _branch,
+                value: e,
+                onChanged: (v) => setState(() => _branch = v),
+                label: e,
+                selectedColor: Colors.black,
+              ),
+            )
                 .toList(),
           ),
         ),
@@ -1093,18 +1066,18 @@ class _ReceptionRegisterScreenWebState
             children: _emptyOptions
                 .map(
                   (e) => _radioChip(
-                    groupValue: _emptyStatus,
-                    value: e,
-                    onChanged: (v) => setState(() => _emptyStatus = v),
-                    label: e,
-                  ),
-                )
+                groupValue: _emptyStatus,
+                value: e,
+                onChanged: (v) => setState(() => _emptyStatus = v),
+                label: e,
+              ),
+            )
                 .toList(),
           ),
         ),
         _divider(),
 
-        // 시공예정일
+        // 시공예정일(기간)
         _row(
           '시공예정일',
           labelStyle,
@@ -1112,11 +1085,11 @@ class _ReceptionRegisterScreenWebState
             children: [
               Expanded(
                 child: _dateFieldAnchor(
-                  key: _keyConstruct,
+                  anchorKey: _keyConstruct,
                   text: _constructRange == null
                       ? ''
                       : '${DateFormat('yyyy-MM-dd').format(_constructRange!.start)} ~ '
-                          '${DateFormat('yyyy-MM-dd').format(_constructRange!.end)}',
+                      '${DateFormat('yyyy-MM-dd').format(_constructRange!.end)}',
                   hint: '시공예정일(시작~종료)',
                   onTap: () => _showRangePopoverSynced(
                     anchorKey: _keyConstruct,
@@ -1126,15 +1099,13 @@ class _ReceptionRegisterScreenWebState
                 ),
               ),
               const SizedBox(width: 8),
-              _resetButton(
-                onPressed: () => setState(() => _constructRange = null),
-              ),
+              _resetButton(onPressed: () => setState(() => _constructRange = null)),
             ],
           ),
         ),
         _divider(),
 
-        // 입주예정일
+        // 입주예정일(단일)
         _row(
           '입주예정일',
           labelStyle,
@@ -1142,12 +1113,10 @@ class _ReceptionRegisterScreenWebState
             children: [
               Expanded(
                 child: _dateFieldAnchor(
-                  key: _keyMoveIn,
-                  text: _moveInDate == null
-                      ? ''
-                      : DateFormat('yyyy-MM-dd').format(_moveInDate!),
+                  anchorKey: _keyMoveIn,
+                  text: _moveInDate == null ? '' : DateFormat('yyyy-MM-dd').format(_moveInDate!),
                   hint: '입주예정일',
-                  onTap: () => _showSingleDatePopover(
+                  onTap: () => _openSingleDatePicker(
                     anchorKey: _keyMoveIn,
                     initial: _moveInDate,
                     onPicked: (d) => setState(() => _moveInDate = d),
@@ -1155,9 +1124,7 @@ class _ReceptionRegisterScreenWebState
                 ),
               ),
               const SizedBox(width: 8),
-              _resetButton(
-                onPressed: () => setState(() => _moveInDate = null),
-              ),
+              _resetButton(onPressed: () => setState(() => _moveInDate = null)),
             ],
           ),
         ),
@@ -1190,13 +1157,13 @@ class _ReceptionRegisterScreenWebState
               children: [
                 Expanded(
                   child: _dateFieldAnchor(
-                    key: _keyReserve,
+                    anchorKey: _keyReserve,
                     text: _reservationDate == null
                         ? ''
                         : '${DateFormat('yyyy-MM-dd').format(_reservationDate!)} '
-                            '${_twod(_reservationHour)}:${_twod(_reservationMinute)}',
+                        '${CalendarUtils.two(_reservationHour)}:${CalendarUtils.two(_reservationMinute)}',
                     hint: '상담예약일시',
-                    onTap: () => _showDateTimePopover(
+                    onTap: () => _openDateTimePicker(
                       anchorKey: _keyReserve,
                       initialDate: _reservationDate,
                       initialHour: _reservationHour,
@@ -1232,12 +1199,12 @@ class _ReceptionRegisterScreenWebState
               children: _consultMethods
                   .map(
                     (e) => _radioChip(
-                      groupValue: _consultMethod,
-                      value: e,
-                      onChanged: (v) => setState(() => _consultMethod = v),
-                      label: e,
-                    ),
-                  )
+                  groupValue: _consultMethod,
+                  value: e,
+                  onChanged: (v) => setState(() => _consultMethod = v),
+                  label: e,
+                ),
+              )
                   .toList(),
             ),
           ),
@@ -1261,10 +1228,10 @@ class _ReceptionRegisterScreenWebState
               onPressed: (!_saving && _valid) ? _submit : null,
               child: _saving
                   ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
                   : Text(_isEdit ? '수정완료' : '접수등록'),
             ),
           ],
@@ -1293,15 +1260,14 @@ class _ReceptionRegisterScreenWebState
     );
   }
 
-  Widget _divider() =>
-      const Divider(height: 24, thickness: 1, color: Color(0x22FFFFFF));
+  Widget _divider() => const Divider(height: 24, thickness: 1, color: Color(0x22FFFFFF));
 
   Widget _tf(
-    TextEditingController c, {
-    String? hint,
-    TextInputType? inputType,
-    List<TextInputFormatter>? inputFormatters,
-  }) {
+      TextEditingController c, {
+        String? hint,
+        TextInputType? inputType,
+        List<TextInputFormatter>? inputFormatters,
+      }) {
     return TextField(
       controller: c,
       keyboardType: inputType,
@@ -1317,11 +1283,11 @@ class _ReceptionRegisterScreenWebState
   }
 
   InputDecoration _decoration({String? hintText}) => const InputDecoration(
-        hintText: '',
-        border: OutlineInputBorder(),
-        isDense: true,
-        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      ).copyWith(hintText: hintText);
+    hintText: '',
+    border: OutlineInputBorder(),
+    isDense: true,
+    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+  ).copyWith(hintText: hintText);
 
   Widget _radioChip({
     required String? groupValue,
@@ -1346,6 +1312,23 @@ class _ReceptionRegisterScreenWebState
           Text(label),
         ],
       ),
+    );
+  }
+
+  // ✅ 공통 MenuField 래퍼(기존 _MenuField 대체)
+  Widget _menuField<T>({
+    required String label,
+    required T value,
+    required List<T> items,
+    required String Function(T) toText,
+    required ValueChanged<T> onSelected,
+  }) {
+    return MenuField<T>(
+      label: label,
+      value: value,
+      items: items,
+      toText: toText,
+      onSelected: onSelected,
     );
   }
 
@@ -1375,14 +1358,14 @@ class _ReceptionRegisterScreenWebState
 
   // ---------------- 팝오버/캘린더 ----------------
   Widget _dateFieldAnchor({
-    required Key key,
+    required GlobalKey anchorKey,
     required String text,
     required String hint,
     required VoidCallback onTap,
   }) {
     final showPlaceholder = text.isEmpty;
     return InkWell(
-      key: key,
+      key: anchorKey,
       onTap: onTap,
       child: InputDecorator(
         decoration: _decoration().copyWith(hintText: null),
@@ -1412,156 +1395,82 @@ class _ReceptionRegisterScreenWebState
     );
   }
 
-  void _removePopover() {
-    _DropdownOverlayRegistry.closeAll();
-    _currentPopover?.remove();
-    _currentPopover = null;
-  }
-
-  Rect _anchorRect(GlobalKey key) {
-    final box = key.currentContext!.findRenderObject() as RenderBox;
-    final offset = box.localToGlobal(Offset.zero);
-    return offset & box.size;
-  }
-
-  OverlayEntry _buildPopover({
-    required Rect anchor,
-    required double preferredWidth,
-    double? preferredHeight,
-    required Widget content,
-  }) {
-    _DropdownOverlayRegistry.closeAll();
-
-    final media = MediaQuery.of(context);
-    final viewW = media.size.width;
-    final viewH = media.size.height;
-
-    const margin = 12.0;
-    final desiredH = (preferredHeight ?? 480).toDouble();
-    final belowTop = anchor.bottom + 6;
-    final spaceBelow = viewH - belowTop - margin;
-    final spaceAbove = anchor.top - margin;
-
-    double top;
-    if (spaceBelow >= desiredH) {
-      top = belowTop;
-    } else if (spaceAbove >= desiredH) {
-      top = anchor.top - 6 - desiredH;
-    } else {
-      top = (viewH - desiredH) / 2;
-    }
-
-    final left = (anchor.left + preferredWidth + 8 > viewW)
-        ? (viewW - preferredWidth - margin)
-        : anchor.left;
-
-    final maxH = desiredH.clamp(280.0, viewH - margin * 2);
-
-    return OverlayEntry(
-      builder: (context) {
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _removePopover,
-                child: const SizedBox.shrink(),
-              ),
-            ),
-            Positioned(
-              left: left.clamp(margin, viewW - preferredWidth - margin),
-              top: top.clamp(margin, viewH - margin),
-              child: Material(
-                elevation: 12,
-                color: Colors.white,
-                clipBehavior: Clip.none,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: Color(0xFFE6E6EA)),
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minWidth: preferredWidth,
-                    maxWidth: preferredWidth,
-                    minHeight: maxH,
-                    maxHeight: maxH,
-                  ),
-                  child: SingleChildScrollView(child: content),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showSingleDatePopover({
+  // ✅ 수정1차: 단일 날짜 선택(공통 위젯 사용)
+  void _openSingleDatePicker({
     required GlobalKey anchorKey,
     required DateTime? initial,
     required ValueChanged<DateTime> onPicked,
   }) {
-    _removePopover();
-    final anchor = _anchorRect(anchorKey);
-    DateTime temp = initial ?? DateTime.now();
+    // 다른 오버레이/팝오버 닫기
+    OverlayRegistry.closeAll();
+    _popover.close();
 
-    final content = SizedBox(
+    _singlePicker.show(
+      context: context,
+      anchorKey: anchorKey,
+      initial: initial,
+      onPicked: onPicked,
+      title: '입주예정일 선택',
       width: 420,
-      child: Column(
-        children: [
-          _popoverHeader('입주예정일 선택'),
-          CalendarDatePicker(
-            initialDate: temp,
-            firstDate: DateTime(DateTime.now().year - 2),
-            lastDate: DateTime(DateTime.now().year + 3),
-            onDateChanged: (d) => temp = DateTime(d.year, d.month, d.day),
-          ),
-          _popoverActions(
-            onOk: () {
-              onPicked(temp);
-              _removePopover();
-            },
-          ),
-        ],
-      ),
+      height: 480,
     );
-
-    _currentPopover = _buildPopover(
-      anchor: anchor,
-      preferredWidth: 420,
-      preferredHeight: 480,
-      content: content,
-    );
-    Overlay.of(context).insert(_currentPopover!);
   }
 
+  // ✅ 수정1차: 날짜+시간 선택(공통 위젯 사용)
+  void _openDateTimePicker({
+    required GlobalKey anchorKey,
+    required DateTime? initialDate,
+    required int initialHour,
+    required int initialMinute,
+    required void Function(DateTime date, int hour, int minute) onPicked,
+  }) {
+    // 다른 오버레이/팝오버 닫기
+    OverlayRegistry.closeAll();
+    _popover.close();
+
+    _dateTimePicker.show(
+      context: context,
+      anchorKey: anchorKey,
+      initialDate: initialDate,
+      initialHour: initialHour,
+      initialMinute: initialMinute,
+      onPicked: onPicked,
+      title: '상담예약일시 선택',
+      width: 640,
+      height: 520,
+    );
+  }
+
+  // ✅ (아직 공통 분리 안한 부분) 시공예정일 "기간" 2개월 패널 팝오버
+  // - 다음 단계에서 원하시면 calendar_range_picker.dart 로 분리 가능합니다.
   void _showRangePopoverSynced({
     required GlobalKey anchorKey,
     required DateTimeRange? initial,
     required ValueChanged<DateTimeRange> onPicked,
   }) {
-    _removePopover();
-    final anchor = _anchorRect(anchorKey);
+    // 다른 오버레이 닫기
+    OverlayRegistry.closeAll();
+    _singlePicker.close();
+    _dateTimePicker.close();
 
-    DateTime _d(DateTime d) => DateTime(d.year, d.month, d.day);
-
+    DateTime d(DateTime v) => DateTime(v.year, v.month, v.day);
     final now = DateTime.now();
+
     DateTimeRange temp = initial ??
         DateTimeRange(
-          start: _d(now),
-          end: _d(now.add(const Duration(days: 1))),
+          start: d(now),
+          end: d(now.add(const Duration(days: 1))),
         );
 
-    DateTime? startSel = _d(temp.start);
-    DateTime? endSel = _d(temp.end);
+    DateTime? startSel = d(temp.start);
+    DateTime? endSel = d(temp.end);
     bool pickingStart = endSel == null;
 
-    DateTime leftMonth =
-        DateTime((startSel ?? now).year, (startSel ?? now).month, 1);
-    DateTime rightMonth = _addMonths(leftMonth, 1);
+    DateTime leftMonth = DateTime((startSel ?? now).year, (startSel ?? now).month, 1);
+    DateTime rightMonth = CalendarUtils.addMonths(leftMonth, 1);
 
-    void handlePick(StateSetter setSB, DateTime d) {
-      final picked = _d(d);
+    void handlePick(StateSetter setSB, DateTime pickedRaw) {
+      final picked = d(pickedRaw);
       if (pickingStart || startSel == null) {
         startSel = picked;
         endSel = null;
@@ -1594,12 +1503,12 @@ class _ReceptionRegisterScreenWebState
                       start: startSel,
                       end: endSel,
                       onPrev: () => setSB(() {
-                        leftMonth = _addMonths(leftMonth, -1);
-                        rightMonth = _addMonths(leftMonth, 1);
+                        leftMonth = CalendarUtils.addMonths(leftMonth, -1);
+                        rightMonth = CalendarUtils.addMonths(leftMonth, 1);
                       }),
                       onNext: () => setSB(() {
-                        leftMonth = _addMonths(leftMonth, 1);
-                        rightMonth = _addMonths(leftMonth, 1);
+                        leftMonth = CalendarUtils.addMonths(leftMonth, 1);
+                        rightMonth = CalendarUtils.addMonths(leftMonth, 1);
                       }),
                       onPick: (d) => handlePick(setSB, d),
                     ),
@@ -1611,12 +1520,12 @@ class _ReceptionRegisterScreenWebState
                       start: startSel,
                       end: endSel,
                       onPrev: () => setSB(() {
-                        rightMonth = _addMonths(rightMonth, -1);
-                        leftMonth = _addMonths(rightMonth, -1);
+                        rightMonth = CalendarUtils.addMonths(rightMonth, -1);
+                        leftMonth = CalendarUtils.addMonths(rightMonth, -1);
                       }),
                       onNext: () => setSB(() {
-                        rightMonth = _addMonths(rightMonth, 1);
-                        leftMonth = _addMonths(rightMonth, -1);
+                        rightMonth = CalendarUtils.addMonths(rightMonth, 1);
+                        leftMonth = CalendarUtils.addMonths(rightMonth, -1);
                       }),
                       onPick: (d) => handlePick(setSB, d),
                     ),
@@ -1633,10 +1542,9 @@ class _ReceptionRegisterScreenWebState
                       (startSel == null)
                           ? ''
                           : (endSel == null)
-                              ? '시작: ${DateFormat('yyyy-MM-dd').format(startSel!)}'
-                              : '선택: ${DateFormat('yyyy-MM-dd').format(startSel!)} ~ ${DateFormat('yyyy-MM-dd').format(endSel!)}',
-                      style:
-                          const TextStyle(fontSize: 12, color: Colors.black54),
+                          ? '시작: ${DateFormat('yyyy-MM-dd').format(startSel!)}'
+                          : '선택: ${DateFormat('yyyy-MM-dd').format(startSel!)} ~ ${DateFormat('yyyy-MM-dd').format(endSel!)}',
+                      style: const TextStyle(fontSize: 12, color: Colors.black54),
                     ),
                   ),
                 ),
@@ -1644,14 +1552,15 @@ class _ReceptionRegisterScreenWebState
               _popoverActions(
                 onOk: () {
                   if (startSel == null) {
-                    _removePopover();
+                    _popover.close();
                     return;
                   }
                   final start = startSel!;
                   final end = endSel ?? startSel!;
                   onPicked(DateTimeRange(start: start, end: end));
-                  _removePopover();
+                  _popover.close();
                 },
+                onClose: _popover.close,
               ),
             ],
           ),
@@ -1659,13 +1568,13 @@ class _ReceptionRegisterScreenWebState
       },
     );
 
-    _currentPopover = _buildPopover(
-      anchor: anchor,
-      preferredWidth: 760,
-      preferredHeight: 500,
-      content: content,
+    _popover.show(
+      context: context,
+      anchorKey: anchorKey,
+      width: 760,
+      height: 500,
+      child: content,
     );
-    Overlay.of(context).insert(_currentPopover!);
   }
 
   Widget _buildMonthPanel({
@@ -1757,14 +1666,8 @@ class _ReceptionRegisterScreenWebState
 
     for (int day = 1; day <= days; day++) {
       final date = d(month.year, month.month, day);
-      final isStart = (start != null &&
-          start!.year == date.year &&
-          start!.month == date.month &&
-          start!.day == day);
-      final isEnd = (end != null &&
-          end!.year == date.year &&
-          end!.month == date.month &&
-          end!.day == day);
+      final isStart = (start != null && start!.year == date.year && start!.month == date.month && start!.day == day);
+      final isEnd = (end != null && end!.year == date.year && end!.month == date.month && end!.day == day);
 
       bool inRange = false;
       if (start != null && end != null) {
@@ -1800,9 +1703,7 @@ class _ReceptionRegisterScreenWebState
                   '$day',
                   style: TextStyle(
                     color: (isStart || isEnd) ? Colors.white : null,
-                    fontWeight: (isStart || isEnd)
-                        ? FontWeight.w600
-                        : FontWeight.normal,
+                    fontWeight: (isStart || isEnd) ? FontWeight.w600 : FontWeight.normal,
                   ),
                 ),
               ],
@@ -1826,341 +1727,40 @@ class _ReceptionRegisterScreenWebState
     );
   }
 
-  void _showDateTimePopover({
-    required GlobalKey anchorKey,
-    required DateTime? initialDate,
-    required int initialHour,
-    required int initialMinute,
-    required void Function(DateTime date, int hour, int minute) onPicked,
-  }) {
-    _removePopover();
-    final anchor = _anchorRect(anchorKey);
-
-    final now = DateTime.now();
-    DateTime tempDate = initialDate ?? DateTime(now.year, now.month, now.day);
-    int tempHour = initialHour;
-    int tempMinute = initialMinute;
-
-    final hours = List<int>.generate(24, (i) => i);
-    final minutes = List<int>.generate(12, (i) => i * 5);
-
-    final content = StatefulBuilder(
-      builder: (context, setSB) {
-        return SizedBox(
-          width: 640,
-          child: Column(
-            children: [
-              _popoverHeader('상담예약일시 선택'),
-              CalendarDatePicker(
-                initialDate: tempDate,
-                firstDate: DateTime(now.year - 2),
-                lastDate: DateTime(now.year + 3),
-                onDateChanged: (d) => setSB(() {
-                  tempDate = DateTime(d.year, d.month, d.day);
-                }),
-              ),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _MenuField<int>(
-                        label: '시',
-                        value: tempHour,
-                        items: hours,
-                        toText: (v) => _twod(v),
-                        onSelected: (v) => setSB(() => tempHour = v),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _MenuField<int>(
-                        label: '분',
-                        value: tempMinute,
-                        items: minutes,
-                        toText: (v) => _twod(v),
-                        onSelected: (v) => setSB(() => tempMinute = v),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              _popoverActions(
-                onOk: () {
-                  onPicked(tempDate, tempHour, tempMinute);
-                  _removePopover();
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-
-    _currentPopover = _buildPopover(
-      anchor: anchor,
-      preferredWidth: 640,
-      preferredHeight: 520,
-      content: content,
-    );
-    Overlay.of(context).insert(_currentPopover!);
-  }
-
   Widget _popoverHeader(String title) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Colors.grey.withOpacity(.2)),
-        ),
+        border: Border(bottom: BorderSide(color: Colors.grey.withOpacity(.2))),
       ),
       child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
     );
   }
 
-  Widget _popoverActions({required VoidCallback onOk}) {
+  Widget _popoverActions({
+    required VoidCallback onOk,
+    required VoidCallback onClose,
+  }) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          TextButton(onPressed: _removePopover, child: const Text('닫기')),
+          TextButton(onPressed: onClose, child: const Text('닫기')),
           const SizedBox(width: 8),
           FilledButton(onPressed: onOk, child: const Text('확인')),
         ],
       ),
     );
   }
-
-  String _twod(int n) => n.toString().padLeft(2, '0');
 }
 
-// ============================================================================
-// 루트 오버레이 드롭다운(시간/분/상담방법)
-// ============================================================================
-class _MenuField<T> extends StatefulWidget {
-  final String label;
-  final T value;
-  final List<T> items;
-  final String Function(T) toText;
-  final ValueChanged<T> onSelected;
-
-  const _MenuField({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.items,
-    required this.toText,
-    required this.onSelected,
-  });
-
-  @override
-  State<_MenuField<T>> createState() => _MenuFieldState<T>();
-}
-
-class _MenuFieldState<T> extends State<_MenuField<T>> {
-  OverlayEntry? _entry;
-
-  void _close() {
-    _entry?.remove();
-    _entry = null;
-    _DropdownOverlayRegistry.unregister(_close);
-  }
-
-  void _open() {
-    _DropdownOverlayRegistry.closeAll();
-
-    final box = context.findRenderObject() as RenderBox?;
-    if (box == null) return;
-    final fieldOffset = box.localToGlobal(Offset.zero);
-    final fieldSize = box.size;
-
-    final media = MediaQuery.of(context);
-    final viewW = media.size.width;
-    final viewH = media.size.height;
-
-    const menuMinWidth = 160.0;
-    const menuMaxHeight = 320.0;
-    const itemHeight = 40.0;
-
-    final menuWidth = fieldSize.width.clamp(menuMinWidth, viewW - 24);
-    final desiredHeight =
-        (widget.items.length * itemHeight).clamp(itemHeight, menuMaxHeight);
-
-    final spaceBelow = viewH - (fieldOffset.dy + fieldSize.height) - 12;
-    final openBelow = spaceBelow >= desiredHeight;
-
-    final left = fieldOffset.dx.clamp(12.0, viewW - menuWidth - 12.0);
-    final top = openBelow
-        ? (fieldOffset.dy + fieldSize.height)
-        : (fieldOffset.dy - desiredHeight);
-
-    _entry = OverlayEntry(
-      builder: (ctx) {
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _close,
-                child: const SizedBox.shrink(),
-              ),
-            ),
-            Positioned(
-              left: left,
-              top: top.clamp(12.0, viewH - desiredHeight - 12.0),
-              width: menuWidth,
-              height: desiredHeight,
-              child: Material(
-                elevation: 10,
-                color: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(color: Color(0xFFE6E6EA)),
-                ),
-                child: ListView.builder(
-                  padding: EdgeInsets.zero,
-                  itemExtent: itemHeight,
-                  itemCount: widget.items.length,
-                  itemBuilder: (_, i) {
-                    final v = widget.items[i];
-                    final text = widget.toText(v);
-                    final selected = v == widget.value;
-                    return InkWell(
-                      onTap: () {
-                        widget.onSelected(v);
-                        _close();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          children: [
-                            Expanded(child: Text(text)),
-                            if (selected) const Icon(Icons.check, size: 18),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-
-    Overlay.of(context, rootOverlay: true)!.insert(_entry!);
-    _DropdownOverlayRegistry.register(_close);
-  }
-
-  @override
-  void dispose() {
-    _close();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: _open,
-      borderRadius: BorderRadius.circular(10),
-      child: InputDecorator(
-        decoration: const InputDecoration(
-          isDense: true,
-          border: OutlineInputBorder(),
-          contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        ).copyWith(labelText: widget.label),
-        child: Row(
-          children: [
-            Expanded(child: Text(widget.toText(widget.value))),
-            const Icon(Icons.expand_more, size: 20),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DropdownOverlayRegistry {
-  static final List<VoidCallback> _closers = [];
-
-  static void register(VoidCallback closer) {
-    _closers.add(closer);
-  }
-
-  static void unregister(VoidCallback closer) {
-    _closers.remove(closer);
-  }
-
-  static void closeAll() {
-    for (final c in _closers.reversed.toList()) {
-      try {
-        c();
-      } catch (_) {}
-    }
-    _closers.clear();
-  }
-}
-
-class _UserDropdown extends StatelessWidget {
-  final String label;
-  final List<UserOption> options;
-  final UserOption? value;
-  final ValueChanged<UserOption?> onChanged;
-
-  const _UserDropdown({
-    super.key,
-    required this.label,
-    required this.options,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InputDecorator(
-      decoration: const InputDecoration(
-        isDense: true,
-        border: OutlineInputBorder(),
-        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      ).copyWith(labelText: label),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<UserOption>(
-          isExpanded: true,
-          value: value == null
-              ? null
-              : options.firstWhere(
-                  (o) => o.id == value!.id,
-                  orElse: () => value!, // 목록에 없어도 수정폼에서 표시 유지
-                ),
-          items: <DropdownMenuItem<UserOption>>[
-            const DropdownMenuItem<UserOption>(
-              value: null,
-              child: Text('선택해 주세요'),
-            ),
-            ...options.map(
-              (o) => DropdownMenuItem<UserOption>(
-                value: o,
-                child: Text(o.name),
-              ),
-            ),
-          ],
-          onChanged: onChanged,
-        ),
-      ),
-    );
-  }
-}
-
-// 요일 텍스트 작은 위젯
+// ✅ (기간 팝오버 내부에서만 쓰는 요일 텍스트)
 class _DowText extends StatelessWidget {
   final String text;
-  const _DowText(this.text, {super.key});
+  const _DowText(this.text);
   @override
   Widget build(BuildContext context) {
     return Padding(

@@ -1,8 +1,12 @@
 // lib/screen/consultation/consultation_list_screen_web.dart
 // ===================================================================
 // 상담 리스트 (Web)
-// - (기존 주석 유지 가정)
-// - 수정3차(누적):
+//
+// ✅ 목표
+// - "상담"은 consultations 컬렉션이 아니라,
+//   receptions 컬렉션 중 "배정(담당자 존재)된 건"만 상담으로 취급한다.
+//
+// ✅ 수정3차(누적):
 //   1) 접수/상담 리스트 UI 완전 동일화: 체크박스 컬럼 추가
 //   2) 삭제 버튼 동일 노출 + 선택 없으면 비활성
 //   3) "전체" 텍스트 제거(공통 스캐폴드 수정2차 반영)
@@ -12,19 +16,30 @@
 //   - 수정버튼 제외 클릭 = 상세(onDetailTap)
 //   - 수정버튼만 수정(onEditTap)
 //
-// ✅ 수정5차(이번):
+// ✅ 수정5차:
 //   1) 상담 삭제 "실삭제(batch.delete)" 금지 → 소프트삭제로 통일(접수와 동일)
-//   2) limit을 서버에서 먼저 자르면 '배정건'이 뒤에 있을 때 리스트가 비어보일 수 있음
+//   2) 서버 limit을 먼저 자르면 '배정건'이 뒤에 있을 때 리스트가 비어보일 수 있음
 //      → 서버 limit 제거, 클라이언트에서: 정렬 → 배정필터 → 검색 → take(limit)
 //   3) isDeleted 필드가 null인 문서도 노출되도록 처리(null/false=표시, true=숨김)
+//
+// ✅ 수정6차:
+//   - 접수 리스트 표준 유틸(WebListUtils) + 테이블 스타일(WebTableStyle) 적용
+//   - formatTimestamp/pickCreatedAt/matchQuery 중복 제거
+//
+// ✅ 수정7차(이번, 경량화):
+//   - DateFormat 직접 사용 제거 → WebListUtils.formatCreatedAt() 사용
+//   - 배정 판정/담당자 표기 로직(_isAssigned/_assignedText) 제거 → WebListUtils로 통일
+//   - 결과: Screen 파일은 "UI/흐름"만 남기고, 반복 로직은 utils로 이동
 // ===================================================================
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:hoho/widget/web_list_scaffold.dart';
-import 'package:hoho/widget/web_common_button.dart';
+
 import 'package:hoho/service/soft_delete_service.dart';
+import 'package:hoho/widget/list/web_list_utils.dart';
+import 'package:hoho/widget/list/web_table_style.dart';
+import 'package:hoho/widget/web_common_button.dart';
+import 'package:hoho/widget/list/web_list_scaffold.dart';
 
 class ConsultationListScreenWeb extends StatefulWidget {
   final VoidCallback? onRegisterTap; // 호환용(사용 안함)
@@ -45,109 +60,35 @@ class ConsultationListScreenWeb extends StatefulWidget {
 }
 
 class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
+  // ✅ 상담은 receptions 컬렉션(배정건만 필터)로 통일
   static const String kCollection = 'receptions';
 
+  // 체크 선택(삭제 대상)
   final Set<String> _selectedDocs = {};
 
+  // WebListScaffold에서 내려오는 limit / 검색어
   int _limit = 25;
   String _query = '';
 
   String _s(dynamic v) => (v ?? '').toString();
 
-  DateTime _pickCreatedAt(Map<String, dynamic> data) {
-    final tsCandidates = [
-      data['createdAtTs'],
-      data['createdAt'],
-      data['reservationDate'],
-      data['updatedAt'],
-    ];
-    for (final v in tsCandidates) {
-      if (v is Timestamp) return v.toDate();
-    }
-
-    final strCandidates = [
-      data['createdAtIso'],
-      data['createdAt'],
-      data['reservationDateTime'],
-    ];
-    for (final v in strCandidates) {
-      if (v is String && v.trim().isNotEmpty) {
-        try {
-          return DateTime.parse(v);
-        } catch (_) {}
-      }
-    }
-
-    return DateTime.fromMillisecondsSinceEpoch(0);
-  }
-
-  String formatTimestamp(dynamic value) {
-    if (value == null) return '-';
-    try {
-      if (value is Timestamp) {
-        return DateFormat('yy-MM-dd HH:mm').format(value.toDate());
-      } else if (value is String) {
-        try {
-          final dt = DateTime.parse(value);
-          return DateFormat('yy-MM-dd HH:mm').format(dt);
-        } catch (_) {
-          final parsed = DateFormat('yyyy-MM-dd HH:mm').parseStrict(value);
-          return DateFormat('yy-MM-dd HH:mm').format(parsed);
-        }
-      }
-    } catch (_) {}
-    return '-';
-  }
-
-  bool _isAssigned(Map<String, dynamic> data) {
-    final candidates = [
-      data['managerName'],
-      data['manager'],
-      data['assigneeManagerName'],
-      data['assigneeName'],
-      data['assignedManagerName'],
-      data['managerId'],
-      data['assigneeId'],
-      data['assignedManagerId'],
-    ];
-    for (final v in candidates) {
-      if (v == null) continue;
-      final s = v.toString().trim();
-      if (s.isNotEmpty && s != '-' && s != '—') return true;
-    }
-    return false;
-  }
-
-  String _assignedText(Map<String, dynamic> data) {
-    return _s(
-      data['managerName'] ??
-          data['manager'] ??
-          data['assigneeManagerName'] ??
-          data['assigneeName'] ??
-          data['assignedManagerName'] ??
-          data['managerId'] ??
-          data['assigneeId'] ??
-          '—',
-    );
-  }
-
+  // ✅ 수정6차: 검색은 WebListUtils.matchQuery 사용
   bool _matchQuery(Map<String, dynamic> data) {
-    final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-
-    String s(dynamic v) => (v ?? '').toString().toLowerCase();
-    final candidates = <String>[
-      s(data['project']),
-      s(data['projectName']),
-      s(data['customerName']),
-      s(data['phone1']),
-      s(data['address1']),
-      s(data['address2']),
-      s(data['addressDetail']),
-      s(data['branch']),
-      _assignedText(data).toLowerCase(),
-    ];
-    return candidates.any((v) => v.contains(q));
+    return WebListUtils.matchQuery(
+      query: _query,
+      candidates: <String>[
+        _s(data['project']),
+        _s(data['projectName']),
+        _s(data['customerName']),
+        _s(data['phone1']),
+        _s(data['address1']),
+        _s(data['address2']),
+        _s(data['addressDetail']),
+        _s(data['branch']),
+        // ✅ 수정7차: 담당자 표기 공통화
+        WebListUtils.assignedText(data),
+      ],
+    );
   }
 
   void _toggleSelection(String docId, bool selected) {
@@ -181,13 +122,16 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
   @override
   Widget build(BuildContext context) {
     return WebListScaffold(
+      // 상단 공통 프레임(갯수/검색/삭제버튼)
       limit: _limit,
       onLimitChanged: (v) => setState(() => _limit = v),
       searchHint: '검색',
       onSearchChanged: (v) => setState(() => _query = v),
 
+      // ✅ 선택 없으면 삭제 비활성
       onDeleteTap: _selectedDocs.isEmpty ? null : _deleteSelectedDocs,
 
+      // 상담 리스트는 등록 버튼 없음
       showRegisterButton: false,
       onRegisterTap: null,
 
@@ -207,14 +151,15 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
 
           // ✅ 수정5차: createdAt 기준 내림차순 정렬(클라)
           visible.sort((a, b) {
-            final A = _pickCreatedAt(a.data() as Map<String, dynamic>);
-            final B = _pickCreatedAt(b.data() as Map<String, dynamic>);
+            final A = WebListUtils.pickCreatedAt(a.data() as Map<String, dynamic>);
+            final B = WebListUtils.pickCreatedAt(b.data() as Map<String, dynamic>);
             return B.compareTo(A);
           });
 
-          // ✅ 배정건만
+          // ✅ 상담=배정건만 + 검색
           final assignedAll = visible
-              .where((d) => _isAssigned(d.data() as Map<String, dynamic>))
+          // ✅ 수정7차: 배정 판정 공통화
+              .where((d) => WebListUtils.isAssigned(d.data() as Map<String, dynamic>))
               .where((d) => _matchQuery(d.data() as Map<String, dynamic>))
               .toList();
 
@@ -228,7 +173,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
           }
 
           return DataTable(
-            headingRowColor: MaterialStateColor.resolveWith((_) => Colors.grey[200]!),
+            headingRowColor: WebTableStyle.headingRowColor(),
             columns: const [
               DataColumn(label: Text('')),
               DataColumn(label: Text('번호')),
@@ -277,16 +222,27 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
                   DataCell(Text('${total - index}'), onTap: goDetail),
                   DataCell(Text(_s(data['branch'])), onTap: goDetail),
                   DataCell(Text(_s(data['emptyStatus'])), onTap: goDetail),
-                  DataCell(Text(formatTimestamp(data['reservationDate'] ?? data['reservationDateTime'])), onTap: goDetail),
+                  DataCell(
+                    Text(WebListUtils.formatTimestamp(data['reservationDate'] ?? data['reservationDateTime'])),
+                    onTap: goDetail,
+                  ),
                   DataCell(Text(_s(data['consultMethod'])), onTap: goDetail),
-                  DataCell(Text(DateFormat('yy-MM-dd HH:mm').format(_pickCreatedAt(data))), onTap: goDetail),
+
+                  // ✅ 수정7차: DateFormat 직접 사용 제거
+                  DataCell(
+                    Text(WebListUtils.formatCreatedAt(data)),
+                    onTap: goDetail,
+                  ),
+
                   DataCell(Text(_s(data['receptionSource'] ?? data['receptionType'])), onTap: goDetail),
                   DataCell(Text(_s(data['project'] ?? data['projectName'])), onTap: goDetail),
                   DataCell(Text(_s(data['address2'] ?? data['addressDetail'])), onTap: goDetail),
                   DataCell(Text(_s(data['area'])), onTap: goDetail),
                   DataCell(Text(_s(data['customerName'])), onTap: goDetail),
                   DataCell(Text(_s(data['phone1'])), onTap: goDetail),
-                  DataCell(Text(_assignedText(data)), onTap: goDetail),
+
+                  // ✅ 수정7차: 담당자 표기 공통화
+                  DataCell(Text(WebListUtils.assignedText(data)), onTap: goDetail),
 
                   // ===== 관리 컬럼: 수정 버튼만 goEdit =====
                   DataCell(

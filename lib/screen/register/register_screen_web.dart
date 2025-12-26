@@ -1,6 +1,11 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+// lib/screen/register/register_screen_web.dart
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import 'package:hoho/service/auth/register_service.dart';
+import 'package:hoho/widget/auth/auth_form_card_web.dart';
+import 'package:hoho/widget/auth/auth_text_field_web.dart';
+import 'package:hoho/widget/common/snack_utils.dart';
 
 class RegisterScreenWeb extends StatefulWidget {
   const RegisterScreenWeb({super.key});
@@ -10,150 +15,127 @@ class RegisterScreenWeb extends StatefulWidget {
 }
 
 class _RegisterScreenWebState extends State<RegisterScreenWeb> {
+  // ✅ 수정1차: 입력 컨트롤러 유지(로직만 서비스로 분리)
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
 
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  // ✅ 수정1차: 서비스 주입
+  final RegisterService _service = RegisterService();
 
   bool _isLoading = false;
 
-  void _register() async {
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  bool _validate() {
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
     final confirmPassword = _confirmPasswordController.text.trim();
 
     if (name.isEmpty || email.isEmpty || password.isEmpty || confirmPassword.isEmpty) {
-      _showMessage('모든 필드를 입력해주세요.');
-      return;
+      SnackUtils.show(context, '모든 필드를 입력해주세요.');
+      return false;
     }
 
     if (password != confirmPassword) {
-      _showMessage('비밀번호가 일치하지 않습니다.');
-      return;
+      SnackUtils.show(context, '비밀번호가 일치하지 않습니다.');
+      return false;
     }
 
-    setState(() {
-      _isLoading = true;
-    });
+    return true;
+  }
+
+  Future<void> _register() async {
+    if (!_validate()) return;
+
+    setState(() => _isLoading = true);
+
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
 
     try {
-      // 🔹 Firebase Auth 회원가입
-      final userCredential = await _auth.createUserWithEmailAndPassword(
+      await _service.register(
+        name: name,
         email: email,
         password: password,
       );
 
-      // 🔹 displayName 업데이트
-      await userCredential.user?.updateDisplayName(name);
-      await userCredential.user?.reload(); // 업데이트 즉시 반영을 위해 reload
-
-      // 🔹 Firestore에 이름 저장
-      await _firestore.collection('users').doc(userCredential.user!.uid).set({
-        'name': name,
-        'email': email,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-
-      _showMessage('회원가입이 완료되었습니다.');
-      Navigator.pop(context); // 로그인 화면으로 복귀
-
+      if (!mounted) return;
+      SnackUtils.show(context, '회원가입이 완료되었습니다.');
+      Navigator.pop(context);
     } on FirebaseAuthException catch (e) {
-      _showMessage('회원가입 실패: ${e.message}');
+      if (!mounted) return;
+      SnackUtils.show(context, '회원가입 실패: ${e.message}');
     } catch (e) {
-      _showMessage('오류 발생: $e');
+      if (!mounted) return;
+      SnackUtils.show(context, '오류 발생: $e');
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) setState(() => _isLoading = false);
     }
-  }
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFEFF3F6),
-      body: Center(
-        child: Container(
-          width: 450,
-          padding: const EdgeInsets.all(32.0),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(6.0),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black12,
-                blurRadius: 10.0,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                '회원가입',
-                style: TextStyle(fontSize: 18.0, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 24),
+      body: AuthFormCardWeb(
+        title: '회원가입',
+        width: 450,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AuthTextFieldWeb(
+              controller: _nameController,
+              label: '이름',
+            ),
+            const SizedBox(height: 16),
 
-              TextField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: '이름',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 16),
+            AuthTextFieldWeb(
+              controller: _emailController,
+              label: '이메일',
+              keyboardType: TextInputType.emailAddress,
+            ),
+            const SizedBox(height: 16),
 
-              TextField(
-                controller: _emailController,
-                decoration: const InputDecoration(
-                  labelText: '이메일',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 16),
+            AuthTextFieldWeb(
+              controller: _passwordController,
+              label: '비밀번호',
+              obscureText: true,
+            ),
+            const SizedBox(height: 16),
 
-              TextField(
-                controller: _passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: '비밀번호',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 16),
+            AuthTextFieldWeb(
+              controller: _confirmPasswordController,
+              label: '비밀번호 확인',
+              obscureText: true,
+            ),
+            const SizedBox(height: 24),
 
-              TextField(
-                controller: _confirmPasswordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: '비밀번호 확인',
-                  border: OutlineInputBorder(),
-                ),
+            ElevatedButton(
+              onPressed: _isLoading ? null : _register,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF29A168),
+                minimumSize: const Size.fromHeight(48),
               ),
-              const SizedBox(height: 24),
-
-              ElevatedButton(
-                onPressed: _isLoading ? null : _register,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF29A168),
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                child: _isLoading
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('회원가입'),
-              ),
-            ],
-          ),
+              child: _isLoading
+                  ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+              )
+                  : const Text('회원가입'),
+            ),
+          ],
         ),
       ),
     );
