@@ -10,6 +10,11 @@
 // - HomeScreenWeb이 receptions/docId를 조회하여 data 생성
 // - ReceptionDetailScreenWeb(data, onBack...)를 메인 컨텐츠 영역에 렌더링
 // - "호출부 시그니처 불일치" 에러 근본 해결
+//
+// ✅ 경량화1차(이번 수정)
+// - 톱니(설정) 메뉴에 "공휴일 동기화" 추가(관리자만 노출)
+// - users/{uid}에서 role=='admin' 또는 isAdmin==true로 관리자 판정
+// - 클릭 시 HolidaySyncService.syncYear(올해) 실행(로딩+스낵바)
 // ============================================================
 
 import 'package:flutter/material.dart';
@@ -35,6 +40,9 @@ import 'package:hoho/screen/common/recycle_bin_screen_web.dart';
 
 // 통합일정
 import 'package:hoho/screen/schedule/schedule_screen_web.dart';
+
+// ✅ 공휴일 동기화(무료 플랜용)
+import 'package:hoho/service/holiday_sync_service.dart';
 
 class HomeScreenWeb extends StatefulWidget {
   const HomeScreenWeb({super.key});
@@ -66,6 +74,9 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   int? _popupIndex; // 98=사용자, 97=휴지통
   String _userName = '사용자';
 
+  // ✅ 경량화1차: 관리자 여부(톱니 메뉴 노출용)
+  bool _isAdmin = false;
+
   // 접수 서브상태
   String _receptionSubScreen = 'list'; // list | register | edit | detail | timeline
   String? _selectedReceptionId;
@@ -88,6 +99,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   void initState() {
     super.initState();
     _loadUserName();
+    _loadIsAdmin(); // ✅ 경량화1차
   }
 
   Future<void> _loadUserName() async {
@@ -110,6 +122,29 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     }
   }
 
+  // ✅ 경량화1차: 관리자 여부 로드 (요금 없이 config/main/admins/{uid} 존재 여부)
+  Future<void> _loadIsAdmin() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    try {
+      final adminDoc = await FirebaseFirestore.instance
+          .collection('config')
+          .doc('main')
+          .collection('admins')
+          .doc(user.uid)
+          .get();
+
+      if (!mounted) return;
+      setState(() => _isAdmin = adminDoc.exists);
+    } catch (_) {
+      // 실패 시 false 유지
+      if (!mounted) return;
+      setState(() => _isAdmin = false);
+    }
+  }
+
+
   String _displayUserName(String v) => v.endsWith('님') ? v : '${v}님';
 
   // =========================
@@ -119,6 +154,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     return _WebTopBar(
       title: '호호',
       userName: _displayUserName(_userName),
+      isAdmin: _isAdmin, // ✅ 경량화1차
+      onHolidaySync: _runHolidaySync, // ✅ 경량화1차
       onOpenUsers: () => _onPopupTap(98),
       onOpenRecycleBin: () => _onPopupTap(97),
       onLogout: _logout,
@@ -188,6 +225,69 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       });
     } catch (_) {
       // 조용히 무시(현재 단계)
+    }
+  }
+
+// ✅ 경량화1차: 공휴일 동기화 실행(톱니 메뉴에서 호출)
+  Future<void> _runHolidaySync() async {
+    final now = DateTime.now();
+    final years = [now.year, now.year + 1]; // ✅ A안: 올해 + 내년
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('공휴일 동기화'),
+        content: Text('${years[0]}년 + ${years[1]}년 공휴일을 Firestore(holidays)에 저장합니다.\n\n진행하시겠습니까?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('진행')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+
+    // 로딩
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => const AlertDialog(
+        content: SizedBox(
+          height: 70,
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 12),
+                Text('동기화 중...'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    try {
+      int totalInserted = 0; // ✅ A안: 합산
+
+      for (final y in years) {
+        final inserted = await HolidaySyncService.syncYear(y);
+        totalInserted += inserted;
+      }
+
+      if (mounted) Navigator.pop(context); // 로딩 닫기
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('완료: ${years[0]}년+${years[1]}년 공휴일 $totalInserted건 저장됨')),
+        );
+      }
+    } catch (e) {
+      if (mounted) Navigator.pop(context); // 로딩 닫기
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('동기화 실패: $e')),
+        );
+      }
     }
   }
 
@@ -515,6 +615,8 @@ class _ForceConsultation extends StatelessWidget {
 class _WebTopBar extends StatelessWidget {
   final String title;
   final String userName;
+  final bool isAdmin; // ✅ 경량화1차
+  final Future<void> Function() onHolidaySync; // ✅ 경량화1차
   final VoidCallback onOpenUsers;
   final VoidCallback onOpenRecycleBin;
   final Future<void> Function() onLogout;
@@ -522,6 +624,8 @@ class _WebTopBar extends StatelessWidget {
   const _WebTopBar({
     required this.title,
     required this.userName,
+    required this.isAdmin,
+    required this.onHolidaySync,
     required this.onOpenUsers,
     required this.onOpenRecycleBin,
     required this.onLogout,
@@ -555,6 +659,12 @@ class _WebTopBar extends StatelessWidget {
                 PopupMenuButton<int>(
                   icon: const Icon(Icons.settings, color: Colors.white),
                   onSelected: (value) async {
+                    // ✅ 경량화1차: 관리자 전용 공휴일 동기화
+                    if (value == 10) {
+                      await onHolidaySync();
+                      return;
+                    }
+
                     if (value == 1) {
                       onOpenUsers();
                     } else if (value == 2) {
@@ -563,10 +673,15 @@ class _WebTopBar extends StatelessWidget {
                       await onLogout();
                     }
                   },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 1, child: Text('사용자')),
-                    PopupMenuItem(value: 2, child: Text('휴지통')),
-                    PopupMenuItem(value: 3, child: Text('로그아웃')),
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(value: 1, child: Text('사용자')),
+                    const PopupMenuItem(value: 2, child: Text('휴지통')),
+
+                    // ✅ 경량화1차: 관리자만 노출
+                    if (isAdmin) ...[
+                      const PopupMenuItem(value: 10, child: Text('공휴일 동기화')),
+                    ],
+                    const PopupMenuItem(value: 3, child: Text('로그아웃')),
                   ],
                 ),
               ],
