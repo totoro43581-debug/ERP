@@ -37,6 +37,11 @@
 // - 휴일 표시 추가
 //   1) 주말(일/토) 색 표시
 //   2) Firestore holidays 컬렉션(date Timestamp, name String) 있으면 휴일 칩 표시
+//
+// ✅ 수정12차 (경량화1차)
+// - receptions StreamBuilder: includeMetadataChanges 제거(불필요 리빌드 감소)
+// - viewMode별 limit 조정(월/목록 500, 주 200, 일 150) → 문서량/연산 감소
+// - holidays StreamBuilder를 build 상단 1회로 통합(월/주/일/목록 공용) → 리스너/리빌드 감소
 // ===================================================================
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -454,13 +459,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                   ),
                   onClose: () => Navigator.of(ctx).pop(),
                   onEdit: () {
-                    // ✅ 수정11차:
-                    // - 전체화면 이동 금지 유지
-                    // - 지금 단계에서는 "메인영역 수정 연결"을 하지 않음(원하시면 다음 단계에서 onOpenDetail 확장)
                     Navigator.of(ctx).pop();
-
-                    // B안 콜백을 "상세열기"에 쓰던 걸, 여기서는 "수정"으로 확장하는 것이 정석입니다.
-                    // 다음 단계에서: widget.onOpenDetailEdit(receptionId) 같은 형태로 분리 권장
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('수정 연결은 다음 단계에서 HomeScreenWeb 메인영역으로 연결합니다.')),
                     );
@@ -554,7 +553,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                 onPressed: (onDelete == null)
                     ? null
                     : () async {
-                  await onDelete();
+                  await onDelete!(); // ✅ 수정11차(빌드 안정화): nullable 함수 호출 명확화
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFDC2626),
@@ -594,18 +593,46 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   //   이 함수는 '혹시 나중에 메인영역 상세' 같은 확장용으로만 유지합니다.
   // ===========================
   void _openDetail(String receptionId) {
-    if (widget.onOpenDetail != null) {
-      widget.onOpenDetail!(receptionId);
-      return;
-    }
+    // ✅ 수정11차(핵심): 전체화면 상세 금지 → 무조건 중앙 팝업만
+    _openCenterPopup(receptionId);
+  }
 
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => _ReceptionDetailLoaderWeb(
-          receptionId: receptionId,
-        ),
-      ),
-    );
+  // ===========================
+  // ✅ 수정12차(경량화1차): viewMode별 receptions limit
+  // ===========================
+  int _receptionsLimitForView() {
+    if (_viewMode == '일') return 150;
+    if (_viewMode == '주') return 200;
+    // '월', '일정목록'
+    return 500;
+  }
+
+  // ===========================
+  // ✅ 수정12차(경량화1차): viewMode별 holidays range(상단 1회 구독)
+  // - 월: 42셀 범위(앞/뒤 달 포함)
+  // - 주: 주 범위
+  // - 일: 하루 범위
+  // - 일정목록: 월 범위
+  // ===========================
+  ({DateTime start, DateTime end}) _holidayRangeForView() {
+    if (_viewMode == '주') {
+      final ws = _weekStart(_focusDay);
+      final we = _weekEnd(_focusDay);
+      return (start: ws, end: we);
+    }
+    if (_viewMode == '일') {
+      final ds = _dayStart(_focusDay);
+      final de = _dayEnd(_focusDay);
+      return (start: ds, end: de);
+    }
+    if (_viewMode == '일정목록') {
+      return (start: _monthStart, end: _monthEnd);
+    }
+    // 월: 42셀 전체 범위
+    final cells = _buildMonthCells(_month);
+    final s0 = DateTime(cells.first.year, cells.first.month, cells.first.day);
+    final e0 = DateTime(cells.last.year, cells.last.month, cells.last.day, 23, 59, 59);
+    return (start: s0, end: e0);
   }
 
   // ===========================
@@ -1046,117 +1073,109 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     final items = _buildItemsFromSnapshotRange(snap, start: start, end: end);
     final byDay = _groupByDay(items);
 
-    // ✅ 수정11차: 휴일 스트림(월 셀 범위)
-    return StreamBuilder<QuerySnapshot>(
-      stream: _holidayStreamForRange(start, end),
-      builder: (context, holidaySnap) {
-        _applyHolidaySnapshot(holidaySnap);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const headerH = 36.0;
+        final gridH = (constraints.maxHeight - headerH).clamp(0.0, double.infinity);
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            const headerH = 36.0;
-            final gridH = (constraints.maxHeight - headerH).clamp(0.0, double.infinity);
+        return Column(
+          children: [
+            _weekdayHeaderMonth(),
+            SizedBox(
+              height: gridH,
+              child: Column(
+                children: List.generate(6, (week) {
+                  final rowDays = cells.sublist(week * 7, week * 7 + 7);
 
-            return Column(
-              children: [
-                _weekdayHeaderMonth(),
-                SizedBox(
-                  height: gridH,
-                  child: Column(
-                    children: List.generate(6, (week) {
-                      final rowDays = cells.sublist(week * 7, week * 7 + 7);
+                  return Expanded(
+                    child: Row(
+                      children: rowDays.map((day) {
+                        final key = DateFormat('yyyy-MM-dd').format(day);
+                        final list = byDay[key] ?? const <_ScheduleItem>[];
+                        final inMonth = _inMonth(day);
+                        final isFocus = _isSameDay(day, _focusDay);
 
-                      return Expanded(
-                        child: Row(
-                          children: rowDays.map((day) {
-                            final key = DateFormat('yyyy-MM-dd').format(day);
-                            final list = byDay[key] ?? const <_ScheduleItem>[];
-                            final inMonth = _inMonth(day);
-                            final isFocus = _isSameDay(day, _focusDay);
+                        final isSun = day.weekday == DateTime.sunday;
+                        final isSat = day.weekday == DateTime.saturday;
+                        final isHol = _isHoliday(day);
+                        final holName = _holidayName(day);
 
-                            final isSun = day.weekday == DateTime.sunday;
-                            final isSat = day.weekday == DateTime.saturday;
-                            final isHol = _isHoliday(day);
-                            final holName = _holidayName(day);
+                        Color dayColor = inMonth ? _text : _muted;
+                        if (isSun || isHol) dayColor = const Color(0xFFEF4444);
+                        if (isSat) dayColor = const Color(0xFF2563EB);
 
-                            Color dayColor = inMonth ? _text : _muted;
-                            if (isSun || isHol) dayColor = const Color(0xFFEF4444);
-                            if (isSat) dayColor = const Color(0xFF2563EB);
-
-                            return Expanded(
-                              child: InkWell(
-                                onTap: () => setState(() => _focusDay = DateTime(day.year, day.month, day.day)),
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: inMonth ? _cellBg : _cellOtherMonthBg,
-                                    border: const Border(
-                                      right: BorderSide(color: _line),
-                                      bottom: BorderSide(color: _line),
-                                    ),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Text(
-                                              '${day.day}',
-                                              style: TextStyle(color: dayColor, fontWeight: FontWeight.w900, fontSize: 12),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            if (isFocus)
-                                              Container(
-                                                width: 6,
-                                                height: 6,
-                                                decoration: const BoxDecoration(color: _accent, shape: BoxShape.circle),
-                                              ),
-                                            const Spacer(),
-                                            if (isHol)
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: const Color(0xFFFFF1F2),
-                                                  borderRadius: BorderRadius.circular(999),
-                                                  border: Border.all(color: const Color(0xFFFECACA)),
-                                                ),
-                                                child: Text(
-                                                  holName ?? '휴일',
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    color: Color(0xFFEF4444),
-                                                    fontSize: 10.5,
-                                                    fontWeight: FontWeight.w900,
-                                                  ),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Expanded(
-                                          child: ClipRect(
-                                            child: SingleChildScrollView(
-                                              child: Column(children: list.map(_scheduleLine).toList()),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                        return Expanded(
+                          child: InkWell(
+                            onTap: () => setState(() => _focusDay = DateTime(day.year, day.month, day.day)),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: inMonth ? _cellBg : _cellOtherMonthBg,
+                                border: const Border(
+                                  right: BorderSide(color: _line),
+                                  bottom: BorderSide(color: _line),
                                 ),
                               ),
-                            );
-                          }).toList(),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-              ],
-            );
-          },
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Text(
+                                          '${day.day}',
+                                          style: TextStyle(color: dayColor, fontWeight: FontWeight.w900, fontSize: 12),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        if (isFocus)
+                                          Container(
+                                            width: 6,
+                                            height: 6,
+                                            decoration: const BoxDecoration(color: _accent, shape: BoxShape.circle),
+                                          ),
+                                        const Spacer(),
+                                        if (isHol)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFFFF1F2),
+                                              borderRadius: BorderRadius.circular(999),
+                                              border: Border.all(color: const Color(0xFFFECACA)),
+                                            ),
+                                            child: Text(
+                                              holName ?? '휴일',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Color(0xFFEF4444),
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w900,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Expanded(
+                                      child: ClipRect(
+                                        child: SingleChildScrollView(
+                                          child: Column(children: list.map(_scheduleLine).toList()),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -1199,90 +1218,82 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
 
     final days = List.generate(7, (i) => DateTime(ws.year, ws.month, ws.day + i));
 
-    // ✅ 수정11차: 주 범위 휴일 표시
-    return StreamBuilder<QuerySnapshot>(
-      stream: _holidayStreamForRange(ws, we),
-      builder: (context, holidaySnap) {
-        _applyHolidaySnapshot(holidaySnap);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const headerH = 36.0;
+        final bodyH = (constraints.maxHeight - headerH).clamp(0.0, double.infinity);
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            const headerH = 36.0;
-            final bodyH = (constraints.maxHeight - headerH).clamp(0.0, double.infinity);
+        return Column(
+          children: [
+            _weekHeaderRow(),
+            SizedBox(
+              height: bodyH,
+              child: Row(
+                children: days.map((day) {
+                  final key = DateFormat('yyyy-MM-dd').format(day);
+                  final list = byDay[key] ?? const <_ScheduleItem>[];
+                  final isToday = _isSameDay(day, DateTime.now());
+                  final isFocus = _isSameDay(day, _focusDay);
 
-            return Column(
-              children: [
-                _weekHeaderRow(),
-                SizedBox(
-                  height: bodyH,
-                  child: Row(
-                    children: days.map((day) {
-                      final key = DateFormat('yyyy-MM-dd').format(day);
-                      final list = byDay[key] ?? const <_ScheduleItem>[];
-                      final isToday = _isSameDay(day, DateTime.now());
-                      final isFocus = _isSameDay(day, _focusDay);
+                  final isHol = _isHoliday(day);
+                  final holName = _holidayName(day);
 
-                      final isHol = _isHoliday(day);
-                      final holName = _holidayName(day);
+                  Color headColor = isToday ? _accent : _text;
+                  if (day.weekday == DateTime.sunday || isHol) headColor = const Color(0xFFEF4444);
+                  if (day.weekday == DateTime.saturday) headColor = const Color(0xFF2563EB);
 
-                      Color headColor = isToday ? _accent : _text;
-                      if (day.weekday == DateTime.sunday || isHol) headColor = const Color(0xFFEF4444);
-                      if (day.weekday == DateTime.saturday) headColor = const Color(0xFF2563EB);
-
-                      return Expanded(
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            border: Border(right: BorderSide(color: _line), bottom: BorderSide(color: _line)),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                  return Expanded(
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        border: Border(right: BorderSide(color: _line), bottom: BorderSide(color: _line)),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
                               children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      '${day.month}.${day.day}',
-                                      style: TextStyle(color: headColor, fontWeight: FontWeight.w900, fontSize: 12),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    if (isFocus)
-                                      Container(width: 6, height: 6, decoration: const BoxDecoration(color: _accent, shape: BoxShape.circle)),
-                                    const Spacer(),
-                                    if (isHol)
-                                      Text(
-                                        holName ?? '휴일',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: Color(0xFFEF4444), fontSize: 10.5, fontWeight: FontWeight.w900),
-                                      ),
-                                    const SizedBox(width: 8),
-                                    InkWell(
-                                      onTap: () => setState(() => _focusDay = DateTime(day.year, day.month, day.day)),
-                                      child: const Icon(Icons.my_location, size: 16, color: _muted),
-                                    ),
-                                  ],
+                                Text(
+                                  '${day.month}.${day.day}',
+                                  style: TextStyle(color: headColor, fontWeight: FontWeight.w900, fontSize: 12),
                                 ),
-                                const SizedBox(height: 6),
-                                Expanded(
-                                  child: ClipRect(
-                                    child: SingleChildScrollView(
-                                      child: Column(children: list.map(_scheduleLine).toList()),
-                                    ),
+                                const SizedBox(width: 6),
+                                if (isFocus)
+                                  Container(width: 6, height: 6, decoration: const BoxDecoration(color: _accent, shape: BoxShape.circle)),
+                                const Spacer(),
+                                if (isHol)
+                                  Text(
+                                    holName ?? '휴일',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Color(0xFFEF4444), fontSize: 10.5, fontWeight: FontWeight.w900),
                                   ),
+                                const SizedBox(width: 8),
+                                InkWell(
+                                  onTap: () => setState(() => _focusDay = DateTime(day.year, day.month, day.day)),
+                                  child: const Icon(Icons.my_location, size: 16, color: _muted),
                                 ),
                               ],
                             ),
-                          ),
+                            const SizedBox(height: 6),
+                            Expanded(
+                              child: ClipRect(
+                                child: SingleChildScrollView(
+                                  child: Column(children: list.map(_scheduleLine).toList()),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ],
-            );
-          },
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -1299,72 +1310,64 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
 
     final items = _buildItemsFromSnapshotRange(snap, start: ds, end: de);
 
-    // ✅ 수정11차: 일 범위 휴일 표시
-    return StreamBuilder<QuerySnapshot>(
-      stream: _holidayStreamForRange(ds, de),
-      builder: (context, holidaySnap) {
-        _applyHolidaySnapshot(holidaySnap);
+    final isHol = _isHoliday(_focusDay);
+    final holName = _holidayName(_focusDay);
 
-        final isHol = _isHoliday(_focusDay);
-        final holName = _holidayName(_focusDay);
+    if (items.isEmpty) {
+      return Center(
+        child: Text(
+          '${_formatDayHeader(_focusDay)}${isHol ? ' · ${holName ?? '휴일'}' : ''} 일정이 없습니다.',
+          style: const TextStyle(color: _muted, fontWeight: FontWeight.w800),
+        ),
+      );
+    }
 
-        if (items.isEmpty) {
-          return Center(
-            child: Text(
-              '${_formatDayHeader(_focusDay)}${isHol ? ' · ${holName ?? '휴일'}' : ''} 일정이 없습니다.',
-              style: const TextStyle(color: _muted, fontWeight: FontWeight.w800),
-            ),
-          );
-        }
-
-        return Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-              decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: _line))),
-              child: Row(
-                children: [
-                  Text(
-                    '${_formatDayHeader(_focusDay)}${isHol ? ' · ${holName ?? '휴일'}' : ''}',
-                    style: const TextStyle(color: _text, fontWeight: FontWeight.w900),
-                  ),
-                  const Spacer(),
-                ],
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+          decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: _line))),
+          child: Row(
+            children: [
+              Text(
+                '${_formatDayHeader(_focusDay)}${isHol ? ' · ${holName ?? '휴일'}' : ''}',
+                style: const TextStyle(color: _text, fontWeight: FontWeight.w900),
               ),
-            ),
-            Expanded(
-              child: ListView.separated(
-                itemCount: items.length,
-                separatorBuilder: (_, __) => const Divider(height: 1, color: _line),
-                itemBuilder: (context, i) {
-                  final it = items[i];
-                  return InkWell(
-                    onTap: () => _openCenterPopup(it.sourceDocId),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(width: 10, height: 10, margin: const EdgeInsets.only(top: 4), decoration: BoxDecoration(color: it.dot, shape: BoxShape.circle)),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              it.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: _text, fontSize: 13.2, height: 1.25),
-                            ),
-                          ),
-                        ],
+              const Spacer(),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.separated(
+            itemCount: items.length,
+            separatorBuilder: (_, __) => const Divider(height: 1, color: _line),
+            itemBuilder: (context, i) {
+              final it = items[i];
+              return InkWell(
+                onTap: () => _openCenterPopup(it.sourceDocId),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(width: 10, height: 10, margin: const EdgeInsets.only(top: 4), decoration: BoxDecoration(color: it.dot, shape: BoxShape.circle)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          it.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: _text, fontSize: 13.2, height: 1.25),
+                        ),
                       ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -1431,24 +1434,16 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
       }
     }
 
-    // ✅ 수정11차: 일정목록도 휴일 표시하려면 월 범위 휴일 로딩
-    return StreamBuilder<QuerySnapshot>(
-      stream: _holidayStreamForRange(_monthStart, _monthEnd),
-      builder: (context, holidaySnap) {
-        _applyHolidaySnapshot(holidaySnap);
-
-        return ListView.builder(
-          itemCount: sections.length,
-          itemBuilder: (context, index) {
-            final sec = sections[index];
-            if (sec.isHeader) return _listHeader(sec.day!);
-            return Column(
-              children: [
-                _listItemTile(sec.item!),
-                const Divider(height: 1, color: _line),
-              ],
-            );
-          },
+    return ListView.builder(
+      itemCount: sections.length,
+      itemBuilder: (context, index) {
+        final sec = sections[index];
+        if (sec.isHeader) return _listHeader(sec.day!);
+        return Column(
+          children: [
+            _listItemTile(sec.item!),
+            const Divider(height: 1, color: _line),
+          ],
         );
       },
     );
@@ -1456,6 +1451,10 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
 
   @override
   Widget build(BuildContext context) {
+    // ✅ 수정12차(경량화1차): holidays range를 viewMode별로 계산하고, 상단 1회 StreamBuilder로 통합
+    final hr = _holidayRangeForView();
+    final limit = _receptionsLimitForView();
+
     return Container(
       color: _bg,
       child: Row(
@@ -1477,29 +1476,38 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: StreamBuilder<QuerySnapshot>(
-                        stream: FirebaseFirestore.instance.collection('receptions').limit(500).snapshots(includeMetadataChanges: true),
-                        builder: (context, snap) {
-                          if (snap.hasError) {
-                            return Center(
-                              child: Text('오류 발생: ${snap.error}', style: const TextStyle(color: _muted)),
-                            );
-                          }
-                          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+                        // ✅ 수정12차: holidays 스트림 1회 구독
+                        stream: _holidayStreamForRange(hr.start, hr.end),
+                        builder: (context, holidaySnap) {
+                          _applyHolidaySnapshot(holidaySnap);
 
-                          return ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: () {
-                              if (_viewMode == '월') {
-                                return Padding(padding: const EdgeInsets.all(12), child: _calendarGrid(snap));
+                          return StreamBuilder<QuerySnapshot>(
+                            // ✅ 수정12차: includeMetadataChanges 제거 + viewMode별 limit 적용
+                            stream: FirebaseFirestore.instance.collection('receptions').limit(limit).snapshots(),
+                            builder: (context, snap) {
+                              if (snap.hasError) {
+                                return Center(
+                                  child: Text('오류 발생: ${snap.error}', style: const TextStyle(color: _muted)),
+                                );
                               }
-                              if (_viewMode == '주') {
-                                return Padding(padding: const EdgeInsets.all(12), child: _weekBoard(snap));
-                              }
-                              if (_viewMode == '일') {
-                                return _dayList(snap);
-                              }
-                              return _scheduleListView(snap);
-                            }(),
+                              if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+
+                              return ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: () {
+                                  if (_viewMode == '월') {
+                                    return Padding(padding: const EdgeInsets.all(12), child: _calendarGrid(snap));
+                                  }
+                                  if (_viewMode == '주') {
+                                    return Padding(padding: const EdgeInsets.all(12), child: _weekBoard(snap));
+                                  }
+                                  if (_viewMode == '일') {
+                                    return _dayList(snap);
+                                  }
+                                  return _scheduleListView(snap);
+                                }(),
+                              );
+                            },
                           );
                         },
                       ),
