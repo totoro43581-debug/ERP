@@ -49,7 +49,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 // ✅ 수정9차: 상세 화면 import (프로젝트 경로에 맞게 유지/수정)
-import 'package:hoho/screen/reception/reception_detail_screen_web.dart';
+// import 'package:hoho/screen/reception/reception_detail_screen_web.dart';
 
 class ScheduleScreenWeb extends StatefulWidget {
   // ✅ 수정9차(B안): 메인 컨텐츠 내부 교체를 위한 콜백(선택)
@@ -321,6 +321,9 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
 
   void _applyHolidaySnapshot(AsyncSnapshot<QuerySnapshot> snap) {
     _holidayMap.clear();
+
+    // ✅ 수정13차: holidays 권한/컬렉션 없음 등 에러가 나도 화면은 정상 유지
+    if (snap.hasError) return;
     if (!snap.hasData) return;
 
     for (final doc in snap.data!.docs) {
@@ -1553,9 +1556,20 @@ class _ListSection {
 // - ReceptionDetailScreenWeb가 (data, onBack) 필수인 구조라서
 //   여기서 receptions 문서 1건을 로드한 후 상세 위젯에 전달한다.
 // ===================================================================
+//
+// ✅ 수정13차(빌드 안정화):
+// - 현재 단계(수정11차)는 "전체화면 상세 금지 + 중앙 팝업"이므로
+//   로더가 실제로 호출될 일이 없습니다.
+// - 동시에, 프로젝트 내 ReceptionDetailScreenWeb 생성자 시그니처가 변경되면
+//   이 로더 때문에 schedule_screen_web.dart가 빌드 에러가 날 수 있습니다.
+// - 따라서 로더는 "ReceptionDetailScreenWeb 의존 없이" 문서 1건을 로드해
+//   간단 상세 UI로만 표시하는 형태로 안전하게 유지합니다.
+//
 class _ReceptionDetailLoaderWeb extends StatelessWidget {
   final String receptionId;
   const _ReceptionDetailLoaderWeb({required this.receptionId});
+
+  String s(dynamic v) => (v ?? '').toString();
 
   @override
   Widget build(BuildContext context) {
@@ -1564,11 +1578,13 @@ class _ReceptionDetailLoaderWeb extends StatelessWidget {
       builder: (context, snap) {
         if (snap.hasError) {
           return Scaffold(
+            backgroundColor: const Color(0xFFF5F7FA),
             body: Center(child: Text('오류 발생: ${snap.error}')),
           );
         }
         if (!snap.hasData) {
           return const Scaffold(
+            backgroundColor: Color(0xFFF5F7FA),
             body: Center(child: CircularProgressIndicator()),
           );
         }
@@ -1576,25 +1592,104 @@ class _ReceptionDetailLoaderWeb extends StatelessWidget {
         final doc = snap.data!;
         if (!doc.exists) {
           return Scaffold(
+            backgroundColor: const Color(0xFFF5F7FA),
             body: Center(child: Text('문서를 찾을 수 없습니다. id=$receptionId')),
           );
         }
 
         final data = (doc.data() as Map<String, dynamic>);
-        data['id'] = receptionId;
+        final title = s(data['projectName'] ?? data['project'] ?? data['title'] ?? data['address'] ?? '').trim();
+        final customer = s(data['customerName'] ?? data['name'] ?? '').trim();
+        final phone = s(data['phone1'] ?? data['phone'] ?? '').trim();
+        final branch = s(data['branch'] ?? data['simpleRegion'] ?? '').trim();
+
+        DateTime? mainDt;
+        final v = data['reservationDateTime'] ??
+            data['consultReservedAt'] ??
+            data['reservedAt'] ??
+            data['scheduleAt'] ??
+            data['consultationAt'] ??
+            data['reservationDate'];
+
+        if (v is Timestamp) mainDt = v.toDate();
+        if (v is DateTime) mainDt = v;
+        if (v is String) {
+          final t = v.trim();
+          if (t.isNotEmpty) {
+            try {
+              mainDt = DateTime.parse(t);
+            } catch (_) {}
+          }
+        }
+
+        final prettyDt = (mainDt == null) ? '-' : DateFormat('yyyy-MM-dd HH:mm').format(mainDt);
 
         return Scaffold(
           backgroundColor: const Color(0xFFF5F7FA),
           body: SafeArea(
-            child: ReceptionDetailScreenWeb(
-              data: data,
-              onBack: () => Navigator.of(context).pop(),
-              onEdit: (_) {},
-              onTimeline: (_) {},
+            child: Center(
+              child: Container(
+                width: 760,
+                margin: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: const Color(0xFFE5E7EB)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title.isEmpty ? '(제목 없음)' : title,
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF111827)),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text('닫기'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    _simpleRow('지점/지역', branch.isEmpty ? '-' : branch),
+                    _simpleRow('일정', prettyDt),
+                    _simpleRow('고객', '${customer.isEmpty ? '-' : customer}${phone.isEmpty ? '' : ' / $phone'}'),
+                    const SizedBox(height: 10),
+                    const Divider(height: 1),
+                    const SizedBox(height: 10),
+                    Text(
+                      '※ 이 화면은 빌드 안전용 로더(수정13차)입니다.\n실제 상세는 수정11차 중앙 팝업을 사용합니다.',
+                      style: const TextStyle(color: Color(0xFF6B7280), fontWeight: FontWeight.w700, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _simpleRow(String k, String v) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(k, style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF111827))),
+          ),
+          Expanded(
+            child: Text(v, style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF6B7280))),
+          ),
+        ],
+      ),
     );
   }
 }
