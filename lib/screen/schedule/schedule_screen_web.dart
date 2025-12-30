@@ -1123,10 +1123,49 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
       final d = (doc.data() as Map<String, dynamic>);
       if (d['isDeleted'] == true) continue;
 
+      // ✅ 수정15차: 역할탭(전체/미팅/시공/디자이너/지원) 필터 고정
       if (_roleTab != '전체') {
-        final roleGuess =
-            s(d['scheduleType'] ?? d['roleType'] ?? d['category']);
-        if (roleGuess.isNotEmpty && !roleGuess.contains(_roleTab)) continue;
+        // 1) 문서에 명시적 타입이 있는 경우 우선
+        final roleGuess = s(d['scheduleType'] ?? d['roleType'] ?? d['category']).trim();
+
+        // 2) 문서에 타입이 없으면 "상담/시공"을 데이터로 추정
+        bool isMeeting = false;
+
+        // 상담(미팅)으로 볼 수 있는 필드가 하나라도 있으면 true
+        if (_parseAnyDate(d['reservationDateTime']) != null) isMeeting = true;
+        if (_parseAnyDate(d['consultReservedAt']) != null) isMeeting = true;
+        if (_parseAnyDate(d['reservedAt']) != null) isMeeting = true;
+        if (_parseAnyDate(d['consultationAt']) != null) isMeeting = true;
+
+        // n차/리스트형 상담도 포함
+        for (final k in const [
+          'reservationDateTime1','reservationDateTime2','reservationDateTime3','reservationDateTime4',
+          'consultReservedAt1','consultReservedAt2','consultReservedAt3','consultReservedAt4',
+        ]) {
+          if (_parseAnyDate(d[k]) != null) { isMeeting = true; break; }
+        }
+        final vList = d['consultRounds'] ?? d['rounds'] ?? d['consultSteps'] ?? d['steps'] ?? d['consultations'];
+        if (vList is List && vList.isNotEmpty) isMeeting = true;
+
+        // 3) 탭별 판정
+        if (_roleTab == '미팅') {
+          // roleGuess가 있으면 그것으로, 없으면 isMeeting 기준
+          if (roleGuess.isNotEmpty) {
+            if (!roleGuess.contains('미팅') && !roleGuess.contains('상담')) continue;
+          } else {
+            if (!isMeeting) continue;
+          }
+        } else if (_roleTab == '시공') {
+          // 시공 탭은 "미팅이 아닌 것" + roleGuess가 시공/공정 등으로 표기된 경우만 통과
+          if (roleGuess.isNotEmpty) {
+            if (!roleGuess.contains('시공') && !roleGuess.contains('공정')) continue;
+          } else {
+            if (isMeeting) continue;
+          }
+        } else {
+          // 디자이너/지원 등은 roleGuess가 있어야만 필터 가능(없으면 통과)
+          if (roleGuess.isNotEmpty && !roleGuess.contains(_roleTab)) continue;
+        }
       }
       if (_spaceTab != '전체') {
         final space = s(d['spaceType'] ?? d['space'] ?? d['spaceAuth']);

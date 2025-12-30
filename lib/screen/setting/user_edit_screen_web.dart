@@ -124,27 +124,38 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
   Future<void> _save() async {
     final managerColor = _normalizeHex(_managerColorController.text);
 
-    await FirebaseFirestore.instance.collection('users').doc(widget.userId).set({
-      'email': _emailController.text.trim(),
-      'name': _nameController.text.trim(),
-      'phone': _phoneController.text.trim(),
-      'managerColor': managerColor,
-      'isActive': _isActive,
-      'role': _accountStatus,
-      'branchAuth': _branchAuth,
-      'spaceAuth': _spaceAuth,
-      'team': _team,
-      'workType': _workType,
-      'workLogType': _workLogType,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(widget.userId).set({
+        'email': _emailController.text.trim(),
+        'name': _nameController.text.trim(),
+        'phone': _phoneController.text.trim(),
+        'managerColor': managerColor,
+        'isActive': _isActive,
+        'role': _accountStatus,
+        'branchAuth': _branchAuth,
+        'spaceAuth': _spaceAuth,
+        'team': _team,
+        'workType': _workType,
+        'workLogType': _workLogType,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
 
-    if (mounted) {
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('저장되었습니다.')),
       );
+
+      // ✅ 수정1차(핵심): 저장 성공 후 목록으로 자동 복귀
+      widget.onBack();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('저장 실패: $e')),
+      );
     }
   }
+
 
   // ============================================================
   // ✅ 수정3차(유지): 비밀번호 재설정 메일 보내기 (Blaze 없이)

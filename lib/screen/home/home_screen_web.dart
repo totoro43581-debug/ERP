@@ -94,6 +94,9 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   // ✅ 수정2차: 통합일정 서브상태
   String _scheduleSubScreen = 'calendar'; // calendar | detail
   Map<String, dynamic>? _selectedScheduleReceptionData;
+  // ✅ 수정3차: 통합일정에서 수정 진입했는지 플래그
+  bool _editFromSchedule = false;
+
 
   @override
   void initState() {
@@ -446,6 +449,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
           // ✅ 수정13차: 일정 팝업 "수정" → 접수 수정 화면(메인영역) 오픈
           onOpenEdit: (receptionId) {
             setState(() {
+              _editFromSchedule = true; // ✅ 수정2차: 통합일정에서 수정 진입
+
               _selectedIndex = 0; // 접수 탭
               _popupIndex = null;
 
@@ -479,16 +484,37 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
           _receptionSubScreen = 'list';
           return _buildReceptionContent();
         }
-        return ReceptionRegisterScreenWeb(
-          editingDocId: id,
-          onCancel: () {
+
+        void goBackAfterEdit() {
+          // ✅ 수정3차: 통합일정에서 들어온 수정이면 통합일정으로 복귀
+          if (_editFromSchedule) {
             setState(() {
-              _receptionSubScreen = 'list';
+              _editFromSchedule = false;     // 플래그 OFF
+              _selectedIndex = 4;            // 통합일정 탭으로
+              _scheduleSubScreen = 'calendar';
               _selectedReceptionId = null;
               _selectedReceptionData = null;
             });
-          },
+            return;
+          }
+
+          // ✅ 기존: 접수에서 들어온 수정이면 접수 리스트로 복귀
+          setState(() {
+            _receptionSubScreen = 'list';
+            _selectedReceptionId = null;
+            _selectedReceptionData = null;
+          });
+        }
+
+        return ReceptionRegisterScreenWeb(
+          editingDocId: id,
+          onCancel: goBackAfterEdit,
+
+          // ✅ 저장 후에도 같은 복귀를 하려면 reception_register_screen_web.dart에 onSaved가 있어야 합니다.
+          // 지금 파일에 onSaved가 없으면 아래 줄은 주석처리하고, 다음 단계에서 onSaved 추가 후 다시 켜세요.
+          // onSaved: goBackAfterEdit,
         );
+
 
       case 'detail':
         final data = _selectedReceptionData;
