@@ -442,6 +442,21 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
         return ScheduleScreenWeb(
           onOpenDetail: (receptionId) => _openScheduleReceptionDetail(receptionId),
+
+          // ✅ 수정13차: 일정 팝업 "수정" → 접수 수정 화면(메인영역) 오픈
+          onOpenEdit: (receptionId) {
+            setState(() {
+              _selectedIndex = 0; // 접수 탭
+              _popupIndex = null;
+
+              _selectedReceptionId = receptionId;
+              _receptionSubScreen = 'edit';
+
+              // 통합일정 상태는 달력으로 복귀(원하시면 유지도 가능)
+              _scheduleSubScreen = 'calendar';
+              _selectedScheduleReceptionData = null;
+            });
+          },
         );
 
       default:
