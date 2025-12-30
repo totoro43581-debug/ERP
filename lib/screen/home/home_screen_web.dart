@@ -27,8 +27,6 @@ import 'package:hoho/screen/reception/reception_list_screen_web.dart';
 import 'package:hoho/screen/reception/reception_register_screen_web.dart';
 import 'package:hoho/screen/reception/reception_detail_screen_web.dart';
 import 'package:hoho/screen/reception/reception_timeline_screen_web.dart';
-import 'package:hoho/screen/reception/reception_edit_screen_web.dart';
-
 
 // 상담
 import 'package:hoho/screen/consultation/consultation_list_screen_web.dart';
@@ -366,8 +364,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
           }
 
           // ✅ 기존 흐름 유지: 상담 수정은 ReceptionRegisterScreenWeb(editingDocId) 재사용
-          return ReceptionEditScreenWeb(
-            docId: _selectedConsultationId!,
+          return ReceptionRegisterScreenWeb(
+            editingDocId: _selectedConsultationId!,
             onCancel: () {
               setState(() {
                 _consultationSubScreen = 'list';
@@ -508,10 +506,11 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
           });
         }
 
-        return ReceptionEditScreenWeb(
-          docId: id,
+        return ReceptionRegisterScreenWeb(
+          editingDocId: id,
           onCancel: goBackAfterEdit,
         );
+
 
       case 'detail':
         final data = _selectedReceptionData;

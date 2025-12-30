@@ -200,6 +200,30 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
   String? _siteSubId; // 현장 부담당자
   String? _designerId; // 디자이너
 
+  // ✅ 수정3차(진행상태 라디오바)
+  final List<String> _statusLabels = const ['접수', '상담', '계약중', '시공중', '완료', '보류', '취소'];
+  final Map<String, String> _statusToCode = const {
+    '접수': 'new',
+    '상담': 'consult',
+    '계약중': 'contract',
+    '시공중': 'construct',
+    '완료': 'done',
+    '보류': 'hold',
+    '취소': 'cancel',
+  };
+  final Map<String, String> _codeToStatus = const {
+    'new': '접수',
+    'consult': '상담중',
+    'contract': '계약중',
+    'construct': '시공중',
+    'done': '완료',
+    'hold': '보류',
+    'cancel': '취소',
+  };
+
+  String _statusLabel = '신규'; // UI 표시용(라디오)
+
+
   // ===== 옵션들 =====
   final List<String> _receptionSources = const [
     '채널톡',
@@ -460,6 +484,9 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       // ✅ 수정2차: 상담 대상으로 볼지 여부(실동작 기준)
       'isConsultTarget': _managerId != null && _managerId!.isNotEmpty,
 
+      // ✅ 수정3차(진행상태 저장)
+      'status': _statusToCode[_statusLabel] ?? 'new',
+
       // (수정폼 전용) 상담 차수
       if (_isEdit) 'consultRounds': _rounds.map((r) => r.toMap()).toList(),
     };
@@ -517,7 +544,9 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       }
 
       final d = snap.data()!;
-
+      // ✅ 수정3차(진행상태 로드)
+      final code = (d['status'] ?? 'new').toString();
+      _statusLabel = _codeToStatus[code] ?? '신규';
       // ===== 텍스트/선택 값 =====
       _receptionSource = d['receptionSource'];
       _type = d['type'];
@@ -644,6 +673,44 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // ✅ 수정3차: 진행상태(수정모드에서만) - 접수유형 위로
+        if (_isEdit) ...[
+          _row(
+            '진행상태',
+            labelStyle,
+            child: Wrap(
+              spacing: 14,
+              runSpacing: 10,
+              children: _statusLabels.map((label) {
+                final selected = _statusLabel == label;
+                return InkWell(
+                  onTap: () => setState(() => _statusLabel = label),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                        size: 18,
+                        color: selected ? Colors.black : Colors.black45,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          color: selected ? Colors.black : Colors.black87,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          _divider(),
+        ],
+
         // 접수유형
         _row(
           '접수유형',
@@ -835,9 +902,23 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
             child: _userDropdown(
               label: '선택해 주세요',
               valueId: _managerId,
-              onChanged: (v) => _managerId = v,
+              onChanged: (v) {
+                _managerId = v;
+
+                // ✅ 수정3차: 담당자 선택 시 진행상태 자동 "상담"으로 변경
+                // - v가 null이 아니고(선택됨), 빈값이 아니면 상담으로 전환
+                if (v != null && v.trim().isNotEmpty) {
+                  // ⚠️ 진행상태 변수명이 프로젝트마다 다를 수 있습니다.
+                  // 아래 _progressStatus 변수는 예시입니다.
+                  // 실제 코드에서 "진행상태"에 쓰는 상태변수명으로 교체하세요.
+                  _statusLabel = '상담';
+                } else {
+                  _statusLabel = '접수';
+                }
+              },
             ),
           ),
+
           _divider(),
           _row(
             '현장 정담당자',
