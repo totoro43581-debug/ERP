@@ -22,11 +22,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// 접수
+// 접수, 수정
 import 'package:hoho/screen/reception/reception_list_screen_web.dart';
 import 'package:hoho/screen/reception/reception_register_screen_web.dart';
 import 'package:hoho/screen/reception/reception_detail_screen_web.dart';
 import 'package:hoho/screen/reception/reception_timeline_screen_web.dart';
+import 'package:hoho/screen/reception/reception_edit_screen_web.dart';
+
 
 // 상담
 import 'package:hoho/screen/consultation/consultation_list_screen_web.dart';
@@ -364,8 +366,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
           }
 
           // ✅ 기존 흐름 유지: 상담 수정은 ReceptionRegisterScreenWeb(editingDocId) 재사용
-          return ReceptionRegisterScreenWeb(
-            editingDocId: _selectedConsultationId!,
+          return ReceptionEditScreenWeb(
+            docId: _selectedConsultationId!,
             onCancel: () {
               setState(() {
                 _consultationSubScreen = 'list';
@@ -506,15 +508,10 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
           });
         }
 
-        return ReceptionRegisterScreenWeb(
-          editingDocId: id,
+        return ReceptionEditScreenWeb(
+          docId: id,
           onCancel: goBackAfterEdit,
-
-          // ✅ 저장 후에도 같은 복귀를 하려면 reception_register_screen_web.dart에 onSaved가 있어야 합니다.
-          // 지금 파일에 onSaved가 없으면 아래 줄은 주석처리하고, 다음 단계에서 onSaved 추가 후 다시 켜세요.
-          // onSaved: goBackAfterEdit,
         );
-
 
       case 'detail':
         final data = _selectedReceptionData;
