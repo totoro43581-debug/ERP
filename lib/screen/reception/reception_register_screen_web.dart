@@ -903,21 +903,20 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
               label: '선택해 주세요',
               valueId: _managerId,
               onChanged: (v) {
+                // ✅ 여기서는 setState() 하지 않습니다.
+                // _userDropdown 내부 setState 1회만 타도록 정리합니다.
                 _managerId = v;
 
-                // ✅ 수정3차: 담당자 선택 시 진행상태 자동 "상담"으로 변경
-                // - v가 null이 아니고(선택됨), 빈값이 아니면 상담으로 전환
                 if (v != null && v.trim().isNotEmpty) {
-                  // ⚠️ 진행상태 변수명이 프로젝트마다 다를 수 있습니다.
-                  // 아래 _progressStatus 변수는 예시입니다.
-                  // 실제 코드에서 "진행상태"에 쓰는 상태변수명으로 교체하세요.
                   _statusLabel = '상담';
                 } else {
+                  // 안전 버전(원하시면 “상담일 때만 접수로”로 바꿔드릴 수 있습니다)
                   _statusLabel = '접수';
                 }
               },
             ),
           ),
+
 
           _divider(),
           _row(
