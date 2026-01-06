@@ -18,6 +18,11 @@
 // - initState()에서 _loadUserOptions() 중복 호출 2회 → 1회로 정리
 // - isConsultTarget: _selectedManagerId(더미) 제거 → _managerId 기준으로 저장(실제 동작)
 // - 불필요한 UserOption/_UserDropdown/_DowText 제거(파일 경량화)
+// - (중요) build() 내부 child 문법 파손 구간 제거 + 상세 UI는 _form() 내부에서만 처리
+//
+// ✅ 수정3차(진행상태/상세영역):
+// - statusLabel <-> statusCode 매핑 통일
+// - “계약/시공중” 일 때만 상세영역 표시 (현재는 TODO 형태의 틀만 제공)
 // ============================================================================
 
 import 'dart:convert';
@@ -107,15 +112,6 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
   final CalendarSinglePickerPopover _singlePicker = CalendarSinglePickerPopover();
   final CalendarDateTimePickerPopover _dateTimePicker = CalendarDateTimePickerPopover();
 
-  // setState 지연 적용(마우스 트래커 경고 회피)
-  @override
-  void setState(VoidCallback fn) {
-    if (!mounted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) super.setState(fn);
-    });
-  }
-
   // ===== 컨트롤러 & 상태 =====
   String? _receptionSource;
   String? _type;
@@ -167,8 +163,8 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
   bool _settingProject = false; // 코드가 자동으로 넣는 중인지
 
   // ===== [수정폼 전용] 상담 차수 상태 =====
-  final List<_ConsultRound> _rounds = []; // 1차/2차 ... 데이터
-  final List<GlobalKey> _roundKeys = []; // 각 차수의 날짜/시간 선택용 앵커 키
+  final List<_ConsultRound> _rounds = [];
+  final List<GlobalKey> _roundKeys = [];
 
   void _addRound({_ConsultRound? initial}) {
     setState(() {
@@ -200,52 +196,106 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
   String? _siteSubId; // 현장 부담당자
   String? _designerId; // 디자이너
 
-  // ✅ 수정3차(진행상태 라디오바)
-  final List<String> _statusLabels = const ['접수', '상담', '계약중', '시공중', '완료', '보류', '취소'];
+  // ✅ 진행상태(스크린샷 기준)
+  final List<String> _statusLabels = const [
+    '접수',
+    '상담',
+    '계약',
+    '시공중',
+    '완료',
+    '보류',
+    '취소',
+  ];
+
   final Map<String, String> _statusToCode = const {
     '접수': 'new',
     '상담': 'consult',
-    '계약중': 'contract',
+    '계약': 'contract',
     '시공중': 'construct',
     '완료': 'done',
     '보류': 'hold',
     '취소': 'cancel',
   };
+
   final Map<String, String> _codeToStatus = const {
     'new': '접수',
-    'consult': '상담중',
-    'contract': '계약중',
+    'consult': '상담',
+    'contract': '계약',
     'construct': '시공중',
     'done': '완료',
     'hold': '보류',
     'cancel': '취소',
   };
 
-  String _statusLabel = '신규'; // UI 표시용(라디오)
+  String _statusLabel = '접수';
+
+  // ===================================================================
+  // ✅ 수정4차(계약상세): 계약 상세 폼 상태/컨트롤러
+  // - 진행상태가 "계약"일 때만 노출
+  // ===================================================================
+
+  final NumberFormat _nf = NumberFormat('#,###');
+
+  DateTime? _contractDate;              // 계약일자
+  String? _contractEstimate;            // 계약 견적서(문자열/ID)
+
+  String _siteFinalEstimatePublic = '불가능'; // 사이트 최종견적서 공개여부: 공개가능/불가능
+  String _sitePhotoPublic = '불가능';         // 사이트 사진 공개여부: 공개가능/불가능
+  bool _autoCalc = true;                      // 자동계산
+
+  // 금액 입력(공급가/부가세/합계)
+  final TextEditingController _totalSupply = TextEditingController();
+  final TextEditingController _totalVat = TextEditingController();
+  final TextEditingController _totalSum = TextEditingController();
+
+  // 계약금
+  final TextEditingController _depositSupply = TextEditingController();
+  final TextEditingController _depositVat = TextEditingController();
+  final TextEditingController _depositSum = TextEditingController();
+  DateTime? _depositDate;
+  bool _depositChecked = false;
+
+  // 시작금
+  final TextEditingController _startSupply = TextEditingController();
+  final TextEditingController _startVat = TextEditingController();
+  final TextEditingController _startSum = TextEditingController();
+  DateTime? _startDate;
+  bool _startChecked = false;
+
+  // 중도금1차
+  final TextEditingController _mid1Supply = TextEditingController();
+  final TextEditingController _mid1Vat = TextEditingController();
+  final TextEditingController _mid1Sum = TextEditingController();
+  DateTime? _mid1Date;
+  bool _mid1Checked = false;
+
+  // 중도금2차
+  final TextEditingController _mid2Supply = TextEditingController();
+  final TextEditingController _mid2Vat = TextEditingController();
+  final TextEditingController _mid2Sum = TextEditingController();
+  DateTime? _mid2Date;
+  bool _mid2Checked = false;
+
+  // 막대금
+  final TextEditingController _finalSupply = TextEditingController();
+  final TextEditingController _finalVat = TextEditingController();
+  final TextEditingController _finalSum = TextEditingController();
+  DateTime? _finalDate;
+  bool _finalChecked = false;
+
+  // 계약상세 날짜 앵커키(팝오버 위치)
+  final GlobalKey _keyContractDate = GlobalKey();
+  final GlobalKey _keyDepositDate = GlobalKey();
+  final GlobalKey _keyStartDate = GlobalKey();
+  final GlobalKey _keyMid1Date = GlobalKey();
+  final GlobalKey _keyMid2Date = GlobalKey();
+  final GlobalKey _keyFinalDate = GlobalKey();
 
 
-  // ===== 옵션들 =====
-  final List<String> _receptionSources = const [
-    '채널톡',
-    '오늘의집',
-    '쇼룸방문',
-    '지인',
-    '인터넷검색',
-  ];
-  final List<String> _types = const ['주거공간', '상업공간'];
-  final List<String> _regions = const ['대구/경북', '부산/경남', '그외지역'];
-  final List<String> _branches = const ['미지정', '시지·경산', '월성', '수성못', '침산'];
-  final List<String> _emptyOptions = const ['공실', '주거중', '세입자', '계약전'];
-  final List<String> _consultMethods = const [
-    '전화상담',
-    '시지·경산점',
-    '월성점',
-    '수성못',
-    '침산점',
-    '현장실측',
-    '기타',
-    '취소',
-  ];
+  // ---- 앵커 키(팝오버 위치) ----
+  final GlobalKey _keyConstruct = GlobalKey();
+  final GlobalKey _keyMoveIn = GlobalKey();
+  final GlobalKey _keyReserve = GlobalKey();
 
   // ===== 라이프사이클 =====
   @override
@@ -277,7 +327,6 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
                 _settingProject = true;
                 _projectNameController.text = building;
                 _settingProject = false;
-                if (mounted) setState(() {});
               }
 
               setState(() => _showAddrHint = false);
@@ -288,7 +337,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       html.window.addEventListener('message', _popupListener);
     }
 
-    // ✅ 수정2차: 사용자 목록 로딩 1회만
+    // ✅ 사용자 목록 로딩 1회
     _loadUserOptions();
 
     // 수정 모드면 기존 데이터 로드
@@ -297,7 +346,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
 
   @override
   void dispose() {
-    // ✅ 수정1차: 공통 오버레이 닫기
+    // ✅ 공통 오버레이 닫기
     OverlayRegistry.closeAll();
     _popover.close();
     _singlePicker.close();
@@ -307,6 +356,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       html.window.removeEventListener('message', _popupListener);
       _popupListener = null;
     }
+
     _phone1.dispose();
     _phone2.dispose();
     _project.dispose();
@@ -315,6 +365,33 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     _area.dispose();
     _memo.dispose();
     _customerName.dispose();
+
+    // ✅ 수정4차(계약상세) 컨트롤러 dispose
+    _totalSupply.dispose();
+    _totalVat.dispose();
+    _totalSum.dispose();
+
+    _depositSupply.dispose();
+    _depositVat.dispose();
+    _depositSum.dispose();
+
+    _startSupply.dispose();
+    _startVat.dispose();
+    _startSum.dispose();
+
+    _mid1Supply.dispose();
+    _mid1Vat.dispose();
+    _mid1Sum.dispose();
+
+    _mid2Supply.dispose();
+    _mid2Vat.dispose();
+    _mid2Sum.dispose();
+
+    _finalSupply.dispose();
+    _finalVat.dispose();
+    _finalSum.dispose();
+
+
     super.dispose();
   }
 
@@ -322,6 +399,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
   void _applyPhoneMask(TextEditingController c) {
     final d = c.text.replaceAll(RegExp(r'[^0-9]'), '');
     String f;
+
     if (d.startsWith('02')) {
       if (d.length <= 2) {
         f = d;
@@ -343,6 +421,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
         f = '${d.substring(0, 3)}-${d.substring(3, 7)}-${d.substring(7, 11)}';
       }
     }
+
     if (c.text != f) {
       c.value = TextEditingValue(
         text: f,
@@ -374,11 +453,13 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
         final data = d.data();
         final name = (data['name'] ?? '').toString().trim();
         if (name.isEmpty) continue;
-        list.add(_UserLite(
-          id: d.id,
-          name: name,
-          email: (data['email'] ?? '').toString(),
-        ));
+        list.add(
+          _UserLite(
+            id: d.id,
+            name: name,
+            email: (data['email'] ?? '').toString(),
+          ),
+        );
       }
 
       final dedup = {for (final u in list) u.id: u}.values.toList()
@@ -405,7 +486,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
   bool get _valid {
     final phoneOk = _phone1.text.replaceAll(RegExp(r'[^0-9]'), '').length >= 9;
 
-    // ✅ 수정1차: "접수등록(신규)"에서는 시공/입주예정일을 필수에서 제외
+    // ✅ "접수등록(신규)"에서는 시공/입주예정일을 필수에서 제외
     final bool constructOk = _isEdit ? (_constructRange != null) : true;
     final bool moveInOk = _isEdit ? (_moveInDate != null) : true;
 
@@ -419,13 +500,12 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
         _address2Controller.text.trim().isNotEmpty &&
         _area.text.trim().isNotEmpty &&
         (_emptyStatus != null) &&
-        constructOk && // ✅ 수정1차
-        moveInOk && // ✅ 수정1차
+        constructOk &&
+        moveInOk &&
         (_consultMethod != null) &&
         (_reservationDate != null) &&
         _memo.text.trim().isNotEmpty &&
         _customerName.text.trim().isNotEmpty;
-    // 담당자 4개는 선택 필수로 두지 않았습니다. (원하면 여기에 && _managerId != null 등 추가)
   }
 
   // ===== 저장 =====
@@ -481,11 +561,52 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       'isDeleted': false,
       'deletedAt': null,
 
-      // ✅ 수정2차: 상담 대상으로 볼지 여부(실동작 기준)
+      // ✅ 상담 대상으로 볼지 여부(실동작 기준)
       'isConsultTarget': _managerId != null && _managerId!.isNotEmpty,
 
-      // ✅ 수정3차(진행상태 저장)
+      // ✅ 진행상태 저장
       'status': _statusToCode[_statusLabel] ?? 'new',
+
+      // ✅ 수정4차(계약상세) 저장
+      'contractDate': _contractDate?.toIso8601String(),
+      'contractEstimate': _contractEstimate,
+      'siteFinalEstimatePublic': _siteFinalEstimatePublic,
+      'sitePhotoPublic': _sitePhotoPublic,
+      'autoCalc': _autoCalc,
+
+      'payTotalSupply': _moneyToInt(_totalSupply),
+      'payTotalVat': _moneyToInt(_totalVat),
+      'payTotalSum': _moneyToInt(_totalSum),
+
+      'payDepositSupply': _moneyToInt(_depositSupply),
+      'payDepositVat': _moneyToInt(_depositVat),
+      'payDepositSum': _moneyToInt(_depositSum),
+      'payDepositDate': _depositDate?.toIso8601String(),
+      'payDepositChecked': _depositChecked,
+
+      'payStartSupply': _moneyToInt(_startSupply),
+      'payStartVat': _moneyToInt(_startVat),
+      'payStartSum': _moneyToInt(_startSum),
+      'payStartDate': _startDate?.toIso8601String(),
+      'payStartChecked': _startChecked,
+
+      'payMid1Supply': _moneyToInt(_mid1Supply),
+      'payMid1Vat': _moneyToInt(_mid1Vat),
+      'payMid1Sum': _moneyToInt(_mid1Sum),
+      'payMid1Date': _mid1Date?.toIso8601String(),
+      'payMid1Checked': _mid1Checked,
+
+      'payMid2Supply': _moneyToInt(_mid2Supply),
+      'payMid2Vat': _moneyToInt(_mid2Vat),
+      'payMid2Sum': _moneyToInt(_mid2Sum),
+      'payMid2Date': _mid2Date?.toIso8601String(),
+      'payMid2Checked': _mid2Checked,
+
+      'payFinalSupply': _moneyToInt(_finalSupply),
+      'payFinalVat': _moneyToInt(_finalVat),
+      'payFinalSum': _moneyToInt(_finalSum),
+      'payFinalDate': _finalDate?.toIso8601String(),
+      'payFinalChecked': _finalChecked,
 
       // (수정폼 전용) 상담 차수
       if (_isEdit) 'consultRounds': _rounds.map((r) => r.toMap()).toList(),
@@ -507,7 +628,6 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
           'createdAtTs': FieldValue.serverTimestamp(),
           'createdAt': FieldValue.serverTimestamp(),
           'createdAtIso': DateTime.now().toIso8601String(),
-          'status': 'new',
         });
 
         await docRef.update({'id': docRef.id});
@@ -531,7 +651,8 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
   Future<void> _loadEditDocument() async {
     setState(() => _loadingEdit = true);
     try {
-      final snap = await FirebaseFirestore.instance.collection('receptions').doc(widget.editingDocId).get();
+      final snap =
+      await FirebaseFirestore.instance.collection('receptions').doc(widget.editingDocId).get();
 
       if (!snap.exists) {
         if (mounted) {
@@ -544,9 +665,11 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       }
 
       final d = snap.data()!;
-      // ✅ 수정3차(진행상태 로드)
+
+      // ✅ 진행상태 로드
       final code = (d['status'] ?? 'new').toString();
-      _statusLabel = _codeToStatus[code] ?? '신규';
+      _statusLabel = _codeToStatus[code] ?? '접수';
+
       // ===== 텍스트/선택 값 =====
       _receptionSource = d['receptionSource'];
       _type = d['type'];
@@ -563,7 +686,6 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       _memo.text = (d['memo'] ?? '').toString();
       _customerName.text = (d['customerName'] ?? '').toString();
 
-      // ===== 일정 =====
       DateTime? _parseIso(dynamic v) {
         if (v == null) return null;
         try {
@@ -573,6 +695,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
         }
       }
 
+      // ===== 일정 =====
       final cs = _parseIso(d['constructStart']);
       final ce = _parseIso(d['constructEnd']);
       if (cs != null && ce != null) {
@@ -600,6 +723,59 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       _siteSubId = d['siteSubId']?.toString();
       _designerId = d['designerId']?.toString();
 
+      // ✅ 수정4차(계약상세) 로드
+      DateTime? _parseIso2(dynamic v) {
+        if (v == null) return null;
+        try { return DateTime.parse(v.toString()); } catch (_) { return null; }
+      }
+
+      _contractDate = _parseIso2(d['contractDate']);
+      _contractEstimate = d['contractEstimate']?.toString();
+
+      _siteFinalEstimatePublic = (d['siteFinalEstimatePublic'] ?? '불가능').toString();
+      _sitePhotoPublic = (d['sitePhotoPublic'] ?? '불가능').toString();
+      _autoCalc = (d['autoCalc'] ?? true) == true;
+
+      _setMoney(_totalSupply, (d['payTotalSupply'] ?? 0) as int);
+      _setMoney(_totalVat, (d['payTotalVat'] ?? 0) as int);
+      _setMoney(_totalSum, (d['payTotalSum'] ?? 0) as int);
+
+      _setMoney(_depositSupply, (d['payDepositSupply'] ?? 0) as int);
+      _setMoney(_depositVat, (d['payDepositVat'] ?? 0) as int);
+      _setMoney(_depositSum, (d['payDepositSum'] ?? 0) as int);
+      _depositDate = _parseIso2(d['payDepositDate']);
+      _depositChecked = (d['payDepositChecked'] ?? false) == true;
+
+      _setMoney(_startSupply, (d['payStartSupply'] ?? 0) as int);
+      _setMoney(_startVat, (d['payStartVat'] ?? 0) as int);
+      _setMoney(_startSum, (d['payStartSum'] ?? 0) as int);
+      _startDate = _parseIso2(d['payStartDate']);
+      _startChecked = (d['payStartChecked'] ?? false) == true;
+
+      _setMoney(_mid1Supply, (d['payMid1Supply'] ?? 0) as int);
+      _setMoney(_mid1Vat, (d['payMid1Vat'] ?? 0) as int);
+      _setMoney(_mid1Sum, (d['payMid1Sum'] ?? 0) as int);
+      _mid1Date = _parseIso2(d['payMid1Date']);
+      _mid1Checked = (d['payMid1Checked'] ?? false) == true;
+
+      _setMoney(_mid2Supply, (d['payMid2Supply'] ?? 0) as int);
+      _setMoney(_mid2Vat, (d['payMid2Vat'] ?? 0) as int);
+      _setMoney(_mid2Sum, (d['payMid2Sum'] ?? 0) as int);
+      _mid2Date = _parseIso2(d['payMid2Date']);
+      _mid2Checked = (d['payMid2Checked'] ?? false) == true;
+
+      _setMoney(_finalSupply, (d['payFinalSupply'] ?? 0) as int);
+      _setMoney(_finalVat, (d['payFinalVat'] ?? 0) as int);
+      _setMoney(_finalSum, (d['payFinalSum'] ?? 0) as int);
+      _finalDate = _parseIso2(d['payFinalDate']);
+      _finalChecked = (d['payFinalChecked'] ?? false) == true;
+
+      // 자동계산 켜져 있으면 한번 정합
+      if (_autoCalc) {
+        _recalcAll();
+      }
+
+
       // ===== 상담 차수 =====
       _rounds.clear();
       _roundKeys.clear();
@@ -625,7 +801,9 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     }
   }
 
-  // ===== UI =====
+  // ===================================================================
+  // UI
+  // ===================================================================
   @override
   Widget build(BuildContext context) {
     if (_isEdit && _loadingEdit) {
@@ -657,7 +835,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
             ),
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: _form(labelStyle),
+              child: _form(labelStyle), // ✅ build에서는 _form만 렌더링 (문법 파손 방지)
             ),
           ),
         ),
@@ -665,15 +843,15 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     );
   }
 
-  final GlobalKey _keyConstruct = GlobalKey();
-  final GlobalKey _keyMoveIn = GlobalKey();
-  final GlobalKey _keyReserve = GlobalKey();
-
   Widget _form(TextStyle labelStyle) {
+    // ✅ 수정1차: 계약/시공중/완료에서는 "접수유형/상담차수" 숨김
+    final bool _hideMeetingSection =
+        _isEdit && (_statusLabel == '계약' || _statusLabel == '시공중' || _statusLabel == '완료');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ✅ 수정3차: 진행상태(수정모드에서만) - 접수유형 위로
+        // ✅ 진행상태(수정모드에서만) - 접수유형 위로
         if (_isEdit) ...[
           _row(
             '진행상태',
@@ -711,29 +889,38 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
           _divider(),
         ],
 
-        // 접수유형
-        _row(
-          '접수유형',
-          labelStyle,
-          child: Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            children: _receptionSources
-                .map(
-                  (e) => _radioChip(
-                groupValue: _receptionSource,
-                value: e,
-                onChanged: (v) => setState(() => _receptionSource = v),
-                label: e,
-              ),
-            )
-                .toList(),
+        // ✅ 진행상태 “계약/시공중”일 때만 상세영역 표시
+        if (_statusLabel == '계약' || _statusLabel == '시공중' || _statusLabel == '완료') ...[
+          _buildDetailByStatus(labelStyle),
+          _divider(),
+        ],
+
+        // ✅ 수정1차: 접수유형은 계약/시공중/완료에서는 미노출
+        if (!_hideMeetingSection) ...[
+          _row(
+            '접수유형',
+            labelStyle,
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: _receptionSources
+                  .map(
+                    (e) => _radioChip(
+                  groupValue: _receptionSource,
+                  value: e,
+                  onChanged: (v) => setState(() => _receptionSource = v),
+                  label: e,
+                ),
+              )
+                  .toList(),
+            ),
           ),
-        ),
-        _divider(),
+          _divider(),
+        ],
+
 
         // (수정폼 전용) 상담 차수 섹션
-        if (_isEdit) ...[
+        if (_isEdit && !(_statusLabel == '계약' || _statusLabel == '시공중' || _statusLabel == '완료')) ...[
           _row(
             '상담 차수',
             labelStyle,
@@ -744,13 +931,13 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
+                    const SizedBox(
                       width: 40,
                       child: Padding(
-                        padding: const EdgeInsets.only(top: 12),
+                        padding: EdgeInsets.only(top: 12),
                         child: Text(
                           '1차',
-                          style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
+                          style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
                         ),
                       ),
                     ),
@@ -800,19 +987,12 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
                     const SizedBox(width: 12),
                     Expanded(
                       flex: 3,
-                      child: Wrap(
-                        spacing: 16,
-                        runSpacing: 12,
-                        children: _consultMethods
-                            .map(
-                              (e) => _radioChip(
-                            groupValue: _consultMethod,
-                            value: e,
-                            onChanged: (v) => setState(() => _consultMethod = v),
-                            label: e,
-                          ),
-                        )
-                            .toList(),
+                      child: _menuField<String>(
+                        label: '상담방법',
+                        value: _consultMethod ?? _consultMethods.first,
+                        items: _consultMethods,
+                        toText: (v) => v,
+                        onSelected: (v) => setState(() => _consultMethod = v),
                       ),
                     ),
                   ],
@@ -894,7 +1074,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
           _divider(),
         ],
 
-        // === 담당자 4개 드롭다운 (수정 모드에서만 노출 유지) ===
+        // === 담당자 4개 드롭다운 (수정 모드에서만 노출) ===
         if (_isEdit) ...[
           _row(
             '상담/계약담당자',
@@ -903,21 +1083,15 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
               label: '선택해 주세요',
               valueId: _managerId,
               onChanged: (v) {
-                // ✅ 여기서는 setState() 하지 않습니다.
-                // _userDropdown 내부 setState 1회만 타도록 정리합니다.
                 _managerId = v;
-
                 if (v != null && v.trim().isNotEmpty) {
                   _statusLabel = '상담';
                 } else {
-                  // 안전 버전(원하시면 “상담일 때만 접수로”로 바꿔드릴 수 있습니다)
                   _statusLabel = '접수';
                 }
               },
             ),
           ),
-
-
           _divider(),
           _row(
             '현장 정담당자',
@@ -1228,7 +1402,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
         ),
         _divider(),
 
-        // (등록폼 전용) 상담 예약/방법 — 수정폼에서는 위의 1차 블럭에서 이미 노출됨
+        // (등록폼 전용) 상담 예약/방법
         if (!_isEdit) ...[
           _row(
             '상담 예약일',
@@ -1259,13 +1433,15 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
                   ),
                 ),
                 const SizedBox(width: 8),
-                _resetButton(onPressed: () {
-                  setState(() {
-                    _reservationDate = null;
-                    _reservationHour = 14;
-                    _reservationMinute = 30;
-                  });
-                }),
+                _resetButton(
+                  onPressed: () {
+                    setState(() {
+                      _reservationDate = null;
+                      _reservationHour = 14;
+                      _reservationMinute = 30;
+                    });
+                  },
+                ),
               ],
             ),
           ),
@@ -1340,7 +1516,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     );
   }
 
-  Widget _divider() => const Divider(height: 24, thickness: 1, color: Color(0x22FFFFFF));
+  Widget _divider() => const Divider(height: 24, thickness: 1, color: Color(0xFFE6E6EA));
 
   Widget _tf(
       TextEditingController c, {
@@ -1362,12 +1538,13 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     );
   }
 
-  InputDecoration _decoration({String? hintText}) => const InputDecoration(
-    hintText: '',
-    border: OutlineInputBorder(),
-    isDense: true,
-    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-  ).copyWith(hintText: hintText);
+  InputDecoration _decoration({String? hintText}) {
+    return const InputDecoration(
+      border: OutlineInputBorder(),
+      isDense: true,
+      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    ).copyWith(hintText: hintText);
+  }
 
   Widget _radioChip({
     required String? groupValue,
@@ -1395,7 +1572,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     );
   }
 
-  // ✅ 공통 MenuField 래퍼(기존 _MenuField 대체)
+  // ✅ 공통 MenuField 래퍼
   Widget _menuField<T>({
     required String label,
     required T value,
@@ -1419,19 +1596,21 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     required ValueChanged<String?> onChanged,
   }) {
     return DropdownButtonFormField<String>(
-      value: valueId, // String? id
+      value: valueId,
       isExpanded: true,
       decoration: const InputDecoration(
         isDense: true,
         border: OutlineInputBorder(),
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       ).copyWith(labelText: label),
-      items: _userOptions.map((u) {
-        return DropdownMenuItem<String>(
+      items: _userOptions
+          .map(
+            (u) => DropdownMenuItem<String>(
           value: u.id,
           child: Text(u.name),
-        );
-      }).toList(),
+        ),
+      )
+          .toList(),
       onChanged: (v) => setState(() => onChanged(v)),
     );
   }
@@ -1475,13 +1654,12 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     );
   }
 
-  // ✅ 수정1차: 단일 날짜 선택(공통 위젯 사용)
+  // ✅ 단일 날짜 선택(공통 위젯 사용)
   void _openSingleDatePicker({
     required GlobalKey anchorKey,
     required DateTime? initial,
     required ValueChanged<DateTime> onPicked,
   }) {
-    // 다른 오버레이/팝오버 닫기
     OverlayRegistry.closeAll();
     _popover.close();
 
@@ -1496,7 +1674,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     );
   }
 
-  // ✅ 수정1차: 날짜+시간 선택(공통 위젯 사용)
+  // ✅ 날짜+시간 선택(공통 위젯 사용)
   void _openDateTimePicker({
     required GlobalKey anchorKey,
     required DateTime? initialDate,
@@ -1504,7 +1682,6 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     required int initialMinute,
     required void Function(DateTime date, int hour, int minute) onPicked,
   }) {
-    // 다른 오버레이/팝오버 닫기
     OverlayRegistry.closeAll();
     _popover.close();
 
@@ -1521,14 +1698,12 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     );
   }
 
-  // ✅ (아직 공통 분리 안한 부분) 시공예정일 "기간" 2개월 패널 팝오버
-  // - 다음 단계에서 원하시면 calendar_range_picker.dart 로 분리 가능합니다.
+  // ✅ 시공예정일 "기간" 2개월 패널 팝오버
   void _showRangePopoverSynced({
     required GlobalKey anchorKey,
     required DateTimeRange? initial,
     required ValueChanged<DateTimeRange> onPicked,
   }) {
-    // 다른 오버레이 닫기
     OverlayRegistry.closeAll();
     _singlePicker.close();
     _dateTimePicker.close();
@@ -1746,8 +1921,12 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
 
     for (int day = 1; day <= days; day++) {
       final date = d(month.year, month.month, day);
-      final isStart = (start != null && start!.year == date.year && start!.month == date.month && start!.day == day);
-      final isEnd = (end != null && end!.year == date.year && end!.month == date.month && end!.day == day);
+      final isStart = (start != null &&
+          start!.year == date.year &&
+          start!.month == date.month &&
+          start!.day == day);
+      final isEnd =
+      (end != null && end!.year == date.year && end!.month == date.month && end!.day == day);
 
       bool inRange = false;
       if (start != null && end != null) {
@@ -1819,6 +1998,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     );
   }
 
+  // ✅ 여기가 “정상 문법” (지영환님 파일은 여기 괄호가 깨져서 전체가 터졌던 상태)
   Widget _popoverActions({
     required VoidCallback onOk,
     required VoidCallback onClose,
@@ -1835,12 +2015,488 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       ),
     );
   }
+
+  // ===============================
+  // ✅ 진행상태별 상세 UI 분기 (State 클래스 안쪽)
+  // ===============================
+  Widget _buildDetailByStatus(TextStyle labelStyle) {
+    if (_statusLabel == '계약') {
+      return _contractDetailView(labelStyle);
+    }
+    if (_statusLabel == '시공중') {
+      return _constructDetailView(labelStyle);
+    }
+    if (_statusLabel == '완료') {
+      return _doneDetailView(labelStyle);
+    }
+    return const SizedBox.shrink();
+  }
+
+  // ===================================================================
+  // ✅ 수정4차(계약상세) UI
+  // ===================================================================
+  Widget _contractDetailView(TextStyle labelStyle) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('계약 상세', style: labelStyle),
+        const SizedBox(height: 12),
+
+        // 계약일자
+        _row(
+          '계약일자',
+          labelStyle,
+          child: _dateFieldAnchor(
+            anchorKey: _keyContractDate,
+            text: _contractDate == null ? '' : DateFormat('yyyy-MM-dd').format(_contractDate!),
+            hint: '계약일자',
+            onTap: () => _openSingleDatePicker(
+              anchorKey: _keyContractDate,
+              initial: _contractDate,
+              onPicked: (d) => setState(() => _contractDate = d),
+            ),
+          ),
+        ),
+        _divider(),
+
+        // 계약 견적서(2D/텍스트) - 지금은 “문자열 드롭다운” 형태로 구현(데이터 연결 전)
+        _row(
+          '계약 견적서(2D/텍스트)',
+          labelStyle,
+          child: DropdownButtonFormField<String>(
+            value: _contractEstimate,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              isDense: true,
+              border: OutlineInputBorder(),
+              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            ),
+            items: const [
+              DropdownMenuItem(value: null, child: Text('선택해 주세요')),
+              // TODO: 나중에 견적 컬렉션 연동 시 여기를 동적으로 생성
+              DropdownMenuItem(value: '샘플견적1', child: Text('[신민철 / 38,820,100원 / 26-01-03 16:16] ...')),
+              DropdownMenuItem(value: '샘플견적2', child: Text('[샘플 / 12,000,000원 / 26-01-10 11:00] ...')),
+            ],
+            onChanged: (v) => setState(() => _contractEstimate = v),
+          ),
+        ),
+        _divider(),
+
+        // 사이트 최종견적서 공개여부
+        _row(
+          '사이트 최종견적서 공개여부',
+          labelStyle,
+          child: _twoRadio(
+            left: '공개가능',
+            right: '불가능',
+            value: _siteFinalEstimatePublic,
+            onChanged: (v) => setState(() => _siteFinalEstimatePublic = v),
+          ),
+        ),
+        _divider(),
+
+        // 사이트 사진 공개여부
+        _row(
+          '사이트 사진 공개여부',
+          labelStyle,
+          child: _twoRadio(
+            left: '공개가능',
+            right: '불가능',
+            value: _sitePhotoPublic,
+            onChanged: (v) => setState(() => _sitePhotoPublic = v),
+          ),
+        ),
+        _divider(),
+
+        // 자동계산
+        _row(
+          '자동계산',
+          labelStyle,
+          child: Row(
+            children: [
+              Checkbox(
+                value: _autoCalc,
+                onChanged: (v) => setState(() {
+                  _autoCalc = v ?? true;
+                  _recalcAll();
+                }),
+              ),
+              const Text('자동계산'),
+            ],
+          ),
+        ),
+        _divider(),
+
+        // 최초 결제금액(총액)
+        _row(
+          '최초 결제금액',
+          labelStyle,
+          child: _money3(
+            supply: _totalSupply,
+            vat: _totalVat,
+            sum: _totalSum,
+            onChanged: () {
+              if (_autoCalc) _recalcRow(_totalSupply, _totalVat, _totalSum);
+            },
+          ),
+        ),
+        _divider(),
+
+        // 계약금
+        _row(
+          '계약금',
+          labelStyle,
+          child: _payRow(
+            supply: _depositSupply,
+            vat: _depositVat,
+            sum: _depositSum,
+            dateKey: _keyDepositDate,
+            date: _depositDate,
+            onPickDate: (d) => setState(() => _depositDate = d),
+            checked: _depositChecked,
+            onChecked: (v) => setState(() => _depositChecked = v),
+            onChanged: () {
+              if (_autoCalc) _recalcRow(_depositSupply, _depositVat, _depositSum);
+              _recalcTotalFromParts();
+            },
+          ),
+        ),
+        _divider(),
+
+        // 시작금
+        _row(
+          '시작금',
+          labelStyle,
+          child: _payRow(
+            supply: _startSupply,
+            vat: _startVat,
+            sum: _startSum,
+            dateKey: _keyStartDate,
+            date: _startDate,
+            onPickDate: (d) => setState(() => _startDate = d),
+            checked: _startChecked,
+            onChecked: (v) => setState(() => _startChecked = v),
+            onChanged: () {
+              if (_autoCalc) _recalcRow(_startSupply, _startVat, _startSum);
+              _recalcTotalFromParts();
+            },
+          ),
+        ),
+        _divider(),
+
+        // 중도금1차
+        _row(
+          '중도금1차',
+          labelStyle,
+          child: _payRow(
+            supply: _mid1Supply,
+            vat: _mid1Vat,
+            sum: _mid1Sum,
+            dateKey: _keyMid1Date,
+            date: _mid1Date,
+            onPickDate: (d) => setState(() => _mid1Date = d),
+            checked: _mid1Checked,
+            onChecked: (v) => setState(() => _mid1Checked = v),
+            onChanged: () {
+              if (_autoCalc) _recalcRow(_mid1Supply, _mid1Vat, _mid1Sum);
+              _recalcTotalFromParts();
+            },
+          ),
+        ),
+        _divider(),
+
+        // 중도금2차
+        _row(
+          '중도금2차',
+          labelStyle,
+          child: _payRow(
+            supply: _mid2Supply,
+            vat: _mid2Vat,
+            sum: _mid2Sum,
+            dateKey: _keyMid2Date,
+            date: _mid2Date,
+            onPickDate: (d) => setState(() => _mid2Date = d),
+            checked: _mid2Checked,
+            onChecked: (v) => setState(() => _mid2Checked = v),
+            onChanged: () {
+              if (_autoCalc) _recalcRow(_mid2Supply, _mid2Vat, _mid2Sum);
+              _recalcTotalFromParts();
+            },
+          ),
+        ),
+        _divider(),
+
+        // 막대금
+        _row(
+          '막대금',
+          labelStyle,
+          child: _payRow(
+            supply: _finalSupply,
+            vat: _finalVat,
+            sum: _finalSum,
+            dateKey: _keyFinalDate,
+            date: _finalDate,
+            onPickDate: (d) => setState(() => _finalDate = d),
+            checked: _finalChecked,
+            onChecked: (v) => setState(() => _finalChecked = v),
+            onChanged: () {
+              if (_autoCalc) _recalcRow(_finalSupply, _finalVat, _finalSum);
+              _recalcTotalFromParts();
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ===================================================================
+  // ✅ 수정4차(계약상세) helpers
+  // ===================================================================
+
+  Widget _twoRadio({
+    required String left,
+    required String right,
+    required String value,
+    required ValueChanged<String> onChanged,
+  }) {
+    return Row(
+      children: [
+        _miniRadio(left, value, onChanged),
+        const SizedBox(width: 18),
+        _miniRadio(right, value, onChanged, checkedIcon: true),
+      ],
+    );
+  }
+
+  Widget _miniRadio(
+      String label,
+      String group,
+      ValueChanged<String> onChanged, {
+        bool checkedIcon = false,
+      }) {
+    final selected = group == label;
+    return InkWell(
+      onTap: () => onChanged(label),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            selected ? Icons.check_circle : Icons.radio_button_unchecked,
+            size: 18,
+            color: selected ? Colors.green : Colors.black45,
+          ),
+          const SizedBox(width: 6),
+          Text(label),
+        ],
+      ),
+    );
+  }
+
+  // 공급가/부가세/합계 3칸(스크린샷 스타일)
+  Widget _money3({
+    required TextEditingController supply,
+    required TextEditingController vat,
+    required TextEditingController sum,
+    required VoidCallback onChanged,
+  }) {
+    return Row(
+      children: [
+        Expanded(child: _moneyTf(supply, onChanged)),
+        const SizedBox(width: 8),
+        Expanded(child: _moneyTf(vat, onChanged, readOnlyIfAuto: true)),
+        const SizedBox(width: 8),
+        Expanded(child: _moneyTf(sum, onChanged, readOnlyIfAuto: true)),
+      ],
+    );
+  }
+
+  Widget _payRow({
+    required TextEditingController supply,
+    required TextEditingController vat,
+    required TextEditingController sum,
+    required GlobalKey dateKey,
+    required DateTime? date,
+    required ValueChanged<DateTime> onPickDate,
+    required bool checked,
+    required ValueChanged<bool> onChecked,
+    required VoidCallback onChanged,
+  }) {
+    return Row(
+      children: [
+        Expanded(child: _moneyTf(supply, onChanged)),
+        const SizedBox(width: 8),
+        Expanded(child: _moneyTf(vat, onChanged, readOnlyIfAuto: true)),
+        const SizedBox(width: 8),
+        Expanded(child: _moneyTf(sum, onChanged, readOnlyIfAuto: true)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _dateFieldAnchor(
+            anchorKey: dateKey,
+            text: date == null ? '' : DateFormat('yyyy-MM-dd').format(date),
+            hint: '날짜 선택',
+            onTap: () => _openSingleDatePicker(
+              anchorKey: dateKey,
+              initial: date,
+              onPicked: onPickDate,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 74,
+          child: Row(
+            children: [
+              Checkbox(value: checked, onChanged: (v) => onChecked(v ?? false)),
+              const Text('확인'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _moneyTf(
+      TextEditingController c,
+      VoidCallback onChanged, {
+        bool readOnlyIfAuto = false,
+      }) {
+    return TextField(
+      controller: c,
+      readOnly: readOnlyIfAuto ? _autoCalc : false,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: _decoration(),
+      onChanged: (_) {
+        _formatMoney(c);
+        onChanged();
+      },
+    );
+  }
+
+  void _formatMoney(TextEditingController c) {
+    final raw = c.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (raw.isEmpty) return;
+    final n = int.tryParse(raw) ?? 0;
+    final formatted = _nf.format(n);
+    if (c.text != formatted) {
+      c.value = TextEditingValue(
+        text: formatted,
+        selection: TextSelection.collapsed(offset: formatted.length),
+      );
+    }
+  }
+
+  int _moneyToInt(TextEditingController c) {
+    final raw = c.text.replaceAll(RegExp(r'[^0-9]'), '');
+    return int.tryParse(raw) ?? 0;
+  }
+
+  void _setMoney(TextEditingController c, int v) {
+    c.text = v <= 0 ? '' : _nf.format(v);
+  }
+
+  // 한 줄(공급가) 기준으로 vat/합계 자동계산
+  void _recalcRow(TextEditingController supply, TextEditingController vat, TextEditingController sum) {
+    final s = _moneyToInt(supply);
+    final v = (s * 0.1).round();
+    final t = s + v;
+    _setMoney(vat, v);
+    _setMoney(sum, t);
+  }
+
+  void _recalcAll() {
+    if (!_autoCalc) return;
+    _recalcRow(_totalSupply, _totalVat, _totalSum);
+    _recalcRow(_depositSupply, _depositVat, _depositSum);
+    _recalcRow(_startSupply, _startVat, _startSum);
+    _recalcRow(_mid1Supply, _mid1Vat, _mid1Sum);
+    _recalcRow(_mid2Supply, _mid2Vat, _mid2Sum);
+    _recalcRow(_finalSupply, _finalVat, _finalSum);
+    _recalcTotalFromParts();
+  }
+
+  // 분할금(계약금~막대금) 합계로 최초 결제금액 자동 반영(원하신 화면 느낌 유지)
+  void _recalcTotalFromParts() {
+    if (!_autoCalc) return;
+
+    final supplySum =
+        _moneyToInt(_depositSupply) +
+            _moneyToInt(_startSupply) +
+            _moneyToInt(_mid1Supply) +
+            _moneyToInt(_mid2Supply) +
+            _moneyToInt(_finalSupply);
+
+    final vatSum =
+        _moneyToInt(_depositVat) +
+            _moneyToInt(_startVat) +
+            _moneyToInt(_mid1Vat) +
+            _moneyToInt(_mid2Vat) +
+            _moneyToInt(_finalVat);
+
+    final totalSum =
+        _moneyToInt(_depositSum) +
+            _moneyToInt(_startSum) +
+            _moneyToInt(_mid1Sum) +
+            _moneyToInt(_mid2Sum) +
+            _moneyToInt(_finalSum);
+
+    _setMoney(_totalSupply, supplySum);
+    _setMoney(_totalVat, vatSum);
+    _setMoney(_totalSum, totalSum);
+  }
+
+
+  Widget _constructDetailView(TextStyle labelStyle) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('시공 상세', style: labelStyle),
+        const SizedBox(height: 12),
+        // TODO: 시공 화면 구성 여기서 채우기
+      ],
+    );
+  }
+
+  Widget _doneDetailView(TextStyle labelStyle) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('완료 상세', style: labelStyle),
+        const SizedBox(height: 12),
+        // TODO: 완료 화면 구성 여기서 채우기
+      ],
+    );
+  }
+
+  // ===== 옵션들 =====
+  final List<String> _receptionSources = const [
+    '채널톡',
+    '오늘의집',
+    '쇼룸방문',
+    '지인',
+    '인터넷검색',
+  ];
+  final List<String> _types = const ['주거공간', '상업공간'];
+  final List<String> _regions = const ['대구/경북', '부산/경남', '그외지역'];
+  final List<String> _branches = const ['미지정', '시지·경산', '월성', '수성못', '침산'];
+  final List<String> _emptyOptions = const ['공실', '주거중', '세입자', '계약전'];
+  final List<String> _consultMethods = const [
+    '전화상담',
+    '시지·경산점',
+    '월성점',
+    '수성못',
+    '침산점',
+    '현장실측',
+    '기타',
+    '취소',
+  ];
 }
 
-// ✅ (기간 팝오버 내부에서만 쓰는 요일 텍스트)
+// ✅ (기간 팝오버 내부에서만 쓰는 요일 텍스트) — State 밖에 둬야 안전
 class _DowText extends StatelessWidget {
   final String text;
   const _DowText(this.text);
+
   @override
   Widget build(BuildContext context) {
     return Padding(
