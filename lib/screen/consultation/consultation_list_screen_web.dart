@@ -37,9 +37,9 @@ import 'package:flutter/material.dart';
 
 import 'package:hoho/service/soft_delete_service.dart';
 import 'package:hoho/widget/list/web_list_utils.dart';
-import 'package:hoho/widget/list/web_table_style.dart';
+import 'package:hoho/widget/web_table_style.dart';
 import 'package:hoho/widget/web_common_button.dart';
-import 'package:hoho/widget/list/web_list_scaffold.dart';
+import 'package:hoho/widget/web_list_scaffold.dart';
 
 class ConsultationListScreenWeb extends StatefulWidget {
   final VoidCallback? onRegisterTap; // 호환용(사용 안함)

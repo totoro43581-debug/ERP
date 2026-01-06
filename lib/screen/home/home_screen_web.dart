@@ -44,6 +44,10 @@ import 'package:hoho/screen/schedule/schedule_screen_web.dart';
 // ✅ 공휴일 동기화(무료 플랜용)
 import 'package:hoho/service/holiday_sync_service.dart';
 
+// 견적
+import 'package:hoho/screen/estimate/estimate_list_screen_web.dart'; // ✅ 수정1차: 견적 리스트
+
+
 class HomeScreenWeb extends StatefulWidget {
   const HomeScreenWeb({super.key});
 
@@ -406,6 +410,23 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     switch (_selectedIndex) {
       case 0:
         return _buildReceptionContent();
+
+      case 2: // ✅ 수정1차: 견적
+        return EstimateListScreenWeb(
+          onRegisterTap: () {
+            // 다음 단계에서 견적 등록 화면 연결
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('다음 단계: 견적 등록 화면 연결 예정')),
+            );
+          },
+          onEditTap: (estimateId) {
+            // 다음 단계에서 견적 수정 화면 연결
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('다음 단계: 견적 수정($estimateId) 화면 연결 예정')),
+            );
+          },
+        );
+
 
     // ✅ 수정1차: 통합일정 연결
     // ✅ 수정2차: 통합일정 상세 연결 (calendar/detail)

@@ -1,56 +1,116 @@
 // lib/widget/web_common_button.dart
 // ===================================================================
-// Web 공통 버튼
-// - 수정1차: 캡슐(라운드) + 흰 배경 + 보라 테두리/글자 (사용자 요청 고정 스타일)
+// WebCommonButton
+// ✅ 수정1차: pill() 유지 + 버튼 톤/사이즈 소형화(업무용)
+// - delete: 빨강/흰글씨
+// - register: 초록/흰글씨
+// - edit: 흰/검(테두리)
+// - 기본 높이 28, 폰트 12
 // ===================================================================
 
 import 'package:flutter/material.dart';
 
-class WebCommonButton {
-  // 고정 컬러(ERP 메인 포인트)
-  static const Color kPurple = Color(0xFF7C4DFF);
+enum WebButtonType { delete, register, edit, neutral }
 
-  // ============================================================
-  // 수정1차: 캡처와 동일한 기본 버튼 스타일
-  // ============================================================
-  static ButtonStyle outlinePurple({
-    double radius = 22,
-    EdgeInsets padding = const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-    double borderWidth = 1.4,
+class WebCommonButton extends StatelessWidget {
+  final String text;
+  final VoidCallback? onPressed;
+  final WebButtonType type;
+
+  final double height;
+  final double minWidth;
+  final EdgeInsets padding;
+
+  const WebCommonButton({
+    super.key,
+    required this.text,
+    required this.onPressed,
+    this.type = WebButtonType.neutral,
+    this.height = 28,
+    this.minWidth = 70,
+    this.padding = const EdgeInsets.symmetric(horizontal: 10),
+  });
+
+  // ✅ 기존 코드 호환: pill 유지
+  factory WebCommonButton.pill({
+    Key? key,
+    required String text,
+    required VoidCallback? onPressed,
+    WebButtonType type = WebButtonType.neutral,
+    double height = 28,
+    double minWidth = 70,
+    EdgeInsets padding = const EdgeInsets.symmetric(horizontal: 10),
   }) {
-    return OutlinedButton.styleFrom(
-      backgroundColor: Colors.white, // ✅ 흰 배경
-      foregroundColor: kPurple,      // ✅ 보라 글자
+    return WebCommonButton(
+      key: key,
+      text: text,
+      onPressed: onPressed,
+      type: type,
+      height: height,
+      minWidth: minWidth,
       padding: padding,
-      side: BorderSide(color: kPurple, width: borderWidth), // ✅ 보라 테두리
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radius),        // ✅ 캡슐 라운드
-      ),
     );
   }
 
-  // ============================================================
-  // 수정1차: 자주 쓰는 캡슐 버튼 위젯(OutlinedButton)
-  // ============================================================
-  static Widget pill({
-    required String text,
-    required VoidCallback? onPressed,
-    double minWidth = 88,
-    double height = 36,
-  }) {
-    return SizedBox(
-      height: height,
-      child: OutlinedButton(
-        style: outlinePurple(),
-        onPressed: onPressed,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minWidth: minWidth),
-          child: Center(
-            child: Text(
-              text,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+  @override
+  Widget build(BuildContext context) {
+    final disabled = onPressed == null;
+
+    Color bg;
+    Color fg;
+    Color border;
+
+    switch (type) {
+      case WebButtonType.delete:
+        bg = const Color(0xFFE53935);
+        fg = Colors.white;
+        border = const Color(0xFFE53935);
+        break;
+      case WebButtonType.register:
+        bg = const Color(0xFF2E7D32);
+        fg = Colors.white;
+        border = const Color(0xFF2E7D32);
+        break;
+      case WebButtonType.edit:
+        bg = Colors.white;
+        fg = Colors.black87;
+        border = const Color(0xFFBDBDBD);
+        break;
+      case WebButtonType.neutral:
+        bg = const Color(0xFFF3F4F6);
+        fg = Colors.black87;
+        border = const Color(0xFFE5E7EB);
+        break;
+    }
+
+    if (disabled) {
+      bg = const Color(0xFFE5E7EB);
+      fg = const Color(0xFF9CA3AF);
+      border = const Color(0xFFE5E7EB);
+    }
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(minWidth: minWidth),
+      child: SizedBox(
+        height: height,
+        child: ElevatedButton(
+          onPressed: onPressed,
+          style: ElevatedButton.styleFrom(
+            elevation: 0,
+            backgroundColor: bg,
+            foregroundColor: fg,
+            padding: padding,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(999),
+              side: BorderSide(color: border, width: 1),
+            ),
+            textStyle: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              height: 1.0,
             ),
           ),
+          child: Text(text),
         ),
       ),
     );
