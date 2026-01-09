@@ -22,6 +22,16 @@
 // - 높이는 constraints 기반이 아니라 MediaQuery 기반 safeHeight로 강제(SizedBox height)
 // - 가로 스크롤은 1번만 유지(TopBar+Table 동일 덩어리)
 // ===================================================================
+//
+// ✅ 수정10차(누적): OVERFLOW 경고 완화(고정폭 대신 최소폭 보장)
+// ✅ 수정11차(누적): "중앙정렬" 해소(CrossAxisAlignment.stretch + Align topLeft)
+// ===================================================================
+//
+// ✅ 수정12차(이번, 흰화면 재발 방지 - Infinity 제약 방어):
+// - LayoutBuilder constraints.maxWidth / maxHeight 가 ∞ 로 들어오는 환경(부모가 ScrollView/Unbounded)
+//   에서 minWidth: ∞ 같은 잘못된 BoxConstraints가 생성되며 레이아웃 예외 → 본문 흰화면
+// - 해결: maxWidth/maxHeight가 finite가 아닐 때는 minWidth/minHeight를 안전값으로 대체
+// ===================================================================
 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -68,92 +78,100 @@ class WebListScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final availableWidth = constraints.maxWidth;
+        // ✅ 수정12차: Infinity 방어(가로/세로 제약이 무한대면 안전값으로 치환)
+        final double rawW = constraints.maxWidth;
+        final double rawH = constraints.maxHeight;
 
-        // ✅ 수정8차 의도: 화면 폭에 맞춰 TopBar+Table 한 덩어리로 움직이도록
-        // - width는 화면폭을 최소로 보장하고, 더 넓으면 자연스럽게 가로 스크롤
-        final double targetWidth = math.max(availableWidth, minWidth);
+        final double safeW = (rawW.isFinite && rawW > 0) ? rawW : minWidth;
+        final double safeH = (rawH.isFinite && rawH > 0)
+            ? rawH
+            : MediaQuery.of(context).size.height; // 최소한 유효한 높이 확보
 
-        // ✅ 수정9차(이번): 회사PC에서 constraints.maxHeight가 0/무한으로 들어올 때를 대비
-        // - MediaQuery 기반으로 "항상 유효한 높이"를 확보하여 레이아웃 크래시 방지
-        final double safeHeight = MediaQuery.of(context).size.height;
+        // 화면 폭과 최소 폭 중 큰 값 사용
+        final double targetWidth = math.max(safeW, minWidth);
 
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: targetWidth,
-            height: safeHeight,
-            child: Column(
-              children: [
-                // ============================================================
-                // TopBar: 삭제 / limit / filters / 검색 / 등록  (한 줄)
-                // ============================================================
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: Row(
-                    children: [
-                      if (showDeleteButton) ...[
-                        WebCommonButton.pill(
-                          text: '삭제',
-                          onPressed: onDeleteTap,
-                          // null이면 비활성
-                          type: WebButtonType.delete,
-                          minWidth: 64,
-                          height: 28,
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      _LimitDropdown(value: limit, onChanged: onLimitChanged),
-                      const SizedBox(width: 10),
-                      if (filters != null) ...[
-                        filters!,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: targetWidth),
+            child: SizedBox(
+              height: safeH,
+
+              // ✅ 수정11차: stretch로 “중앙정렬” 제거
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // ============================================================
+                  // TopBar: 삭제 / limit / filters / 검색 / 등록  (한 줄)
+                  // ============================================================
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    child: Row(
+                      children: [
+                        if (showDeleteButton) ...[
+                          WebCommonButton.pill(
+                            text: '삭제',
+                            onPressed: onDeleteTap,
+                            type: WebButtonType.delete,
+                            minWidth: 64,
+                            height: 28,
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        _LimitDropdown(value: limit, onChanged: onLimitChanged),
                         const SizedBox(width: 10),
-                      ],
-                      const Spacer(),
-                      SizedBox(
-                        width: 200,
-                        height: 30,
-                        child: TextField(
-                          onChanged: onSearchChanged,
-                          decoration: InputDecoration(
-                            hintText: searchHint,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
+                        if (filters != null) ...[
+                          filters!,
+                          const SizedBox(width: 10),
+                        ],
+                        const Spacer(),
+                        SizedBox(
+                          width: 200,
+                          height: 30,
+                          child: TextField(
+                            onChanged: onSearchChanged,
+                            decoration: InputDecoration(
+                              hintText: searchHint,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              suffixIcon: const Icon(Icons.search, size: 18),
                             ),
-                            suffixIcon: const Icon(Icons.search, size: 18),
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        if (showRegisterButton)
+                          WebCommonButton.pill(
+                            text: '등록',
+                            onPressed: onRegisterTap,
+                            type: WebButtonType.register,
+                            minWidth: 64,
+                            height: 28,
+                          ),
+                      ],
+                    ),
+                  ),
+
+                  const Divider(height: 1),
+
+                  // ============================================================
+                  // Table 영역
+                  // ============================================================
+                  Flexible(
+                    fit: FlexFit.tight,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.vertical,
+
+                      // ✅ 수정11차: 테이블을 좌측 상단에 고정(중앙 밀림 방지)
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: childTable,
                       ),
-                      const SizedBox(width: 8),
-                      if (showRegisterButton)
-                        WebCommonButton.pill(
-                          text: '등록',
-                          onPressed: onRegisterTap,
-                          type: WebButtonType.register,
-                          minWidth: 64,
-                          height: 28,
-                        ),
-                    ],
+                    ),
                   ),
-                ),
-
-                const Divider(height: 1),
-
-                // ============================================================
-                // Table 영역
-                // ============================================================
-                // ✅ 수정9차(이번):
-                // - Expanded 대신 Flexible(tight)로 변경하여 "유효 높이 없는 상황" 크래시 방지
-                // - 세로 스크롤은 테이블 영역에서만 발생
-                Flexible(
-                  fit: FlexFit.tight,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.vertical,
-                    child: childTable,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );

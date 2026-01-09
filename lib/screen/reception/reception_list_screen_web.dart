@@ -115,12 +115,55 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
     return '$yy-$mm-$dd';
   }
 
+  // ✅ 수정1차: TOPBAR + TABLE "동일 가로 스크롤" 프레임
+  // - 한 덩어리로 묶어 TOPBAR/테이블 정렬/스크롤 완전 동일화
+  // ⚠️ 현재 WebListScaffold 구조상 filters 슬롯과 childTable이 분리되어 있어
+  //    이 프레임을 여기서 바로 적용하지는 않고 "유지"만 합니다.
+  //    (실제 적용은 web_list_scaffold.dart에서 topbar+table을 한 덩어리로 묶는 것이 정답)
+  Widget _buildHScrollFrame({
+    required Widget topBar,
+    required Widget table,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 웹 업무용 최소 폭(테이블 컬럼 합계가 대략 이 이상이면 안정)
+        const double minTableWidth = 1550;
+
+        final double minWidth =
+        constraints.maxWidth > minTableWidth ? constraints.maxWidth : minTableWidth;
+
+        final ScrollController h = ScrollController();
+
+        return Scrollbar(
+          controller: h,
+          thumbVisibility: true,
+          notificationPredicate: (n) => n.metrics.axis == Axis.horizontal,
+          child: SingleChildScrollView(
+            controller: h,
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: minWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  topBar,
+                  const SizedBox(height: 10),
+                  table,
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   // ✅ 수정3차: 테이블 빌더(반드시 "클래스 안"에 존재해야 함)
   Widget _buildTable() {
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('receptions')
-          .snapshots(includeMetadataChanges: true),
+      stream: FirebaseFirestore.instance.collection('receptions').snapshots(
+        includeMetadataChanges: true,
+      ),
       builder: (context, snapshot) {
         if (snapshot.hasError) return const Center(child: Text('오류 발생'));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -149,8 +192,29 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
           return const Center(child: Text('표시할 접수 데이터가 없습니다.'));
         }
 
+        // ✅ 수정4차(이번): 텍스트 깨짐(세로 줄바꿈) 방지 "유동형"
+        // - 폭(width)을 고정(_cell)하면 "모자란 공간이 화면 밖으로 밀려 보이는" 부작용이 생김
+        // - 따라서 폭은 DataTable에 맡기고, Text만 "한 줄 고정 + ... 처리"로 통일
+        Text _nw(String text, {TextAlign align = TextAlign.left}) {
+          return Text(
+            text,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            textAlign: align,
+          );
+        }
+
         return DataTable(
           headingRowColor: WebTableStyle.headingRowColor(),
+
+          // ✅ 수정4차(이번): 행 높이/간격 안정화(웹에서 깨짐/경고 줄이는데 도움)
+          columnSpacing: 18,
+          horizontalMargin: 12,
+          headingRowHeight: 44,
+          dataRowMinHeight: 44,
+          dataRowMaxHeight: 44,
+
           columns: const [
             DataColumn(label: Text('')),
             DataColumn(label: Text('번호')),
@@ -189,22 +253,24 @@ class _ReceptionListScreenState extends State<ReceptionListScreen> {
                     onChanged: (v) => _toggleSelection(doc.id, v ?? false),
                   ),
                 ),
-                DataCell(Text('${total - index}'), onTap: goDetail),
-                DataCell(Text(_s(data['branch'])), onTap: goDetail),
-                DataCell(Text(_s(data['emptyStatus'])), onTap: goDetail),
+                DataCell(_nw('${total - index}', align: TextAlign.center), onTap: goDetail),
+                DataCell(_nw(_s(data['branch'])), onTap: goDetail),
+                DataCell(_nw(_s(data['emptyStatus'])), onTap: goDetail),
                 DataCell(
-                  Text(WebListUtils.formatTimestamp(data['reservationDate'] ?? data['reservationDateTime'])),
+                  _nw(WebListUtils.formatTimestamp(
+                    data['reservationDate'] ?? data['reservationDateTime'],
+                  )),
                   onTap: goDetail,
                 ),
-                DataCell(Text(_s(data['consultMethod'])), onTap: goDetail),
-                DataCell(Text(WebListUtils.formatCreatedAt(data)), onTap: goDetail),
-                DataCell(Text(_s(data['receptionSource'] ?? data['receptionType'])), onTap: goDetail),
-                DataCell(Text(_s(data['project'] ?? data['projectName'])), onTap: goDetail),
-                DataCell(Text(_s(data['address2'] ?? data['addressDetail'])), onTap: goDetail),
-                DataCell(Text(_s(data['area'])), onTap: goDetail),
-                DataCell(Text(_s(data['customerName'])), onTap: goDetail),
-                DataCell(Text(_s(data['phone1'])), onTap: goDetail),
-                DataCell(Text(WebListUtils.assignedText(data)), onTap: goDetail),
+                DataCell(_nw(_s(data['consultMethod'])), onTap: goDetail),
+                DataCell(_nw(WebListUtils.formatCreatedAt(data)), onTap: goDetail),
+                DataCell(_nw(_s(data['receptionSource'] ?? data['receptionType'])), onTap: goDetail),
+                DataCell(_nw(_s(data['project'] ?? data['projectName'])), onTap: goDetail),
+                DataCell(_nw(_s(data['address2'] ?? data['addressDetail'])), onTap: goDetail),
+                DataCell(_nw(_s(data['area'])), onTap: goDetail),
+                DataCell(_nw(_s(data['customerName'])), onTap: goDetail),
+                DataCell(_nw(_s(data['phone1'])), onTap: goDetail),
+                DataCell(_nw(WebListUtils.assignedText(data)), onTap: goDetail),
                 DataCell(
                   WebCommonButton.pill(
                     text: '수정',
@@ -387,7 +453,11 @@ class _MiniBoxButton extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Icon(Icons.calendar_today, size: 16, color: enabled ? Colors.black54 : const Color(0xFF9CA3AF)),
+            Icon(
+              Icons.calendar_today,
+              size: 16,
+              color: enabled ? Colors.black54 : const Color(0xFF9CA3AF),
+            ),
           ],
         ),
       ),
