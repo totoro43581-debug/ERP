@@ -10,6 +10,51 @@ import 'package:hoho/service/soft_delete_service.dart';
 import 'package:hoho/widget/list/web_list_utils.dart';
 import 'package:hoho/widget/web_table_style.dart';
 
+// ✅ 수정15차(이번): HomeScreenWeb 호환용 별칭 위젯 추가
+// - 기존 파일 내 실제 구현 클래스명이 ReceptionListScreen(또는 다른 이름)이라
+//   HomeScreenWeb에서 ReceptionListScreenWeb를 못 찾는 문제 발생
+// - 해결: ReceptionListScreenWeb → 내부적으로 기존 ReceptionListScreen를 그대로 호출하는 래퍼 제공
+class ReceptionListScreenWeb extends StatelessWidget {
+  final VoidCallback? onRegisterTap;
+  final void Function(String receptionId)? onEditTap;
+  final void Function(Map<String, dynamic> rowData)? onDetailTap;
+
+  const ReceptionListScreenWeb({
+    super.key,
+    this.onRegisterTap,
+    this.onEditTap,
+    this.onDetailTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        // ✅ 수정16차: 이 배너가 안 보이면 “이 화면이 렌더링 자체가 안 됨”
+        Container(
+          height: 40,
+          width: double.infinity,
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          color: const Color(0xFFFFE08A),
+          child: const Text(
+            '✅ ReceptionListScreenWeb 렌더링됨(수정16차)',
+            style: TextStyle(fontWeight: FontWeight.w900),
+          ),
+        ),
+        Expanded(
+          child: ReceptionListScreen(
+            onRegisterTap: onRegisterTap,
+            onEditTap: onEditTap,
+            onDetailTap: onDetailTap,
+          ),
+        ),
+      ],
+    );
+  }
+
+}
+
 class ReceptionListScreen extends StatefulWidget {
   final VoidCallback? onRegisterTap;
   final void Function(String receptionId)? onEditTap;

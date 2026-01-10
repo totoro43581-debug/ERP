@@ -15,6 +15,11 @@
 // - 톱니(설정) 메뉴에 "공휴일 동기화" 추가(관리자만 노출)
 // - users/{uid}에서 role=='admin' 또는 isAdmin==true로 관리자 판정
 // - 클릭 시 HolidaySyncService.syncYear(올해) 실행(로딩+스낵바)
+//
+// ✅ 수정14차(이번, 접수 탭 본문 흰 화면 해결):
+// - _buildReceptionContent() list에서 ReceptionListScreen(구/모바일 클래스) 호출 중
+// - Web 전용 UI(WebListScaffold TopBar/테이블)가 렌더링되지 않거나 런타임에서 깨져 본문이 비는 현상 발생
+// - 해결: ReceptionListScreenWeb로 고정 호출
 // ============================================================
 
 import 'package:flutter/material.dart';
@@ -46,7 +51,6 @@ import 'package:hoho/service/holiday_sync_service.dart';
 
 // 견적
 import 'package:hoho/screen/estimate/estimate_list_screen_web.dart'; // ✅ 수정1차: 견적 리스트
-
 
 class HomeScreenWeb extends StatefulWidget {
   const HomeScreenWeb({super.key});
@@ -101,7 +105,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   // ✅ 수정3차: 통합일정에서 수정 진입했는지 플래그
   bool _editFromSchedule = false;
 
-
   @override
   void initState() {
     super.initState();
@@ -150,7 +153,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       setState(() => _isAdmin = false);
     }
   }
-
 
   String _displayUserName(String v) => v.endsWith('님') ? v : '${v}님';
 
@@ -235,7 +237,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     }
   }
 
-// ✅ 경량화1차: 공휴일 동기화 실행(톱니 메뉴에서 호출)
+  // ✅ 경량화1차: 공휴일 동기화 실행(톱니 메뉴에서 호출)
   Future<void> _runHolidaySync() async {
     final now = DateTime.now();
     final years = [now.year, now.year + 1]; // ✅ A안: 올해 + 내년
@@ -427,7 +429,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
           },
         );
 
-
     // ✅ 수정1차: 통합일정 연결
     // ✅ 수정2차: 통합일정 상세 연결 (calendar/detail)
       case 4:
@@ -510,8 +511,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
           // ✅ 수정3차: 통합일정에서 들어온 수정이면 통합일정으로 복귀
           if (_editFromSchedule) {
             setState(() {
-              _editFromSchedule = false;     // 플래그 OFF
-              _selectedIndex = 4;            // 통합일정 탭으로
+              _editFromSchedule = false; // 플래그 OFF
+              _selectedIndex = 4; // 통합일정 탭으로
               _scheduleSubScreen = 'calendar';
               _selectedReceptionId = null;
               _selectedReceptionData = null;
@@ -531,7 +532,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
           editingDocId: id,
           onCancel: goBackAfterEdit,
         );
-
 
       case 'detail':
         final data = _selectedReceptionData;
@@ -576,7 +576,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
       case 'list':
       default:
-        return ReceptionListScreen(
+      // ✅ 수정14차: Web 전용 접수 리스트로 고정
+        return ReceptionListScreenWeb(
           onRegisterTap: () => setState(() => _receptionSubScreen = 'register'),
           onEditTap: (id) {
             setState(() {

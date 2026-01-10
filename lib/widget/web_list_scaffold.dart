@@ -32,6 +32,15 @@
 //   에서 minWidth: ∞ 같은 잘못된 BoxConstraints가 생성되며 레이아웃 예외 → 본문 흰화면
 // - 해결: maxWidth/maxHeight가 finite가 아닐 때는 minWidth/minHeight를 안전값으로 대체
 // ===================================================================
+//
+// ✅ 수정13차(이번, "상단만 보이고 본문이 비는" 증상 해결):
+// - WebListScaffold가 MediaQuery 높이를 강제로 박아버리면(자식이 풀화면 높이),
+//   HomeScreenWeb 메인 컨텐츠 영역(부모 제약)과 충돌하여 테이블 영역이 클리핑/눌림될 수 있음
+// - 해결: SizedBox(height: safeH) 강제 제거
+// - 대신 "부모가 준 높이(유한/무한)에 따라" 본문 영역을 조건부로 구성:
+//   1) 높이가 유한(bounded)하면: Expanded로 정확히 채움
+//   2) 높이가 무한(unbounded)하면: 안전 높이(SizedBox)로만 제한하여 스크롤 가능하게 유지
+// ===================================================================
 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -80,99 +89,109 @@ class WebListScaffold extends StatelessWidget {
       builder: (context, constraints) {
         // ✅ 수정12차: Infinity 방어(가로/세로 제약이 무한대면 안전값으로 치환)
         final double rawW = constraints.maxWidth;
-        final double rawH = constraints.maxHeight;
-
         final double safeW = (rawW.isFinite && rawW > 0) ? rawW : minWidth;
-        final double safeH = (rawH.isFinite && rawH > 0)
-            ? rawH
-            : MediaQuery.of(context).size.height; // 최소한 유효한 높이 확보
 
         // 화면 폭과 최소 폭 중 큰 값 사용
         final double targetWidth = math.max(safeW, minWidth);
 
+        // ✅ 수정13차: 높이 강제 제거 + bounded/unbounded 분기
+        final bool hasBoundedHeight =
+            constraints.hasBoundedHeight && constraints.maxHeight.isFinite && constraints.maxHeight > 0;
+
+        // unbounded일 때만 안전 높이를 사용(너무 작지 않게)
+        final double fallbackHeight = math.max(MediaQuery.of(context).size.height - 180, 520);
+
+        Widget body = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, // ✅ 수정11차: stretch로 “중앙정렬” 제거
+          children: [
+            // ============================================================
+            // TopBar: 삭제 / limit / filters / 검색 / 등록  (한 줄)
+            // ============================================================
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  if (showDeleteButton) ...[
+                    WebCommonButton.pill(
+                      text: '삭제',
+                      onPressed: onDeleteTap,
+                      type: WebButtonType.delete,
+                      minWidth: 64,
+                      height: 28,
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  _LimitDropdown(value: limit, onChanged: onLimitChanged),
+                  const SizedBox(width: 10),
+                  if (filters != null) ...[
+                    filters!,
+                    const SizedBox(width: 10),
+                  ],
+                  const Spacer(),
+                  SizedBox(
+                    width: 200,
+                    height: 30,
+                    child: TextField(
+                      onChanged: onSearchChanged,
+                      decoration: InputDecoration(
+                        hintText: searchHint,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        suffixIcon: const Icon(Icons.search, size: 18),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (showRegisterButton)
+                    WebCommonButton.pill(
+                      text: '등록',
+                      onPressed: onRegisterTap,
+                      type: WebButtonType.register,
+                      minWidth: 64,
+                      height: 28,
+                    ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+
+            // ============================================================
+            // Table 영역
+            // ============================================================
+            if (hasBoundedHeight)
+            // ✅ 수정13차: 부모 높이가 유한이면 Expanded로 “정확히” 채움
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.vertical,
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: childTable,
+                  ),
+                ),
+              )
+            else
+            // ✅ 수정13차: 부모 높이가 무한이면 안전 높이만 부여(Expanded 금지)
+              SizedBox(
+                height: fallbackHeight,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.vertical,
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: childTable,
+                  ),
+                ),
+              ),
+          ],
+        );
+
+        // ✅ 수정8차/11차/12차: TopBar+Table 동일 가로 스크롤 덩어리 유지
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: targetWidth),
-            child: SizedBox(
-              height: safeH,
-
-              // ✅ 수정11차: stretch로 “중앙정렬” 제거
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // ============================================================
-                  // TopBar: 삭제 / limit / filters / 검색 / 등록  (한 줄)
-                  // ============================================================
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    child: Row(
-                      children: [
-                        if (showDeleteButton) ...[
-                          WebCommonButton.pill(
-                            text: '삭제',
-                            onPressed: onDeleteTap,
-                            type: WebButtonType.delete,
-                            minWidth: 64,
-                            height: 28,
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        _LimitDropdown(value: limit, onChanged: onLimitChanged),
-                        const SizedBox(width: 10),
-                        if (filters != null) ...[
-                          filters!,
-                          const SizedBox(width: 10),
-                        ],
-                        const Spacer(),
-                        SizedBox(
-                          width: 200,
-                          height: 30,
-                          child: TextField(
-                            onChanged: onSearchChanged,
-                            decoration: InputDecoration(
-                              hintText: searchHint,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              suffixIcon: const Icon(Icons.search, size: 18),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        if (showRegisterButton)
-                          WebCommonButton.pill(
-                            text: '등록',
-                            onPressed: onRegisterTap,
-                            type: WebButtonType.register,
-                            minWidth: 64,
-                            height: 28,
-                          ),
-                      ],
-                    ),
-                  ),
-
-                  const Divider(height: 1),
-
-                  // ============================================================
-                  // Table 영역
-                  // ============================================================
-                  Flexible(
-                    fit: FlexFit.tight,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.vertical,
-
-                      // ✅ 수정11차: 테이블을 좌측 상단에 고정(중앙 밀림 방지)
-                      child: Align(
-                        alignment: Alignment.topLeft,
-                        child: childTable,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            child: body,
           ),
         );
       },
