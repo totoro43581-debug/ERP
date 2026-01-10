@@ -28,6 +28,29 @@ void main() async {
   // 로그인 세션 유지 설정
   await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
 
+  // ✅ 수정28차: Flutter 에러를 화면에 강제 표시(웹에서 흰 화면으로 먹히는 것 방지)
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+  };
+
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    return Material(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: SingleChildScrollView(
+          child: Text(
+            '❌ Flutter ErrorWidget\n\n'
+                '${details.exceptionAsString()}\n\n'
+                '${details.stack ?? ''}',
+            style: const TextStyle(fontSize: 12, color: Colors.red),
+          ),
+        ),
+      ),
+    );
+  };
+
+
   runApp(const MyApp());
 }
 
