@@ -30,6 +30,11 @@
 //   - DateFormat 직접 사용 제거 → WebListUtils.formatCreatedAt() 사용
 //   - 배정 판정/담당자 표기 로직(_isAssigned/_assignedText) 제거 → WebListUtils로 통일
 //   - 결과: Screen 파일은 "UI/흐름"만 남기고, 반복 로직은 utils로 이동
+//
+// ✅ 수정8차(이번, B안 통합 가로 스크롤/오버플로우 해결):
+//   - WebListScaffold → WebListScaffoldUnifiedScroll 로 교체(TopBar+Table 같은 가로 스크롤)
+//   - DataTable을 ConstrainedBox(minWidth: 2000)로 고정(접수와 동일 기준)
+//   - 모든 DataCell 텍스트를 1줄 고정(softWrap=false + ellipsis)로 통일 → 세로 찢김/RenderFlex overflow 제거
 // ===================================================================
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -119,9 +124,23 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
     return (data['isDeleted'] == true) ? false : true;
   }
 
+  // ✅ 수정8차: 1줄 고정 텍스트(세로 찢김 방지)
+  Text _nw(String text, {TextAlign align = TextAlign.left}) {
+    return Text(
+      text,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      textAlign: align,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return WebListScaffold(
+    return WebListScaffoldUnifiedScroll(
+      // ✅ 수정8차: 접수와 동일 기준(TopBar+Table 통합 가로 스크롤)
+      minContentWidth: 2000,
+
       // 상단 공통 프레임(갯수/검색/삭제버튼)
       limit: _limit,
       onLimitChanged: (v) => setState(() => _limit = v),
@@ -135,11 +154,12 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
       showRegisterButton: false,
       onRegisterTap: null,
 
+      // (상담은 접수처럼 필터 Row가 없으므로 null)
+      filters: null,
+
       childTable: StreamBuilder<QuerySnapshot>(
         // ✅ 수정5차: 서버 limit 제거(배정건이 뒤에 있어도 항상 잡히게)
-        stream: FirebaseFirestore.instance
-            .collection(kCollection)
-            .snapshots(includeMetadataChanges: true),
+        stream: FirebaseFirestore.instance.collection(kCollection).snapshots(includeMetadataChanges: true),
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text('오류 발생: ${snapshot.error}'));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -172,90 +192,98 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
             return const Center(child: Text('표시할 상담(배정) 데이터가 없습니다.'));
           }
 
-          return DataTable(
-            headingRowColor: WebTableStyle.headingRowColor(),
-            columns: const [
-              DataColumn(label: Text('')),
-              DataColumn(label: Text('번호')),
-              DataColumn(label: Text('지점')),
-              DataColumn(label: Text('공실여부')),
-              DataColumn(label: Text('상담예약일')),
-              DataColumn(label: Text('상담방법')),
-              DataColumn(label: Text('접수일자')),
-              DataColumn(label: Text('접수유형')),
-              DataColumn(label: Text('프로젝트명')),
-              DataColumn(label: Text('동/호수')),
-              DataColumn(label: Text('평수')),
-              DataColumn(label: Text('고객명')),
-              DataColumn(label: Text('연락처')),
-              DataColumn(label: Text('상담/계약')),
-              DataColumn(label: Text('관리')),
-            ],
-            rows: List.generate(assigned.length, (index) {
-              final doc = assigned[index];
-              final data = doc.data() as Map<String, dynamic>;
-              final isSelected = _selectedDocs.contains(doc.id);
+          // ✅ 수정8차: 테이블 폭 고정(접수와 동일 기준)
+          const double tableMinWidth = 2000;
 
-              // ✅ 상세 진입용 rowData (id 포함)
-              final rowData = <String, dynamic>{
-                ...data,
-                'id': doc.id,
-              };
+          return ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: tableMinWidth),
+            child: DataTable(
+              headingRowColor: WebTableStyle.headingRowColor(),
+              columnSpacing: 18,
+              horizontalMargin: 12,
+              headingRowHeight: 44,
+              dataRowMinHeight: 44,
+              dataRowMaxHeight: 44,
+              columns: const [
+                DataColumn(label: Text('')),
+                DataColumn(label: Text('번호')),
+                DataColumn(label: Text('지점')),
+                DataColumn(label: Text('공실여부')),
+                DataColumn(label: Text('상담예약일')),
+                DataColumn(label: Text('상담방법')),
+                DataColumn(label: Text('접수일자')),
+                DataColumn(label: Text('접수유형')),
+                DataColumn(label: Text('프로젝트명')),
+                DataColumn(label: Text('동/호수')),
+                DataColumn(label: Text('평수')),
+                DataColumn(label: Text('고객명')),
+                DataColumn(label: Text('연락처')),
+                DataColumn(label: Text('상담/계약')),
+                DataColumn(label: Text('관리')),
+              ],
+              rows: List.generate(assigned.length, (index) {
+                final doc = assigned[index];
+                final data = doc.data() as Map<String, dynamic>;
+                final isSelected = _selectedDocs.contains(doc.id);
 
-              // ✅ 수정4차: 수정 버튼만 edit
-              void goEdit() => widget.onEditTap?.call(doc.id);
+                // ✅ 상세 진입용 rowData (id 포함)
+                final rowData = <String, dynamic>{
+                  ...data,
+                  'id': doc.id,
+                };
 
-              // ✅ 수정4차: 나머지 클릭은 detail
-              void goDetail() => widget.onDetailTap?.call(rowData);
+                // ✅ 수정4차: 수정 버튼만 edit
+                void goEdit() => widget.onEditTap?.call(doc.id);
 
-              return DataRow(
-                selected: isSelected,
-                cells: [
-                  DataCell(
-                    Checkbox(
-                      value: isSelected,
-                      onChanged: (v) => _toggleSelection(doc.id, v ?? false),
+                // ✅ 수정4차: 나머지 클릭은 detail
+                void goDetail() => widget.onDetailTap?.call(rowData);
+
+                return DataRow(
+                  selected: isSelected,
+                  cells: [
+                    DataCell(
+                      Checkbox(
+                        value: isSelected,
+                        onChanged: (v) => _toggleSelection(doc.id, v ?? false),
+                      ),
                     ),
-                  ),
 
-                  // ===== 여기부터 전부 onTap: goDetail =====
-                  DataCell(Text('${total - index}'), onTap: goDetail),
-                  DataCell(Text(_s(data['branch'])), onTap: goDetail),
-                  DataCell(Text(_s(data['emptyStatus'])), onTap: goDetail),
-                  DataCell(
-                    Text(WebListUtils.formatTimestamp(data['reservationDate'] ?? data['reservationDateTime'])),
-                    onTap: goDetail,
-                  ),
-                  DataCell(Text(_s(data['consultMethod'])), onTap: goDetail),
-
-                  // ✅ 수정7차: DateFormat 직접 사용 제거
-                  DataCell(
-                    Text(WebListUtils.formatCreatedAt(data)),
-                    onTap: goDetail,
-                  ),
-
-                  DataCell(Text(_s(data['receptionSource'] ?? data['receptionType'])), onTap: goDetail),
-                  DataCell(Text(_s(data['project'] ?? data['projectName'])), onTap: goDetail),
-                  DataCell(Text(_s(data['address2'] ?? data['addressDetail'])), onTap: goDetail),
-                  DataCell(Text(_s(data['area'])), onTap: goDetail),
-                  DataCell(Text(_s(data['customerName'])), onTap: goDetail),
-                  DataCell(Text(_s(data['phone1'])), onTap: goDetail),
-
-                  // ✅ 수정7차: 담당자 표기 공통화
-                  DataCell(Text(WebListUtils.assignedText(data)), onTap: goDetail),
-
-                  // ===== 관리 컬럼: 수정 버튼만 goEdit =====
-                  DataCell(
-                    WebCommonButton.pill(
-                      text: '수정',
-                      onPressed: goEdit,
-                      minWidth: 60,
-                      height: 30,
+                    // ===== 여기부터 전부 onTap: goDetail (1줄 고정 텍스트) =====
+                    DataCell(_nw('${total - index}', align: TextAlign.center), onTap: goDetail),
+                    DataCell(_nw(_s(data['branch'])), onTap: goDetail),
+                    DataCell(_nw(_s(data['emptyStatus'])), onTap: goDetail),
+                    DataCell(
+                      _nw(WebListUtils.formatTimestamp(data['reservationDate'] ?? data['reservationDateTime'])),
+                      onTap: goDetail,
                     ),
-                  ),
-                ],
-              );
-            }),
+                    DataCell(_nw(_s(data['consultMethod'])), onTap: goDetail),
+
+                    // ✅ 수정7차: DateFormat 직접 사용 제거
+                    DataCell(_nw(WebListUtils.formatCreatedAt(data)), onTap: goDetail),
+
+                    DataCell(_nw(_s(data['receptionSource'] ?? data['receptionType'])), onTap: goDetail),
+                    DataCell(_nw(_s(data['project'] ?? data['projectName'])), onTap: goDetail),
+                    DataCell(_nw(_s(data['address2'] ?? data['addressDetail'])), onTap: goDetail),
+                    DataCell(_nw(_s(data['area'])), onTap: goDetail),
+                    DataCell(_nw(_s(data['customerName'])), onTap: goDetail),
+                    DataCell(_nw(_s(data['phone1'])), onTap: goDetail),
+
+                    // ✅ 수정7차: 담당자 표기 공통화
+                    DataCell(_nw(WebListUtils.assignedText(data)), onTap: goDetail),
+
+                    // ===== 관리 컬럼: 수정 버튼만 goEdit =====
+                    DataCell(
+                      WebCommonButton.pill(
+                        text: '수정',
+                        onPressed: goEdit,
+                        minWidth: 60,
+                        height: 30,
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ),
           );
         },
       ),

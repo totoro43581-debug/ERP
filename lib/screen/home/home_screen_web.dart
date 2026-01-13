@@ -930,39 +930,52 @@ class _WebMenuBar extends StatelessWidget
   {
     return Container(
       height: 52,
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.black12))),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: List.generate(items.length, (index)
-        {
-          final isSelected = selectedIndex == index;
-          return GestureDetector(
-            onTap: () => onTap(index),
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 18),
-              child: Column(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Colors.black12)),
+      ),
+      child: LayoutBuilder(
+        builder: (ctx, c) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: ConstrainedBox(
+              // ✅ 최소 폭 = 화면 폭 → 넓을 땐 가운데 정렬 느낌 유지
+              constraints: BoxConstraints(minWidth: c.maxWidth),
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    items[index],
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: isSelected ? Colors.black : Colors.black45,
+                children: List.generate(items.length, (index) {
+                  final isSelected = selectedIndex == index;
+                  return GestureDetector(
+                    onTap: () => onTap(index),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            items[index],
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: isSelected ? Colors.black : Colors.black45,
+                            ),
+                          ),
+                          if (isSelected)
+                            Container(
+                              margin: const EdgeInsets.only(top: 4),
+                              height: 2,
+                              width: 20,
+                              color: Colors.black,
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  if (isSelected)
-                    Container(
-                      margin: const EdgeInsets.only(top: 4),
-                      height: 2,
-                      width: 20,
-                      color: Colors.black,
-                    ),
-                ],
+                  );
+                }),
               ),
             ),
           );
-        }),
+        },
       ),
     );
   }
