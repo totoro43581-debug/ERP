@@ -9,9 +9,6 @@ import 'package:hoho/service/soft_delete_service.dart';
 import 'package:hoho/widget/list/web_list_utils.dart';
 import 'package:hoho/widget/web_table_style.dart';
 
-// ✅ 수정15차(누적): HomeScreenWeb 호환용 별칭 위젯 추가
-// ✅ 수정16차(누적): 렌더링 확인 배너(확인 끝나면 제거 가능)
-// ✅ 수정17차(이번, 원복): 디버그 배너/랩퍼 제거 → ReceptionListScreenWeb 단일 화면으로 정리
 class ReceptionListScreenWeb extends StatefulWidget {
   final VoidCallback? onRegisterTap;
   final void Function(String receptionId)? onEditTap;
@@ -33,7 +30,6 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
   int _limit = 25;
   String _query = '';
 
-  // ✅ 필터 UI 상태값(현재 UI만 존재)
   int _spaceGroupIndex = 0;
   int _areaGroupIndex = 0;
   int _datePresetIndex = 0;
@@ -110,7 +106,6 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
 
         final raw = snapshot.data!.docs.toList();
-
         final visible = raw.where((d) => _notDeleted(d.data() as Map<String, dynamic>)).toList();
 
         visible.sort((a, b) {
@@ -137,91 +132,87 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
           );
         }
 
-        // ✅ 수정26차: Web에서 DataTable이 조용히 미표시되는 제약 문제를 강제로 해결
-        // - DataTable을 가로/세로 스크롤 컨테이너로 감싸고
-        // - 최소 폭을 확정(1550)하여 렌더링 보장
-        const double tableMinWidth = 1550;
+        // ✅ B안: 가로 스크롤은 WebListScaffoldUnifiedScroll(바깥)에서만 처리
+        // => 여기서는 ConstrainedBox(minWidth)만 유지
+        const double tableMinWidth = 2000;
 
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: tableMinWidth),
-            child: DataTable(
-              headingRowColor: WebTableStyle.headingRowColor(),
-              columnSpacing: 18,
-              horizontalMargin: 12,
-              headingRowHeight: 44,
-              dataRowMinHeight: 44,
-              dataRowMaxHeight: 44,
-              columns: const [
-                DataColumn(label: Text('')),
-                DataColumn(label: Text('번호')),
-                DataColumn(label: Text('지점')),
-                DataColumn(label: Text('공실여부')),
-                DataColumn(label: Text('상담예약일')),
-                DataColumn(label: Text('상담방법')),
-                DataColumn(label: Text('접수일자')),
-                DataColumn(label: Text('접수유형')),
-                DataColumn(label: Text('프로젝트명')),
-                DataColumn(label: Text('동/호수')),
-                DataColumn(label: Text('평수')),
-                DataColumn(label: Text('고객명')),
-                DataColumn(label: Text('연락처')),
-                DataColumn(label: Text('상담/계약')),
-                DataColumn(label: Text('관리')),
-              ],
-              rows: List.generate(filtered.length, (index) {
-                final doc = filtered[index];
-                final data = doc.data() as Map<String, dynamic>;
-                final isSelected = _selectedDocs.contains(doc.id);
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: tableMinWidth),
+          child: DataTable(
+            headingRowColor: WebTableStyle.headingRowColor(),
+            columnSpacing: 18,
+            horizontalMargin: 12,
+            headingRowHeight: 44,
+            dataRowMinHeight: 44,
+            dataRowMaxHeight: 44,
+            columns: const [
+              DataColumn(label: Text('')),
+              DataColumn(label: Text('번호')),
+              DataColumn(label: Text('지점')),
+              DataColumn(label: Text('공실여부')),
+              DataColumn(label: Text('상담예약일')),
+              DataColumn(label: Text('상담방법')),
+              DataColumn(label: Text('접수일자')),
+              DataColumn(label: Text('접수유형')),
+              DataColumn(label: Text('프로젝트명')),
+              DataColumn(label: Text('동/호수')),
+              DataColumn(label: Text('평수')),
+              DataColumn(label: Text('고객명')),
+              DataColumn(label: Text('연락처')),
+              DataColumn(label: Text('상담/계약')),
+              DataColumn(label: Text('관리')),
+            ],
+            rows: List.generate(filtered.length, (index) {
+              final doc = filtered[index];
+              final data = doc.data() as Map<String, dynamic>;
+              final isSelected = _selectedDocs.contains(doc.id);
 
-                final rowData = <String, dynamic>{
-                  ...data,
-                  'id': data['id'] ?? doc.id,
-                };
+              final rowData = <String, dynamic>{
+                ...data,
+                'id': data['id'] ?? doc.id,
+              };
 
-                void goDetail() => widget.onDetailTap?.call(rowData);
+              void goDetail() => widget.onDetailTap?.call(rowData);
 
-                return DataRow(
-                  selected: isSelected,
-                  cells: [
-                    DataCell(
-                      Checkbox(
-                        value: isSelected,
-                        onChanged: (v) => _toggleSelection(doc.id, v ?? false),
-                      ),
+              return DataRow(
+                selected: isSelected,
+                cells: [
+                  DataCell(
+                    Checkbox(
+                      value: isSelected,
+                      onChanged: (v) => _toggleSelection(doc.id, v ?? false),
                     ),
-                    DataCell(_nw('${total - index}', align: TextAlign.center), onTap: goDetail),
-                    DataCell(_nw(_s(data['branch'])), onTap: goDetail),
-                    DataCell(_nw(_s(data['emptyStatus'])), onTap: goDetail),
-                    DataCell(
-                      _nw(WebListUtils.formatTimestamp(
-                        data['reservationDate'] ?? data['reservationDateTime'],
-                      )),
-                      onTap: goDetail,
+                  ),
+                  DataCell(_nw('${total - index}', align: TextAlign.center), onTap: goDetail),
+                  DataCell(_nw(_s(data['branch'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['emptyStatus'])), onTap: goDetail),
+                  DataCell(
+                    _nw(WebListUtils.formatTimestamp(
+                      data['reservationDate'] ?? data['reservationDateTime'],
+                    )),
+                    onTap: goDetail,
+                  ),
+                  DataCell(_nw(_s(data['consultMethod'])), onTap: goDetail),
+                  DataCell(_nw(WebListUtils.formatCreatedAt(data)), onTap: goDetail),
+                  DataCell(_nw(_s(data['receptionSource'] ?? data['receptionType'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['project'] ?? data['projectName'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['address2'] ?? data['addressDetail'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['area'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['customerName'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['phone1'])), onTap: goDetail),
+                  DataCell(_nw(WebListUtils.assignedText(data)), onTap: goDetail),
+                  DataCell(
+                    WebCommonButton.pill(
+                      text: '수정',
+                      type: WebButtonType.edit,
+                      minWidth: 56,
+                      height: 28,
+                      onPressed: () => widget.onEditTap?.call(doc.id),
                     ),
-                    DataCell(_nw(_s(data['consultMethod'])), onTap: goDetail),
-                    DataCell(_nw(WebListUtils.formatCreatedAt(data)), onTap: goDetail),
-                    DataCell(_nw(_s(data['receptionSource'] ?? data['receptionType'])), onTap: goDetail),
-                    DataCell(_nw(_s(data['project'] ?? data['projectName'])), onTap: goDetail),
-                    DataCell(_nw(_s(data['address2'] ?? data['addressDetail'])), onTap: goDetail),
-                    DataCell(_nw(_s(data['area'])), onTap: goDetail),
-                    DataCell(_nw(_s(data['customerName'])), onTap: goDetail),
-                    DataCell(_nw(_s(data['phone1'])), onTap: goDetail),
-                    DataCell(_nw(WebListUtils.assignedText(data)), onTap: goDetail),
-                    DataCell(
-                      WebCommonButton.pill(
-                        text: '수정',
-                        type: WebButtonType.edit,
-                        minWidth: 56,
-                        height: 28,
-                        onPressed: () => widget.onEditTap?.call(doc.id),
-                      ),
-                    ),
-                  ],
-                );
-              }),
-            ),
+                  ),
+                ],
+              );
+            }),
           ),
         );
       },
@@ -230,7 +221,9 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
 
   @override
   Widget build(BuildContext context) {
-    return WebListScaffold(
+    // ✅ B안: 통합 스크롤 최소 폭(TopBar 버튼이 많아서 2000 권장)
+    return WebListScaffoldUnifiedScroll(
+      minContentWidth: 2000,
       limit: _limit,
       onLimitChanged: (v) => setState(() => _limit = v),
       searchHint: '검색',
@@ -238,7 +231,10 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
       onDeleteTap: _selectedDocs.isEmpty ? null : _deleteSelectedDocs,
       showRegisterButton: true,
       onRegisterTap: () => widget.onRegisterTap?.call(),
+
+      // 필터는 Row여도 OK: 통합 가로 스크롤이 overflow를 스크롤로 흡수
       filters: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           _MiniToggleGroup(
             labels: const ['전체', '주거', '상업'],
@@ -295,6 +291,7 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
           ],
         ],
       ),
+
       childTable: _buildTable(),
     );
   }

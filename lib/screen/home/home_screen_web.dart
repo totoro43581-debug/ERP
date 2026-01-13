@@ -735,12 +735,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
   @override
   Widget build(BuildContext context)
   {
-    // ✅ 수정15차: 화면 오버레이 디버그 문자열 (메인 카드에 표기)
-    final debugText =
-        'DEBUG: selected=$_selectedIndex  popup=${_popupIndex ?? "null"}  '
-        'reception=$_receptionSubScreen  schedule=$_scheduleSubScreen  '
-        'consult=$_consultationSubScreen';
-
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       body: Column(
@@ -778,30 +772,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
                       Positioned.fill(
                         child: SizedBox.expand(
                           child: _buildContent(),
-                        ),
-                      ),
-
-                      // ✅ 수정15차: 화면에 “상태가 바뀌는지” 무조건 보이게
-                      Positioned(
-                        left: 12,
-                        top: 12,
-                        child: IgnorePointer(
-                          ignoring: true,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.65),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              debugText,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
                         ),
                       ),
                     ],
