@@ -137,7 +137,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
 
   @override
   Widget build(BuildContext context) {
-    return WebListScaffoldUnifiedScroll(
+    return WebListScaffold(
       // ✅ 수정8차: 접수와 동일 기준(TopBar+Table 통합 가로 스크롤)
       minContentWidth: 2000,
 

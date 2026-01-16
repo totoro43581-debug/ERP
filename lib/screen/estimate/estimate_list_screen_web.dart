@@ -303,7 +303,7 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
   @override
   Widget build(BuildContext context) {
     // ✅ 2번 이미지처럼 "등록 버튼 + 삭제 + 필터 + 검색" 포함
-    return WebListScaffoldUnifiedScroll(
+    return WebListScaffold(
       minContentWidth: 2000,
       limit: _limit,
       onLimitChanged: (v) => setState(() => _limit = v),

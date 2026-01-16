@@ -222,7 +222,7 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
   @override
   Widget build(BuildContext context) {
     // ✅ B안: 통합 스크롤 최소 폭(TopBar 버튼이 많아서 2000 권장)
-    return WebListScaffoldUnifiedScroll(
+    return WebListScaffold(
       minContentWidth: 2000,
       limit: _limit,
       onLimitChanged: (v) => setState(() => _limit = v),
