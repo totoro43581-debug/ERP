@@ -1,18 +1,13 @@
 // lib/screen/estimate/estimate_list_screen_web.dart
 // ===================================================================
-// 견적 리스트 (Web) — 2번 이미지 레이아웃(화이트) + B안(TopBar+Table 동일 가로 스크롤)
+// 견적 리스트 (Web) — 화이트 테마 + "풀스크린 유동폭" 구현
 //
-// ✅ 목표
-// - 접수/상담과 동일한 리스트 프레임(WebListScaffoldUnifiedScroll) 사용
-// - TopBar(삭제/limit/필터/검색/등록) + 테이블이 동일 가로 스크롤 공유
-// - 2번 이미지 레이아웃 구성요소를 화이트 테마로 반영
-//   (다크모드 제외, 버튼/칩/정렬 아이콘/컬럼 구성 중심)
-//
-// ✅ 수정1차(이번):
-// - estimates 컬렉션 Stream 로드
-// - 소프트삭제 SoftDeleteService 사용(접수/상담과 동일)
-// - DataCell 텍스트 1줄 고정(ellipsis) + 테이블 minWidth=2000
-// - 정렬 아이콘(▲▼)은 UI만(정렬 로직은 다음 단계에서)
+// ✅ 수정3차(이번, 핵심):
+// - DataTable은 남는 폭을 컬럼에 분배하지 못해 "유동/꽉참"이 깨짐
+// - 해결: Table(FlexColumnWidth) 기반 커스텀 테이블로 교체
+//   1) 견적서/주소 컬럼을 Flex로 설정 → 풀스크린에서 남는 폭 흡수
+//   2) 작은 화면일 때만 가로 스크롤: minContentWidth를 최소폭 기준으로 설정
+// - 체크박스/삭제/검색/등록/필터 구조는 기존 유지
 // ===================================================================
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -20,7 +15,6 @@ import 'package:flutter/material.dart';
 
 import 'package:hoho/widget/web_list_scaffold.dart';
 import 'package:hoho/widget/web_common_button.dart';
-import 'package:hoho/widget/web_table_style.dart';
 import 'package:hoho/widget/list/web_list_utils.dart';
 import 'package:hoho/service/soft_delete_service.dart';
 
@@ -46,9 +40,8 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
   int _limit = 25;
   String _query = '';
 
-  // ✅ 2번 이미지 필터 UI(현재는 UI만, 기능은 다음 단계)
-  int _spaceGroupIndex = 0; // 전체/주거/상업
-  int _datePresetIndex = 0; // 전체/오늘/7일/30일/이번달/직접입력/...
+  int _spaceGroupIndex = 0; // 전체/주거/상업 (UI만)
+  int _datePresetIndex = 0; // 전체/오늘/7일/30일/이번달/직접입력 (UI만)
   DateTime? _fromDate;
   DateTime? _toDate;
 
@@ -61,6 +54,7 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
       softWrap: false,
       overflow: TextOverflow.ellipsis,
       textAlign: align,
+      style: const TextStyle(fontSize: 13),
     );
   }
 
@@ -89,9 +83,10 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
       query: _query,
       candidates: <String>[
         _s(data['customerName']),
-        _s(data['phone1']),
+        _s(data['phone1'] ?? data['phone']),
         _s(data['address1']),
         _s(data['address2']),
+        _s(data['address']),
         _s(data['projectName']),
         _s(data['managerName']),
         _s(data['estimateNo']),
@@ -120,7 +115,6 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
   }
 
   Widget _filters() {
-    // ✅ 2번 이미지 느낌(칩/그룹 버튼) - 화이트 테마
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -175,6 +169,67 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
     );
   }
 
+  // -------------------------------------------------------------------
+  // ✅ 커스텀 테이블(유동폭) 구성
+  // - FlexColumnWidth로 "주소/견적서"가 남는 폭을 먹음
+  // - 고정폭 컬럼은 FixedColumnWidth
+  // -------------------------------------------------------------------
+
+  // 최소폭(작아졌을 때 이 값 밑이면 스크롤이 생기도록)
+  // 체크(42) + 번호(60) + 고객명(110) + 연락처(140) + 이메일(180) +
+  // 면적(70) + 매니저(100) + 시작(120) + 마감(120) + 등록일(130) + 관리(140)
+  // + (견적서/주소 flex 최소를 고려한 여유 420)
+  static const double _minWidth = 1630;
+
+  Map<int, TableColumnWidth> _colWidths() {
+    return const <int, TableColumnWidth>{
+      0: FixedColumnWidth(42),   // 체크
+      1: FixedColumnWidth(60),   // 번호
+      2: FixedColumnWidth(110),  // 고객명
+      3: FixedColumnWidth(140),  // 연락처
+      4: FlexColumnWidth(2),     // 견적서(유동)
+      5: FixedColumnWidth(180),  // 이메일
+      6: FlexColumnWidth(3),     // 주소(유동)
+      7: FixedColumnWidth(70),   // 면적
+      8: FixedColumnWidth(100),  // 매니저
+      9: FixedColumnWidth(120),  // 공사시작일
+      10: FixedColumnWidth(120), // 공사마감일
+      11: FixedColumnWidth(130), // 등록일
+      12: FixedColumnWidth(140), // 관리
+    };
+  }
+
+  Widget _th(String text, {TextAlign align = TextAlign.left}) {
+    return Container(
+      height: 44,
+      alignment: align == TextAlign.center ? Alignment.center : Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+        textAlign: align,
+      ),
+    );
+  }
+
+  Widget _td(Widget child, {TextAlign align = TextAlign.left}) {
+    return Container(
+      height: 44,
+      alignment: align == TextAlign.center ? Alignment.center : Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: child,
+    );
+  }
+
+  TableRow _dividerRow() {
+    return const TableRow(children: [
+      _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(),
+      _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(),
+    ]);
+  }
+
   Widget _buildTable() {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance.collection(kCollection).snapshots(includeMetadataChanges: true),
@@ -183,10 +238,9 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
 
         final raw = snapshot.data!.docs.toList();
-
         final visible = raw.where((d) => _notDeleted(d.data() as Map<String, dynamic>)).toList();
 
-        // createdAt desc (없으면 0)
+        // createdAt desc
         visible.sort((a, b) {
           final A = WebListUtils.pickCreatedAt(a.data() as Map<String, dynamic>);
           final B = WebListUtils.pickCreatedAt(b.data() as Map<String, dynamic>);
@@ -201,99 +255,127 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
           return const Center(child: Text('표시할 견적 데이터가 없습니다.'));
         }
 
-        // ✅ TopBar와 동일 폭 기준으로 맞춤
-        const double tableMinWidth = 2000;
+        final rows = <TableRow>[];
 
-        return ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: tableMinWidth),
-          child: DataTable(
-            headingRowColor: WebTableStyle.headingRowColor(),
-            columnSpacing: 18,
-            horizontalMargin: 12,
-            headingRowHeight: 44,
-            dataRowMinHeight: 44,
-            dataRowMaxHeight: 44,
-            columns: const [
-              DataColumn(label: Text('')),
-              DataColumn(label: Text('번호')),
-              DataColumn(label: Text('고객명')),
-              DataColumn(label: Text('연락처')),
-              DataColumn(label: Text('견적서')),
-              DataColumn(label: Text('이메일')),
-              DataColumn(label: Text('주소')),
-              DataColumn(label: Text('면적')),
-              DataColumn(label: Text('매니저')),
-              DataColumn(label: Text('공사시작일')),
-              DataColumn(label: Text('공사마감일')),
-              DataColumn(label: Text('등록일')),
-              DataColumn(label: Text('관리')),
+        // 헤더
+        rows.add(
+          TableRow(
+            decoration: const BoxDecoration(color: Color(0xFFF5F6F8)),
+            children: [
+              _th('', align: TextAlign.center),
+              _th('번호', align: TextAlign.center),
+              _th('고객명'),
+              _th('연락처'),
+              _th('견적서'),
+              _th('이메일'),
+              _th('주소'),
+              _th('면적', align: TextAlign.center),
+              _th('매니저'),
+              _th('공사시작일'),
+              _th('공사마감일'),
+              _th('등록일'),
+              _th('관리', align: TextAlign.center),
             ],
-            rows: List.generate(filtered.length, (index) {
-              final doc = filtered[index];
-              final data = doc.data() as Map<String, dynamic>;
-              final isSelected = _selectedDocs.contains(doc.id);
+          ),
+        );
 
-              // 안전 매핑(필드 없으면 빈 값)
-              final customerName = _s(data['customerName']);
-              final phone1 = _s(data['phone1']);
-              final estimateTitle = _s(data['estimateTitle'] ?? data['estimateNo'] ?? data['estimateName']);
-              final email = _s(data['email']);
-              final address = _s(data['address1']).isNotEmpty
-                  ? '${_s(data['address1'])} ${_s(data['address2'])}'.trim()
-                  : _s(data['address']);
-              final area = _s(data['area']);
-              final managerName = _s(data['managerName'] ?? data['manager']);
-              final startDate = _s(data['constructionStart'] ?? data['startDate']);
-              final endDate = _s(data['constructionEnd'] ?? data['endDate']);
-              final createdAtText = WebListUtils.formatCreatedAt(data);
+        // 헤더 하단 라인
+        rows.add(_dividerRow());
 
-              void goEdit() => widget.onEditTap?.call(doc.id);
+        // 바디
+        for (int i = 0; i < filtered.length; i++) {
+          final doc = filtered[i];
+          final data = doc.data() as Map<String, dynamic>;
+          final isSelected = _selectedDocs.contains(doc.id);
 
-              return DataRow(
-                selected: isSelected,
-                cells: [
-                  DataCell(
-                    Checkbox(
-                      value: isSelected,
-                      onChanged: (v) => _toggleSelection(doc.id, v ?? false),
-                    ),
+          final customerName = _s(data['customerName']);
+          final phone = _s(data['phone1'] ?? data['phone']);
+          final estimateTitle = _s(data['estimateTitle'] ?? data['estimateNo'] ?? data['estimateName']);
+          final email = _s(data['email']);
+
+          final address = _s(data['address1']).isNotEmpty
+              ? '${_s(data['address1'])} ${_s(data['address2'])}'.trim()
+              : _s(data['address']);
+
+          // 면적: area(기존) or areaSupply/areaExclusive
+          final area = _s(data['area']).isNotEmpty
+              ? _s(data['area'])
+              : (() {
+            final s = _s(data['areaSupply']);
+            final e = _s(data['areaExclusive']);
+            if (s.isEmpty && e.isEmpty) return '';
+            if (s.isNotEmpty && e.isNotEmpty) return '$s/$e';
+            return s.isNotEmpty ? s : e;
+          })();
+
+          final managerName = _s(data['managerName'] ?? data['manager']);
+          final startDate = _s(data['constructionStart'] ?? data['startDate']);
+          final endDate = _s(data['constructionEnd'] ?? data['endDate']);
+          final createdAtText = WebListUtils.formatCreatedAt(data);
+
+          void goEdit() => widget.onEditTap?.call(doc.id);
+
+          rows.add(
+            TableRow(
+              decoration: BoxDecoration(color: isSelected ? const Color(0xFFF3F4FF) : Colors.white),
+              children: [
+                _td(
+                  Checkbox(
+                    value: isSelected,
+                    onChanged: (v) => _toggleSelection(doc.id, v ?? false),
                   ),
-                  DataCell(_nw('${total - index}', align: TextAlign.center)),
-                  DataCell(_nw(customerName)),
-                  DataCell(_nw(phone1)),
-                  DataCell(_nw(estimateTitle)),
-                  DataCell(_nw(email)),
-                  DataCell(_nw(address)),
-                  DataCell(_nw(area, align: TextAlign.center)),
-                  DataCell(_nw(managerName)),
-                  DataCell(_nw(startDate)),
-                  DataCell(_nw(endDate)),
-                  DataCell(_nw(createdAtText)),
-                  DataCell(
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        WebCommonButton.pill(
-                          text: '계약',
-                          onPressed: () {},
-                          type: WebButtonType.neutral,
-                          minWidth: 56,
-                          height: 28,
-                        ),
-                        const SizedBox(width: 8),
-                        WebCommonButton.pill(
-                          text: '수정',
-                          onPressed: goEdit,
-                          type: WebButtonType.edit,
-                          minWidth: 56,
-                          height: 28,
-                        ),
-                      ],
-                    ),
+                  align: TextAlign.center,
+                ),
+                _td(_nw('${total - i}', align: TextAlign.center), align: TextAlign.center),
+                _td(_nw(customerName)),
+                _td(_nw(phone)),
+                _td(_nw(estimateTitle)),
+                _td(_nw(email)),
+                _td(_nw(address)),
+                _td(_nw(area, align: TextAlign.center), align: TextAlign.center),
+                _td(_nw(managerName)),
+                _td(_nw(startDate)),
+                _td(_nw(endDate)),
+                _td(_nw(createdAtText)),
+                _td(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      WebCommonButton.pill(
+                        text: '계약',
+                        onPressed: () {},
+                        type: WebButtonType.neutral,
+                        minWidth: 52,
+                        height: 28,
+                      ),
+                      const SizedBox(width: 6),
+                      WebCommonButton.pill(
+                        text: '수정',
+                        onPressed: goEdit,
+                        type: WebButtonType.edit,
+                        minWidth: 52,
+                        height: 28,
+                      ),
+                    ],
                   ),
-                ],
-              );
-            }),
+                  align: TextAlign.center,
+                ),
+              ],
+            ),
+          );
+
+          // 행 하단 라인
+          rows.add(_dividerRow());
+        }
+
+        // ✅ 핵심: 작은 화면일 때만 가로 스크롤
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: _minWidth),
+          child: Table(
+            columnWidths: _colWidths(),
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: rows,
           ),
         );
       },
@@ -302,9 +384,11 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
 
   @override
   Widget build(BuildContext context) {
-    // ✅ 2번 이미지처럼 "등록 버튼 + 삭제 + 필터 + 검색" 포함
+    // ✅ minContentWidth를 "최소폭"으로만 걸어줌
+    // 풀스크린(예: 1920)에서는 스크롤 없이 꽉 차고,
+    // 작은 화면에서만 스크롤이 생깁니다.
     return WebListScaffold(
-      minContentWidth: 2000,
+      minContentWidth: _minWidth,
       limit: _limit,
       onLimitChanged: (v) => setState(() => _limit = v),
       searchHint: '검색',
@@ -319,8 +403,18 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
 }
 
 // ===================================================================
-// UI 컴포넌트 (접수/상담과 동일 스타일 계열)
+// UI 컴포넌트
 // ===================================================================
+
+class _RowDivider extends StatelessWidget {
+  const _RowDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(height: 1, color: const Color(0xFFE5E7EB));
+  }
+}
+
 class _MiniToggleGroup extends StatelessWidget {
   final List<String> labels;
   final int selectedIndex;

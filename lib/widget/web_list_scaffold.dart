@@ -68,7 +68,7 @@ class WebListScaffold extends StatelessWidget {
     this.onRegisterTap,
     this.filters,
     required this.childTable,
-    this.minContentWidth = 2000,
+    this.minContentWidth = 0,
   });
 
   @override
