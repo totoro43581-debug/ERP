@@ -49,11 +49,8 @@ class WebListScaffold extends StatelessWidget {
   final Widget childTable;
 
   /// ✅ (핵심) 폭 기준
-  /// - 화면 폭이 이 값보다 작으면 가로 스크롤 ON
-  /// - 화면 폭이 이 값 이상이면 가로 스크롤 OFF(풀스크린에서 옆으로 안 빠짐)
-  ///
-  /// 접수처럼 필터/컬럼이 많은 화면은 1800~2200 권장
-  /// 견적처럼 컬럼이 적은 화면은 1200~1600 권장
+  /// - 기존 구조 유지: 화면별로 "강제 최소폭"이 필요할 때만 사용
+  /// - 0이면: 강제 최소폭 없음(콘텐츠가 화면을 넘을 때만 자연 발생)
   final double minContentWidth;
 
   const WebListScaffold({
@@ -76,115 +73,115 @@ class WebListScaffold extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         final rawW = c.maxWidth;
-        final safeW = (rawW.isFinite && rawW > 0) ? rawW : minContentWidth;
+        final safeW = (rawW.isFinite && rawW > 0) ? rawW : 1200;
 
         final rawH = c.maxHeight;
         final safeH = (rawH.isFinite && rawH > 0) ? rawH : 700;
-
-        // ✅ 폭이 부족할 때만 가로 스크롤
-        final bool needHScroll = safeW < minContentWidth;
-        final double contentW = needHScroll ? minContentWidth : safeW;
 
         // TopBar(패딩+Row) + Divider 높이 여유분
         const double topAreaH = 62;
         final double tableAreaH = math.max(200, safeH - topAreaH);
 
-        Widget content = SizedBox(
-          width: contentW,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // =========================
-              // TopBar (수평 스크롤 내부 안전형)
-              // - flex 위젯(Spacer/Expanded/Flexible) 금지
-              // =========================
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // ---- Left group
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (showDeleteButton) ...[
-                          WebCommonButton.pill(
-                            text: '삭제',
-                            onPressed: onDeleteTap,
-                            type: WebButtonType.delete,
-                            minWidth: 64,
-                            height: 28,
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        _LimitDropdown(value: limit, onChanged: onLimitChanged),
-                        const SizedBox(width: 10),
-                        if (filters != null) filters!,
-                      ],
-                    ),
+        // ✅ 수정25차:
+        // - 가로 스크롤을 "minContentWidth 숫자"로 강제 판단하지 않음
+        // - TopBar+Table을 하나의 수평 스크롤 컨테이너로 묶고,
+        //   콘텐츠가 화면을 넘을 때만 스크롤이 자연스럽게 생기게 함
+        // - 다만 minContentWidth>0 이면, 그 값까지는 최소폭 강제로 확보(옵션)
+        final double minW = (minContentWidth > 0) ? math.max(minContentWidth, safeW) : safeW;
 
-                    // ---- Right group
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 200,
-                          height: 30,
-                          child: TextField(
-                            onChanged: onSearchChanged,
-                            decoration: InputDecoration(
-                              hintText: searchHint,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              suffixIcon: const Icon(Icons.search, size: 18),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        if (showRegisterButton)
-                          WebCommonButton.pill(
-                            text: '등록',
-                            onPressed: onRegisterTap,
-                            type: WebButtonType.register,
-                            minWidth: 64,
-                            height: 28,
-                          ),
-                      ],
+        Widget topBar = Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // ---- Left group (flex 금지)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showDeleteButton) ...[
+                    WebCommonButton.pill(
+                      text: '삭제',
+                      onPressed: onDeleteTap,
+                      type: WebButtonType.delete,
+                      minWidth: 64,
+                      height: 28,
                     ),
+                    const SizedBox(width: 8),
                   ],
-                ),
+                  _LimitDropdown(value: limit, onChanged: onLimitChanged),
+                  const SizedBox(width: 10),
+                  if (filters != null) filters!,
+                ],
               ),
 
-              const Divider(height: 1),
-
-              // =========================
-              // Table 영역 (세로 스크롤만)
-              // =========================
-              SizedBox(
-                height: tableAreaH,
-                child: Scrollbar(
-                  thumbVisibility: true,
-                  notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.vertical,
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: childTable,
+              // ---- Right group (flex 금지)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 200,
+                    height: 30,
+                    child: TextField(
+                      onChanged: onSearchChanged,
+                      decoration: InputDecoration(
+                        hintText: searchHint,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        suffixIcon: const Icon(Icons.search, size: 18),
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  if (showRegisterButton)
+                    WebCommonButton.pill(
+                      text: '등록',
+                      onPressed: onRegisterTap,
+                      type: WebButtonType.register,
+                      minWidth: 64,
+                      height: 28,
+                    ),
+                ],
               ),
             ],
           ),
         );
 
-        // ✅ 필요할 때만 가로 스크롤 래핑
-        if (!needHScroll) return content;
+        Widget tableArea = SizedBox(
+          height: tableAreaH,
+          child: Scrollbar(
+            thumbVisibility: true,
+            notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.vertical,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: childTable,
+              ),
+            ),
+          ),
+        );
 
-        return Scrollbar(
-          thumbVisibility: true,
-          notificationPredicate: (n) => n.metrics.axis == Axis.horizontal,
+        // ✅ 수정25차: TopBar + Table 동일 수평 스크롤 컨테이너
+        // - ConstrainedBox(minWidth: 화면폭) + IntrinsicWidth
+        //   -> 풀스크린이면 스크롤이 안 생기고
+        //   -> 콘텐츠가 더 넓으면 그때만 수평 스크롤이 자연 발생
+        final Widget content = ConstrainedBox(
+          constraints: BoxConstraints(minWidth: minW),
+          child: IntrinsicWidth(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                topBar,
+                const Divider(height: 1),
+                tableArea,
+              ],
+            ),
+          ),
+        );
+
+        return ScrollConfiguration(
+          behavior: const _NoGlowBehavior(),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: content,
@@ -242,5 +239,15 @@ class _LimitDropdown extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// ✅ 수정25차: 오버스크롤 글로우 제거
+class _NoGlowBehavior extends ScrollBehavior {
+  const _NoGlowBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) {
+    return child;
   }
 }
