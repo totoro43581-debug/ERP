@@ -23,6 +23,12 @@
 //   - safeW < minContentWidth 일 때만 수평 스크롤 래핑
 //   - 수평 스크롤 내부에서는 Spacer/Expanded/Flexible 금지(먹통 방지)
 //   - Row는 spaceBetween + 그룹 Row(mainAxisSize.min)로 정렬
+//
+// ✅ 수정26차(이번):
+// - LayoutBuilder constraints 값은 double이지만,
+//   조건연산자에서 1200/700을 int로 두면 safeW/safeH가 num으로 추론되어
+//   math.max 및 double 대입에서 타입 에러 발생.
+// - 1200.0 / 700.0 / 200.0 으로 고정하여 safeW/safeH/tableAreaH를 double로 보장.
 // ===================================================================
 
 import 'dart:math' as math;
@@ -72,22 +78,24 @@ class WebListScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final rawW = c.maxWidth;
-        final safeW = (rawW.isFinite && rawW > 0) ? rawW : 1200;
+        final double rawW = c.maxWidth;
+        final double safeW = (rawW.isFinite && rawW > 0) ? rawW : 1200.0; // ✅ 수정26차
 
-        final rawH = c.maxHeight;
-        final safeH = (rawH.isFinite && rawH > 0) ? rawH : 700;
+        final double rawH = c.maxHeight;
+        final double safeH = (rawH.isFinite && rawH > 0) ? rawH : 700.0; // ✅ 수정26차
 
         // TopBar(패딩+Row) + Divider 높이 여유분
         const double topAreaH = 62;
-        final double tableAreaH = math.max(200, safeH - topAreaH);
+        final double tableAreaH = math.max(200.0, safeH - topAreaH).toDouble(); // ✅ 수정26차
 
         // ✅ 수정25차:
         // - 가로 스크롤을 "minContentWidth 숫자"로 강제 판단하지 않음
         // - TopBar+Table을 하나의 수평 스크롤 컨테이너로 묶고,
         //   콘텐츠가 화면을 넘을 때만 스크롤이 자연스럽게 생기게 함
         // - 다만 minContentWidth>0 이면, 그 값까지는 최소폭 강제로 확보(옵션)
-        final double minW = (minContentWidth > 0) ? math.max(minContentWidth, safeW) : safeW;
+        final double minW = (minContentWidth > 0)
+            ? math.max(minContentWidth.toDouble(), safeW).toDouble()
+            : safeW;
 
         Widget topBar = Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
