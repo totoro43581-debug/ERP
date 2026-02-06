@@ -25,6 +25,12 @@
 // - 메인 컨텐츠 카드에서 child 크기를 SizedBox.expand로 강제
 // - 카드 내부에 DEBUG 오버레이 라벨을 Stack으로 상시 표시(선택 상태/서브상태 확인)
 // - ClipRRect 적용(웹 레이어/오버레이 꼬임 방지)
+//
+// ✅ 수정16차(이번, 견적 등록 연결):
+// - 견적 탭(case 2)에서 onRegisterTap 시 스낵바만 띄우던 흐름 제거
+// - HomeScreenWeb 내부에 견적 서브상태(_estimateSubScreen) 추가
+// - 견적 리스트(등록 클릭) → EstimateRegisterScreenWeb 폼을 메인 컨텐츠 영역에 렌더링
+// - 저장/취소 시 견적 리스트로 복귀
 // ============================================================
 
 import 'package:flutter/material.dart';
@@ -55,18 +61,17 @@ import 'package:hoho/screen/schedule/schedule_screen_web.dart';
 import 'package:hoho/service/holiday_sync_service.dart';
 
 // 견적
-import 'package:hoho/screen/estimate/estimate_list_screen_web.dart'; // ✅ 수정1차: 견적 리스트
+import 'package:hoho/screen/estimate/estimate_list_screen_web.dart';
+import 'package:hoho/screen/estimate/estimate_register_screen_web.dart'; // ✅ 수정16차: 견적 등록 폼
 
-class HomeScreenWeb extends StatefulWidget
-{
+class HomeScreenWeb extends StatefulWidget {
   const HomeScreenWeb({super.key});
 
   @override
   State<HomeScreenWeb> createState() => _HomeScreenWebState();
 }
 
-class _HomeScreenWebState extends State<HomeScreenWeb>
-{
+class _HomeScreenWebState extends State<HomeScreenWeb> {
   // =========================
   // 수정1차/2차 기능 유지 + 코드 경량화
   // - UI/상태 흐름 동일
@@ -85,7 +90,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
     '관리',
   ];
 
-  int _selectedIndex = 0; // 0=접수, 1=상담, 4=통합일정 ...
+  int _selectedIndex = 0; // 0=접수, 1=상담, 2=견적, 4=통합일정 ...
   int? _popupIndex; // 98=사용자, 97=휴지통
   String _userName = '사용자';
 
@@ -112,47 +117,43 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
   // ✅ 수정3차: 통합일정에서 수정 진입했는지 플래그
   bool _editFromSchedule = false;
 
+  // ✅ 수정16차: 견적 서브상태
+  String _estimateSubScreen = 'list'; // list | register | edit
+  String? _selectedEstimateId;
+
   @override
-  void initState()
-  {
+  void initState() {
     super.initState();
     _loadUserName();
     _loadIsAdmin(); // ✅ 경량화1차
   }
 
-  Future<void> _loadUserName() async
-  {
+  Future<void> _loadUserName() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    try
-    {
+    try {
       final snap = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
       final data = snap.data();
       if (!mounted) return;
 
       final name = (data?['name'] ?? '').toString();
-      if (name.isNotEmpty)
-      {
+      if (name.isNotEmpty) {
         setState(() => _userName = name);
-      } else
-      {
+      } else {
         setState(() => _userName = (user.email ?? '사용자').split('@').first);
       }
-    } catch (_)
-    {
+    } catch (_) {
       // 실패해도 기본값 유지
     }
   }
 
   // ✅ 경량화1차: 관리자 여부 로드 (요금 없이 config/main/admins/{uid} 존재 여부)
-  Future<void> _loadIsAdmin() async
-  {
+  Future<void> _loadIsAdmin() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    try
-    {
+    try {
       final adminDoc = await FirebaseFirestore.instance
           .collection('config')
           .doc('main')
@@ -162,8 +163,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
 
       if (!mounted) return;
       setState(() => _isAdmin = adminDoc.exists);
-    } catch (_)
-    {
+    } catch (_) {
       // 실패 시 false 유지
       if (!mounted) return;
       setState(() => _isAdmin = false);
@@ -173,10 +173,9 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
   String _displayUserName(String v) => v.endsWith('님') ? v : '${v}님';
 
   // =========================
-  // 상단바/메뉴바 (경량화: 위젯으로 분리했지만 "파일 분리"는 안 함)
+  // 상단바/메뉴바
   // =========================
-  Widget _buildTopBar()
-  {
+  Widget _buildTopBar() {
     return _WebTopBar(
       title: '호호',
       userName: _displayUserName(_userName),
@@ -188,8 +187,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
     );
   }
 
-  Widget _buildMenuBar()
-  {
+  Widget _buildMenuBar() {
     return _WebMenuBar(
       items: _menuItems,
       selectedIndex: (_popupIndex == null) ? _selectedIndex : -1,
@@ -197,8 +195,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
     );
   }
 
-  Future<void> _logout() async
-  {
+  Future<void> _logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('last_route');
     await FirebaseAuth.instance.signOut();
@@ -206,28 +203,27 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
     Navigator.pushReplacementNamed(context, '/');
   }
 
-  void _onMenuTap(int index)
-  {
-    setState(()
-    {
+  void _onMenuTap(int index) {
+    setState(() {
       _selectedIndex = index;
       _popupIndex = null;
 
       // 탭 진입 시 초기화(필요한 것만)
-      if (index == 0)
-      {
+      if (index == 0) {
         // 접수
         _receptionSubScreen = 'list';
         _selectedReceptionId = null;
         _selectedReceptionData = null;
-      } else if (index == 1)
-      {
+      } else if (index == 1) {
         // 상담
         _consultationSubScreen = 'list';
         _selectedConsultationId = null;
         _selectedConsultationData = null;
-      } else if (index == 4)
-      {
+      } else if (index == 2) {
+        // ✅ 수정16차: 견적
+        _estimateSubScreen = 'list';
+        _selectedEstimateId = null;
+      } else if (index == 4) {
         // ✅ 수정2차: 통합일정
         _scheduleSubScreen = 'calendar';
         _selectedScheduleReceptionData = null;
@@ -235,20 +231,16 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
     });
   }
 
-  void _onPopupTap(int index)
-  {
-    setState(()
-    {
+  void _onPopupTap(int index) {
+    setState(() {
       _popupIndex = index;
       _selectedIndex = -1;
     });
   }
 
   // ✅ 수정2차: 통합일정에서 클릭된 receptionId → doc 조회 → 상세(data) 렌더링
-  Future<void> _openScheduleReceptionDetail(String receptionId) async
-  {
-    try
-    {
+  Future<void> _openScheduleReceptionDetail(String receptionId) async {
+    try {
       final doc = await FirebaseFirestore.instance.collection('receptions').doc(receptionId).get();
       if (!doc.exists) return;
 
@@ -256,20 +248,17 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
       data['id'] = doc.id; // ✅ 상세/리스트 공통 패턴
 
       if (!mounted) return;
-      setState(()
-      {
+      setState(() {
         _selectedScheduleReceptionData = data;
         _scheduleSubScreen = 'detail';
       });
-    } catch (_)
-    {
+    } catch (_) {
       // 조용히 무시(현재 단계)
     }
   }
 
   // ✅ 경량화1차: 공휴일 동기화 실행(톱니 메뉴에서 호출)
-  Future<void> _runHolidaySync() async
-  {
+  Future<void> _runHolidaySync() async {
     final now = DateTime.now();
     final years = [now.year, now.year + 1]; // ✅ A안: 올해 + 내년
 
@@ -307,28 +296,23 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
       ),
     );
 
-    try
-    {
+    try {
       int totalInserted = 0; // ✅ A안: 합산
 
-      for (final y in years)
-      {
+      for (final y in years) {
         final inserted = await HolidaySyncService.syncYear(y);
         totalInserted += inserted;
       }
 
       if (mounted) Navigator.pop(context); // 로딩 닫기
-      if (mounted)
-      {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('완료: ${years[0]}년+${years[1]}년 공휴일 $totalInserted건 저장됨')),
         );
       }
-    } catch (e)
-    {
+    } catch (e) {
       if (mounted) Navigator.pop(context); // 로딩 닫기
-      if (mounted)
-      {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('동기화 실패: $e')),
         );
@@ -339,17 +323,13 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
   // =========================
   // 메인 컨텐츠 라우팅
   // =========================
-  Widget _buildContent()
-  {
+  Widget _buildContent() {
     // ✅ 수정15차(디버그): 콘솔 로그 유지
     // ignore: avoid_print
     print('✅ _buildContent() called: selected=$_selectedIndex, popup=$_popupIndex, reception=$_receptionSubScreen');
 
     // ✅ 수정23차(디버그): 접수 탭이면 무조건 ReceptionListScreenWeb 강제 렌더링
-    // - 여기서도 노란 배너가 안 보이면, import/빌드 반영 문제가 아니라
-    //   앱이 다른 엔트리/다른 HomeScreen을 띄우고 있는 상태입니다.
     if (_popupIndex == null && _selectedIndex == 0) {
-      // ✅ 수정24차: 접수 화면 강제 렌더링 + 예외 화면 노출(흰 화면 방지)
       return Builder(
         builder: (ctx) {
           try {
@@ -386,16 +366,12 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
     }
 
     // ===== 팝업: 사용자 =====
-    if (_popupIndex == 98)
-    {
-      if (_userSubScreen == 'edit' && _selectedUserId != null)
-      {
+    if (_popupIndex == 98) {
+      if (_userSubScreen == 'edit' && _selectedUserId != null) {
         return UserEditScreenWeb(
           userId: _selectedUserId!,
-          onBack: ()
-          {
-            setState(()
-            {
+          onBack: () {
+            setState(() {
               _userSubScreen = 'list';
               _selectedUserId = null;
             });
@@ -403,19 +379,15 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
         );
       }
       return UserListScreenWeb(
-        onBack: ()
-        {
-          setState(()
-          {
+        onBack: () {
+          setState(() {
             _popupIndex = null;
             _selectedIndex = 0;
             _receptionSubScreen = 'list';
           });
         },
-        onEditTap: (uid)
-        {
-          setState(()
-          {
+        onEditTap: (uid) {
+          setState(() {
             _selectedUserId = uid;
             _userSubScreen = 'edit';
           });
@@ -424,13 +396,10 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
     }
 
     // ===== 팝업: 휴지통 =====
-    if (_popupIndex == 97)
-    {
+    if (_popupIndex == 97) {
       return RecycleBinScreenWeb(
-        onBack: ()
-        {
-          setState(()
-          {
+        onBack: () {
+          setState(() {
             _popupIndex = null;
             _selectedIndex = 0;
           });
@@ -439,42 +408,32 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
     }
 
     // ===== 상담 탭(강제 라우팅 유지) =====
-    if (_selectedIndex == 1)
-    {
+    if (_selectedIndex == 1) {
       return _ForceConsultation(
         mode: _consultationSubScreen,
-        onEditTap: (id)
-        {
-          setState(()
-          {
+        onEditTap: (id) {
+          setState(() {
             _selectedConsultationId = id;
             _consultationSubScreen = 'edit';
           });
         },
-        onDetailTap: (rowData)
-        {
-          setState(()
-          {
+        onDetailTap: (rowData) {
+          setState(() {
             _selectedConsultationData = rowData;
             _selectedConsultationId = rowData['id']?.toString();
             _consultationSubScreen = 'detail';
           });
         },
-        editBuilder: ()
-        {
-          if (_selectedConsultationId == null)
-          {
+        editBuilder: () {
+          if (_selectedConsultationId == null) {
             setState(() => _consultationSubScreen = 'list');
             return const SizedBox.shrink();
           }
 
-          // ✅ 기존 흐름 유지: 상담 수정은 ReceptionRegisterScreenWeb(editingDocId) 재사용
           return ReceptionRegisterScreenWeb(
             editingDocId: _selectedConsultationId!,
-            onCancel: ()
-            {
-              setState(()
-              {
+            onCancel: () {
+              setState(() {
                 _consultationSubScreen = 'list';
                 _selectedConsultationId = null;
                 _selectedConsultationData = null;
@@ -482,98 +441,66 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
             },
           );
         },
-        detailBuilder: ()
-        {
-          if (_selectedConsultationData == null)
-          {
+        detailBuilder: () {
+          if (_selectedConsultationData == null) {
             setState(() => _consultationSubScreen = 'list');
             return const SizedBox.shrink();
           }
 
           return ReceptionDetailScreenWeb(
             data: _selectedConsultationData!,
-            onBack: ()
-            {
-              setState(()
-              {
+            onBack: () {
+              setState(() {
                 _consultationSubScreen = 'list';
                 _selectedConsultationId = null;
                 _selectedConsultationData = null;
               });
             },
-            onEdit: (id)
-            {
-              setState(()
-              {
+            onEdit: (id) {
+              setState(() {
                 _selectedConsultationId = id;
                 _consultationSubScreen = 'edit';
               });
             },
-            onTimeline: (_)
-            {},
+            onTimeline: (_) {},
           );
         },
       );
     }
 
     // ===== 메인 메뉴 =====
-    switch (_selectedIndex)
-        {
+    switch (_selectedIndex) {
       case 0:
         return _buildReceptionContent();
 
-      case 2: // ✅ 수정1차: 견적
-        return EstimateListScreenWeb(
-          onRegisterTap: ()
-          {
-            // 다음 단계에서 견적 등록 화면 연결
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('다음 단계: 견적 등록 화면 연결 예정')),
-            );
-          },
-          onEditTap: (estimateId)
-          {
-            // 다음 단계에서 견적 수정 화면 연결
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('다음 단계: 견적 수정($estimateId) 화면 연결 예정')),
-            );
-          },
-        );
+      case 2: // ✅ 견적
+        return _buildEstimateContent(); // ✅ 수정16차: 견적 서브 라우팅
 
       case 4:
-        if (_scheduleSubScreen == 'detail')
-        {
+        if (_scheduleSubScreen == 'detail') {
           final data = _selectedScheduleReceptionData;
-          if (data == null)
-          {
+          if (data == null) {
             setState(() => _scheduleSubScreen = 'calendar'); // 방어
             return const SizedBox.shrink();
           }
 
           return ReceptionDetailScreenWeb(
             data: data,
-            onBack: ()
-            {
-              setState(()
-              {
+            onBack: () {
+              setState(() {
                 _scheduleSubScreen = 'calendar';
                 _selectedScheduleReceptionData = null;
               });
             },
-            onEdit: (id)
-            {
-              // 통합일정 상세 → 접수 수정 흐름으로 연결(기존 주석 유지)
-              setState(()
-              {
+            onEdit: (id) {
+              setState(() {
                 _selectedReceptionId = id;
                 _receptionSubScreen = 'edit';
                 _selectedIndex = 0;
               });
             },
-            onTimeline: (detailData)
-            {
-              setState(()
-              {
+            onTimeline: (detailData) {
+              setState(() {
                 _selectedReceptionData = detailData;
                 _receptionSubScreen = 'timeline';
                 _selectedIndex = 0;
@@ -584,10 +511,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
 
         return ScheduleScreenWeb(
           onOpenDetail: (receptionId) => _openScheduleReceptionDetail(receptionId),
-          onOpenEdit: (receptionId)
-          {
-            setState(()
-            {
+          onOpenEdit: (receptionId) {
+            setState(() {
               _editFromSchedule = true; // ✅ 수정2차: 통합일정에서 수정 진입
 
               _selectedIndex = 0; // 접수 탭
@@ -596,7 +521,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
               _selectedReceptionId = receptionId;
               _receptionSubScreen = 'edit';
 
-              // 통합일정 상태는 달력으로 복귀(원하시면 유지도 가능)
               _scheduleSubScreen = 'calendar';
               _selectedScheduleReceptionData = null;
             });
@@ -610,10 +534,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
   }
 
   // ===== 접수 컨텐츠 =====
-  Widget _buildReceptionContent()
-  {
-    switch (_receptionSubScreen)
-    {
+  Widget _buildReceptionContent() {
+    switch (_receptionSubScreen) {
       case 'register':
         return ReceptionRegisterScreenWeb(
           onCancel: () => setState(() => _receptionSubScreen = 'list'),
@@ -621,19 +543,14 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
 
       case 'edit':
         final id = _selectedReceptionId;
-        if (id == null)
-        {
+        if (id == null) {
           _receptionSubScreen = 'list';
           return _buildReceptionContent();
         }
 
-        void goBackAfterEdit()
-        {
-          // ✅ 수정3차: 통합일정에서 들어온 수정이면 통합일정으로 복귀
-          if (_editFromSchedule)
-          {
-            setState(()
-            {
+        void goBackAfterEdit() {
+          if (_editFromSchedule) {
+            setState(() {
               _editFromSchedule = false; // 플래그 OFF
               _selectedIndex = 4; // 통합일정 탭으로
               _scheduleSubScreen = 'calendar';
@@ -643,9 +560,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
             return;
           }
 
-          // ✅ 기존: 접수에서 들어온 수정이면 접수 리스트로 복귀
-          setState(()
-          {
+          setState(() {
             _receptionSubScreen = 'list';
             _selectedReceptionId = null;
             _selectedReceptionData = null;
@@ -659,34 +574,27 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
 
       case 'detail':
         final data = _selectedReceptionData;
-        if (data == null)
-        {
+        if (data == null) {
           _receptionSubScreen = 'list';
           return _buildReceptionContent();
         }
         return ReceptionDetailScreenWeb(
           data: data,
-          onBack: ()
-          {
-            setState(()
-            {
+          onBack: () {
+            setState(() {
               _receptionSubScreen = 'list';
               _selectedReceptionId = null;
               _selectedReceptionData = null;
             });
           },
-          onEdit: (id)
-          {
-            setState(()
-            {
+          onEdit: (id) {
+            setState(() {
               _selectedReceptionId = id;
               _receptionSubScreen = 'edit';
             });
           },
-          onTimeline: (detailData)
-          {
-            setState(()
-            {
+          onTimeline: (detailData) {
+            setState(() {
               _selectedReceptionData = detailData;
               _receptionSubScreen = 'timeline';
             });
@@ -695,8 +603,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
 
       case 'timeline':
         final data = _selectedReceptionData;
-        if (data == null)
-        {
+        if (data == null) {
           _receptionSubScreen = 'list';
           return _buildReceptionContent();
         }
@@ -708,21 +615,16 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
 
       case 'list':
       default:
-      // ✅ 수정22차: 접수 리스트(Web) 강제 렌더링(배너 확인용)
         return ReceptionListScreenWeb(
           onRegisterTap: () => setState(() => _receptionSubScreen = 'register'),
-          onEditTap: (id)
-          {
-            setState(()
-            {
+          onEditTap: (id) {
+            setState(() {
               _selectedReceptionId = id;
               _receptionSubScreen = 'edit';
             });
           },
-          onDetailTap: (rowData)
-          {
-            setState(()
-            {
+          onDetailTap: (rowData) {
+            setState(() {
               _selectedReceptionData = rowData;
               _selectedReceptionId = rowData['id']?.toString();
               _receptionSubScreen = 'detail';
@@ -732,9 +634,59 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
     }
   }
 
+  // ===== ✅ 수정16차: 견적 컨텐츠 =====
+  Widget _buildEstimateContent() {
+    switch (_estimateSubScreen) {
+      case 'register':
+        return EstimateRegisterScreenWeb(
+          onCancel: () {
+            setState(() {
+              _estimateSubScreen = 'list';
+              _selectedEstimateId = null;
+            });
+          },
+          onSaved: () {
+            setState(() {
+              _estimateSubScreen = 'list';
+              _selectedEstimateId = null;
+            });
+          },
+        );
+
+      case 'edit':
+      // 아직 견적 수정 화면 미구현: 우선 리스트로 복귀 + 안내
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('다음 단계: 견적 수정 화면 연결 예정')),
+          );
+        });
+        setState(() {
+          _estimateSubScreen = 'list';
+          _selectedEstimateId = null;
+        });
+        return const SizedBox.shrink();
+
+      case 'list':
+      default:
+        return EstimateListScreenWeb(
+          onRegisterTap: () {
+            setState(() {
+              _estimateSubScreen = 'register';
+              _selectedEstimateId = null;
+            });
+          },
+          onEditTap: (estimateId) {
+            setState(() {
+              _selectedEstimateId = estimateId;
+              _estimateSubScreen = 'edit';
+            });
+          },
+        );
+    }
+  }
+
   @override
-  Widget build(BuildContext context)
-  {
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       body: Column(
@@ -763,9 +715,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
                     ],
                     border: const Border.fromBorderSide(BorderSide(color: Color(0xFFE5E7EB))),
                   ),
-                  child: Stack( // ✅ 수정15차: 오버레이 디버그 라벨
+                  child: Stack(
                     children: [
-                      // ✅ 수정15차: child 크기 강제 (웹에서 "안 보임" 방지)
                       const SizedBox.expand(
                         child: ColoredBox(color: Colors.transparent),
                       ),
@@ -789,8 +740,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb>
 // ============================================================
 // 상담 강제 경로 위젯
 // ============================================================
-class _ForceConsultation extends StatelessWidget
-{
+class _ForceConsultation extends StatelessWidget {
   final String mode; // 'list' | 'detail' | 'edit'
   final VoidCallback? onRegisterTap;
   final void Function(String id)? onEditTap;
@@ -809,8 +759,7 @@ class _ForceConsultation extends StatelessWidget
   });
 
   @override
-  Widget build(BuildContext context)
-  {
+  Widget build(BuildContext context) {
     if (mode == 'edit' && editBuilder != null) return editBuilder!.call();
     if (mode == 'detail' && detailBuilder != null) return detailBuilder!.call();
 
@@ -825,8 +774,7 @@ class _ForceConsultation extends StatelessWidget
 // ============================================================
 // 파일 분리 없이(최소 분리), HomeScreenWeb 안에서만 쓰는 내부 위젯
 // ============================================================
-class _WebTopBar extends StatelessWidget
-{
+class _WebTopBar extends StatelessWidget {
   final String title;
   final String userName;
   final bool isAdmin; // ✅ 경량화1차
@@ -846,8 +794,7 @@ class _WebTopBar extends StatelessWidget
   });
 
   @override
-  Widget build(BuildContext context)
-  {
+  Widget build(BuildContext context) {
     return Container(
       height: 64,
       color: const Color(0xFF2D2B31),
@@ -873,31 +820,23 @@ class _WebTopBar extends StatelessWidget
                 const SizedBox(width: 8),
                 PopupMenuButton<int>(
                   icon: const Icon(Icons.settings, color: Colors.white),
-                  onSelected: (value) async
-                  {
-                    // ✅ 경량화1차: 관리자 전용 공휴일 동기화
-                    if (value == 10)
-                    {
+                  onSelected: (value) async {
+                    if (value == 10) {
                       await onHolidaySync();
                       return;
                     }
 
-                    if (value == 1)
-                    {
+                    if (value == 1) {
                       onOpenUsers();
-                    } else if (value == 2)
-                    {
+                    } else if (value == 2) {
                       onOpenRecycleBin();
-                    } else if (value == 3)
-                    {
+                    } else if (value == 3) {
                       await onLogout();
                     }
                   },
                   itemBuilder: (context) => [
                     const PopupMenuItem(value: 1, child: Text('사용자')),
                     const PopupMenuItem(value: 2, child: Text('휴지통')),
-
-                    // ✅ 경량화1차: 관리자만 노출
                     if (isAdmin) ...[
                       const PopupMenuItem(value: 10, child: Text('공휴일 동기화')),
                     ],
@@ -913,8 +852,7 @@ class _WebTopBar extends StatelessWidget
   }
 }
 
-class _WebMenuBar extends StatelessWidget
-{
+class _WebMenuBar extends StatelessWidget {
   final List<String> items;
   final int selectedIndex;
   final void Function(int index) onTap;
@@ -926,8 +864,7 @@ class _WebMenuBar extends StatelessWidget
   });
 
   @override
-  Widget build(BuildContext context)
-  {
+  Widget build(BuildContext context) {
     return Container(
       height: 52,
       decoration: const BoxDecoration(
@@ -939,7 +876,6 @@ class _WebMenuBar extends StatelessWidget
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
             child: ConstrainedBox(
-              // ✅ 최소 폭 = 화면 폭 → 넓을 땐 가운데 정렬 느낌 유지
               constraints: BoxConstraints(minWidth: c.maxWidth),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
