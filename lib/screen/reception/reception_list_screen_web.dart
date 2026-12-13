@@ -26,7 +26,9 @@ class ReceptionListScreenWeb extends StatefulWidget {
 }
 
 class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
-  final Set<String> _selectedDocs = {};
+  Set<String> get _selectedDocs => __selectedDocs ??= {};
+  Set<String>? __selectedDocs;
+
   int _limit = 25;
   String _query = '';
 
@@ -40,9 +42,6 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
   String _s(dynamic v) => (v ?? '').toString();
   bool get _isDirectInput => _datePresetIndex == 5;
 
-  // ------------------------------------------------------------
-  // selection / delete
-  // ------------------------------------------------------------
   void _toggleSelection(String docId, bool selected) {
     setState(() {
       selected ? _selectedDocs.add(docId) : _selectedDocs.remove(docId);
@@ -76,9 +75,6 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
     );
   }
 
-  // ------------------------------------------------------------
-  // date helpers
-  // ------------------------------------------------------------
   Future<DateTime?> _pickDate(BuildContext context, DateTime? initial) async {
     final now = DateTime.now();
     return showDatePicker(
@@ -94,10 +90,74 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
     return '${d.year % 100}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 
-  // ------------------------------------------------------------
-  // table
-  // ------------------------------------------------------------
-  Widget _buildTable() {
+  // [+] 상세 정보 팝업 다이얼로그
+  void _showDetailPopup(BuildContext context, Map<String, dynamic> data) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          title: const Text(
+            '접수 상세 정보',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black),
+          ),
+          content: SizedBox(
+            width: 450,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _popupRow('지점', _s(data['branch'])),
+                  _popupRow('공실여부', _s(data['emptyStatus'])),
+                  _popupRow('상담예약일', WebListUtils.formatTimestamp(data['reservationDate'] ?? data['reservationDateTime'])),
+                  _popupRow('상담방법', _s(data['consultMethod'])),
+                  _popupRow('접수일자', WebListUtils.formatCreatedAt(data)),
+                  _popupRow('접수유형', _s(data['receptionSource'] ?? data['receptionType'])),
+                  _popupRow('프로젝트명', _s(data['project'] ?? data['projectName'])),
+                  _popupRow('동/호수', _s(data['address2'] ?? data['addressDetail'])),
+                  _popupRow('평수', _s(data['area'])),
+                  _popupRow('고객명', _s(data['customerName'])),
+                  _popupRow('연락처', _s(data['phone1'])),
+                  _popupRow('상담/계약', WebListUtils.assignedText(data)),
+                  _popupRow('메모', _s(data['memo'])),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('닫기', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _popupRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 90,
+            child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black54)),
+          ),
+          Expanded(
+            child: Text(value.isEmpty ? '-' : value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.black)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTable(double screenWidth) {
+    final bool isNarrow = screenWidth < 1400; // 1400픽셀 미만이면 좁은 화면으로 간주하여 [+] 팝업 제공
+
     return StreamBuilder<QuerySnapshot>(
       stream: ErpStore.instance
           .collection('receptions')
@@ -134,106 +194,167 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
           textAlign: a,
         );
 
-        // ✅ minWidth 강제 제거 (상담과 동일)
-        return DataTable(
-          headingRowColor: WebTableStyle.headingRowColor(),
-          columnSpacing: 18,
-          horizontalMargin: 12,
-          headingRowHeight: 44,
-          dataRowMinHeight: 44,
-          dataRowMaxHeight: 44,
-          columns: const [
-            DataColumn(label: Text('')),
-            DataColumn(label: Text('번호')),
-            DataColumn(label: Text('지점')),
-            DataColumn(label: Text('공실여부')),
-            DataColumn(label: Text('상담예약일')),
-            DataColumn(label: Text('상담방법')),
-            DataColumn(label: Text('접수일자')),
-            DataColumn(label: Text('접수유형')),
-            DataColumn(label: Text('프로젝트명')),
-            DataColumn(label: Text('동/호수')),
-            DataColumn(label: Text('평수')),
-            DataColumn(label: Text('고객명')),
-            DataColumn(label: Text('연락처')),
-            DataColumn(label: Text('상담/계약')),
-            DataColumn(label: Text('관리')),
-          ],
-          rows: List.generate(rows.length, (index) {
-            final doc = rows[index];
-            final data = doc.data() as Map<String, dynamic>;
-            final isSelected = _selectedDocs.contains(doc.id);
+        if (isNarrow) {
+          // --- 좁은 화면: 핵심 컬럼 + [+] 버튼 (클릭 시 팝업창) ---
+          return DataTable(
+            headingRowColor: WebTableStyle.headingRowColor(),
+            columnSpacing: 18,
+            horizontalMargin: 12,
+            headingRowHeight: 44,
+            dataRowMinHeight: 44,
+            dataRowMaxHeight: 44,
+            columns: const [
+              DataColumn(label: Text('')), // [+] 버튼
+              DataColumn(label: Text('')), // 체크박스
+              DataColumn(label: Text('번호')),
+              DataColumn(label: Text('고객명')),
+              DataColumn(label: Text('연락처')),
+              DataColumn(label: Text('프로젝트명')),
+              DataColumn(label: Text('접수일자')),
+              DataColumn(label: Text('관리')),
+            ],
+            rows: List.generate(rows.length, (index) {
+              final doc = rows[index];
+              final data = doc.data() as Map<String, dynamic>;
+              final isSelected = _selectedDocs.contains(doc.id);
 
-            final rowData = {...data, 'id': doc.id};
+              final rowData = {...data, 'id': doc.id};
+              void goDetail() => widget.onDetailTap?.call(rowData);
 
-            void goDetail() => widget.onDetailTap?.call(rowData);
-
-            return DataRow(
-              selected: isSelected,
-              cells: [
-                DataCell(
-                  Checkbox(
-                    value: isSelected,
-                    onChanged: (v) => _toggleSelection(doc.id, v ?? false),
+              return DataRow(
+                selected: isSelected,
+                cells: [
+                  DataCell(
+                    IconButton(
+                      icon: const Icon(Icons.add_circle_outline, size: 18, color: Colors.black),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      onPressed: () => _showDetailPopup(context, data),
+                    ),
                   ),
-                ),
-                DataCell(_nw('${total - index}', a: TextAlign.center), onTap: goDetail),
-                DataCell(_nw(_s(data['branch'])), onTap: goDetail),
-                DataCell(_nw(_s(data['emptyStatus'])), onTap: goDetail),
-                DataCell(
-                  _nw(WebListUtils.formatTimestamp(
-                    data['reservationDate'] ?? data['reservationDateTime'],
-                  )),
-                  onTap: goDetail,
-                ),
-                DataCell(_nw(_s(data['consultMethod'])), onTap: goDetail),
-                DataCell(_nw(WebListUtils.formatCreatedAt(data)), onTap: goDetail),
-                DataCell(_nw(_s(data['receptionSource'] ?? data['receptionType'])), onTap: goDetail),
-                DataCell(_nw(_s(data['project'] ?? data['projectName'])), onTap: goDetail),
-                DataCell(_nw(_s(data['address2'] ?? data['addressDetail'])), onTap: goDetail),
-                DataCell(_nw(_s(data['area'])), onTap: goDetail),
-                DataCell(_nw(_s(data['customerName'])), onTap: goDetail),
-                DataCell(_nw(_s(data['phone1'])), onTap: goDetail),
-                DataCell(_nw(WebListUtils.assignedText(data)), onTap: goDetail),
-                DataCell(
-                  WebCommonButton.pill(
-                    text: '수정',
-                    type: WebButtonType.edit,
-                    minWidth: 56,
-                    height: 28,
-                    onPressed: () => widget.onEditTap?.call(doc.id),
+                  DataCell(
+                    Checkbox(
+                      value: isSelected,
+                      onChanged: (v) => _toggleSelection(doc.id, v ?? false),
+                    ),
                   ),
-                ),
-              ],
-            );
-          }),
+                  DataCell(_nw('${total - index}', a: TextAlign.center), onTap: goDetail),
+                  DataCell(_nw(_s(data['customerName'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['phone1'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['project'] ?? data['projectName'])), onTap: goDetail),
+                  DataCell(_nw(WebListUtils.formatCreatedAt(data)), onTap: goDetail),
+                  DataCell(
+                    WebCommonButton.pill(
+                      text: '수정',
+                      type: WebButtonType.edit,
+                      minWidth: 52,
+                      height: 28,
+                      onPressed: () => widget.onEditTap?.call(doc.id),
+                    ),
+                  ),
+                ],
+              );
+            }),
+          );
+        } else {
+          // --- 넓은 화면(풀스크린): 모든 컬럼 직접 표시 ( [+] 버튼 없음 ) ---
+          return DataTable(
+            headingRowColor: WebTableStyle.headingRowColor(),
+            columnSpacing: 18,
+            horizontalMargin: 12,
+            headingRowHeight: 44,
+            dataRowMinHeight: 44,
+            dataRowMaxHeight: 44,
+            columns: const [
+              DataColumn(label: Text('')), // 체크박스
+              DataColumn(label: Text('번호')),
+              DataColumn(label: Text('지점')),
+              DataColumn(label: Text('공실여부')),
+              DataColumn(label: Text('상담예약일')),
+              DataColumn(label: Text('상담방법')),
+              DataColumn(label: Text('접수일자')),
+              DataColumn(label: Text('접수유형')),
+              DataColumn(label: Text('프로젝트명')),
+              DataColumn(label: Text('동/호수')),
+              DataColumn(label: Text('평수')),
+              DataColumn(label: Text('고객명')),
+              DataColumn(label: Text('연락처')),
+              DataColumn(label: Text('상담/계약')),
+              DataColumn(label: Text('관리')),
+            ],
+            rows: List.generate(rows.length, (index) {
+              final doc = rows[index];
+              final data = doc.data() as Map<String, dynamic>;
+              final isSelected = _selectedDocs.contains(doc.id);
+
+              final rowData = {...data, 'id': doc.id};
+              void goDetail() => widget.onDetailTap?.call(rowData);
+
+              return DataRow(
+                selected: isSelected,
+                cells: [
+                  DataCell(
+                    Checkbox(
+                      value: isSelected,
+                      onChanged: (v) => _toggleSelection(doc.id, v ?? false),
+                    ),
+                  ),
+                  DataCell(_nw('${total - index}', a: TextAlign.center), onTap: goDetail),
+                  DataCell(_nw(_s(data['branch'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['emptyStatus'])), onTap: goDetail),
+                  DataCell(
+                    _nw(WebListUtils.formatTimestamp(
+                      data['reservationDate'] ?? data['reservationDateTime'],
+                    )),
+                    onTap: goDetail,
+                  ),
+                  DataCell(_nw(_s(data['consultMethod'])), onTap: goDetail),
+                  DataCell(_nw(WebListUtils.formatCreatedAt(data)), onTap: goDetail),
+                  DataCell(_nw(_s(data['receptionSource'] ?? data['receptionType'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['project'] ?? data['projectName'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['address2'] ?? data['addressDetail'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['area'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['customerName'])), onTap: goDetail),
+                  DataCell(_nw(_s(data['phone1'])), onTap: goDetail),
+                  DataCell(_nw(WebListUtils.assignedText(data)), onTap: goDetail),
+                  DataCell(
+                    WebCommonButton.pill(
+                      text: '수정',
+                      type: WebButtonType.edit,
+                      minWidth: 56,
+                      height: 28,
+                      onPressed: () => widget.onEditTap?.call(doc.id),
+                    ),
+                  ),
+                ],
+              );
+            }),
+          );
+        }
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final screenWidth = constraints.maxWidth;
+        return WebListScaffold(
+          limit: _limit,
+          onLimitChanged: (v) => setState(() => _limit = v),
+          searchHint: '검색',
+          onSearchChanged: (v) => setState(() => _query = v),
+          onDeleteTap: _selectedDocs.isEmpty ? null : _deleteSelectedDocs,
+          showRegisterButton: true,
+          onRegisterTap: widget.onRegisterTap,
+          filters: _buildFilters(),
+          childTable: _buildTable(screenWidth),
         );
       },
     );
   }
 
-  // ------------------------------------------------------------
-  // build
-  // ------------------------------------------------------------
-  @override
-  Widget build(BuildContext context) {
-    return WebListScaffold(
-      // ✅ minContentWidth 제거 (상담/견적과 동일 정책)
-      limit: _limit,
-      onLimitChanged: (v) => setState(() => _limit = v),
-      searchHint: '검색',
-      onSearchChanged: (v) => setState(() => _query = v),
-      onDeleteTap: _selectedDocs.isEmpty ? null : _deleteSelectedDocs,
-      showRegisterButton: true,
-      onRegisterTap: widget.onRegisterTap,
-      filters: _buildFilters(),
-      childTable: _buildTable(),
-    );
-  }
-
-  // ------------------------------------------------------------
-  // filters
-  // ------------------------------------------------------------
   Widget _buildFilters() {
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -296,9 +417,6 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
   }
 }
 
-// ------------------------------------------------------------
-// UI components
-// ------------------------------------------------------------
 class _MiniToggleGroup extends StatelessWidget {
   final List<String> labels;
   final int selectedIndex;
