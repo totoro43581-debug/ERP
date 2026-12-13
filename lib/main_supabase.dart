@@ -1,3 +1,6 @@
+import 'layout/main_layout.dart';
+import 'features/reception/reception_page.dart';
+import 'features/reception/reception_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -74,9 +77,7 @@ class _PilotState extends State<Pilot> {
       return;
     }
     staff = profile['display_name'] as String;
-    rows = await db.from('hoho_receptions')
-        .select('customer_name,project,created_at')
-        .order('created_at', ascending: false).limit(25);
+    rows = await ReceptionRepository(db).recent();
   }
 
   Future<void> login() async {
@@ -91,9 +92,7 @@ class _PilotState extends State<Pilot> {
       message = '고객명을 입력하세요.';
       return;
     }
-    await db.from('hoho_receptions').insert({
-      'customer_name': customer.text.trim(), 'project': project.text.trim(),
-    });
+    await ReceptionRepository(db).add(customer.text.trim(), project.text.trim());
     if (!mounted) return;
     customer.clear();
     project.clear();
@@ -110,6 +109,23 @@ class _PilotState extends State<Pilot> {
   @override
   Widget build(BuildContext context) {
     final signedIn = db.auth.currentUser != null;
+    if (signedIn && staff != null) {
+      return MainLayout(
+        name: staff!,
+        logout: busy ? null : () => run(() async {
+          staff = null;
+          rows = [];
+          customer.clear();
+          project.clear();
+          await db.auth.signOut(scope: SignOutScope.local);
+        }),
+        reception: (_) => ReceptionPage(
+          customer: customer, project: project, rows: rows, message: message,
+          save: busy ? null : () => run(save),
+          refresh: busy ? null : () => run(refresh),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('호호  /  접수 테스트'), actions: [
         if (signedIn) TextButton(onPressed: busy ? null : () => run(() async {
@@ -130,20 +146,6 @@ class _PilotState extends State<Pilot> {
           ] else ...[
             Align(alignment: Alignment.centerRight, child: TextButton(
               onPressed: busy ? null : () => run(refresh), child: const Text('새로고침'))),
-            if (staff != null) ...[
-              Text('$staff 님 · 테스트 데이터만 입력하세요.'),
-              const SizedBox(height: 16),
-              field('고객명', customer), field('프로젝트명', project),
-              FilledButton(onPressed: busy ? null : () => run(save), child: const Text('접수 등록')),
-              const Divider(height: 40),
-              const Text('최근 접수 25건'),
-              if (rows.isEmpty) const Text('등록된 접수가 없습니다.'),
-              for (final row in rows) ListTile(
-                title: Text(row['customer_name'] as String),
-                subtitle: Text(row['project'] as String),
-                trailing: Text(DateTime.parse(row['created_at'] as String)
-                    .toLocal().toString().substring(0, 16))),
-            ],
           ],
         ]))),
     );
