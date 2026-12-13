@@ -317,47 +317,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   // 메인 컨텐츠 라우팅
   // =========================
   Widget _buildContent() {
-    // ✅ 수정15차(디버그): 콘솔 로그 유지
-    // ignore: avoid_print
-    print('✅ _buildContent() called: selected=$_selectedIndex, popup=$_popupIndex, reception=$_receptionSubScreen');
-
-    // ✅ 수정23차(디버그): 접수 탭이면 무조건 ReceptionListScreenWeb 강제 렌더링
-    if (_popupIndex == null && _selectedIndex == 0) {
-      return Builder(
-        builder: (ctx) {
-          try {
-            return ReceptionListScreenWeb(
-              onRegisterTap: () => setState(() => _receptionSubScreen = 'register'),
-              onEditTap: (id) {
-                setState(() {
-                  _selectedReceptionId = id;
-                  _receptionSubScreen = 'edit';
-                });
-              },
-              onDetailTap: (rowData) {
-                setState(() {
-                  _selectedReceptionData = rowData;
-                  _selectedReceptionId = rowData['id']?.toString();
-                  _receptionSubScreen = 'detail';
-                });
-              },
-            );
-          } catch (e) {
-            return Container(
-              padding: const EdgeInsets.all(16),
-              color: Colors.white,
-              child: Text('❌ ReceptionListScreenWeb 렌더링 중 예외: $e'),
-            );
-          }
-        },
-      );
-    }
-
-    // ✅ 수정32차: 접수 탭에서는 무조건 접수 리스트 렌더링(메인 컨텐츠 빈 화면 방지)
-    if (_selectedIndex == 0 && _popupIndex == null) {
-      return _buildReceptionContent();
-    }
-
     // ===== 팝업: 사용자 =====
     if (_popupIndex == 98) {
       if (_userSubScreen == 'edit' && _selectedUserId != null) {
