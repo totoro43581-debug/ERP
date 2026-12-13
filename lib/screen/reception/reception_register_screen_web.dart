@@ -4,7 +4,7 @@
 // - 등록폼에는 '상담 차수' 섹션 미표시
 // - 수정폼에는 '상담 차수' 섹션 표시(1차 + 차수 추가 UI)
 // - 담당자 드롭다운(상담/계약담당자, 현장 정담당자, 현장 부담당자, 디자이너)은
-//   Firestore users 컬렉션 연동. 드롭다운 value = String(id) 로 통일하여
+//   Supabase users 컬렉션 연동. 드롭다운 value = String(id) 로 통일하여
 //   재진입(수정 화면) 시 DropdownButton의 value 매칭 에러를 방지.
 //
 // ✅ 수정1차(신규 공통 분리 적용):
@@ -28,7 +28,7 @@
 import 'dart:convert';
 import 'dart:html' as html;
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -443,7 +443,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
 
   Future<void> _loadUserOptions() async {
     try {
-      final qs = await FirebaseFirestore.instance
+      final qs = await ErpStore.instance
           .collection('users')
       // 운영 전환 시 A안(권장): .where('isActive', isEqualTo: true)
           .get();
@@ -614,19 +614,19 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
 
     try {
       if (_isEdit) {
-        await FirebaseFirestore.instance.collection('receptions').doc(widget.editingDocId).update({
+        await ErpStore.instance.collection('receptions').doc(widget.editingDocId!).update({
           ...map,
-          'updatedAt': FieldValue.serverTimestamp(),
+          'updatedAt': ErpStore.serverTime,
         });
 
         if (widget.onSubmit != null) {
           await Future.sync(() => widget.onSubmit!({...map, 'id': widget.editingDocId}));
         }
       } else {
-        final docRef = await FirebaseFirestore.instance.collection('receptions').add({
+        final docRef = await ErpStore.instance.collection('receptions').add({
           ...map,
-          'createdAtTs': FieldValue.serverTimestamp(),
-          'createdAt': FieldValue.serverTimestamp(),
+          'createdAtTs': ErpStore.serverTime,
+          'createdAt': ErpStore.serverTime,
           'createdAtIso': DateTime.now().toIso8601String(),
         });
 
@@ -652,7 +652,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     setState(() => _loadingEdit = true);
     try {
       final snap =
-      await FirebaseFirestore.instance.collection('receptions').doc(widget.editingDocId).get();
+      await ErpStore.instance.collection('receptions').doc(widget.editingDocId!).get();
 
       if (!snap.exists) {
         if (mounted) {
@@ -813,7 +813,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     final dark = Theme.of(context).brightness == Brightness.dark;
     final labelStyle = TextStyle(
       fontWeight: FontWeight.w600,
-      color: dark ? Colors.grey[300] : Colors.grey[800],
+      color: dark ? const Color(0xFFDCEEFF) : Colors.black,
     );
 
     return SingleChildScrollView(
@@ -823,13 +823,13 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
           constraints: const BoxConstraints(maxWidth: 1160),
           child: Card(
             margin: EdgeInsets.zero,
-            color: dark ? const Color(0xFF101213) : Colors.white,
+            color: dark ? const Color(0xFF000000) : Colors.white,
             elevation: 0,
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
               side: BorderSide(
-                color: dark ? const Color(0xFF2A2B2E) : const Color(0xFFE6E6EA),
+                color: dark ? const Color(0xFF000000) : const Color(0xFFDCEEFF),
                 width: 1,
               ),
             ),
@@ -1007,7 +1007,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      border: Border.all(color: const Color(0xFFE6E6EA)),
+                      border: Border.all(color: const Color(0xFFDCEEFF)),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
@@ -1236,7 +1236,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
               const SizedBox(height: 6),
               Text(
                 '- 아파트 동/호수 및 번지 정보를 입력하지 마세요!!',
-                style: TextStyle(color: Colors.red[400], fontSize: 12),
+                style: TextStyle(color: Colors.black, fontSize: 12),
               ),
             ],
           ),
@@ -1282,7 +1282,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
               const SizedBox(height: 6),
               Text(
                 '- 상세주소에 동/호수 및 번지를 입력하세요.',
-                style: TextStyle(color: Colors.red[300], fontSize: 12),
+                style: TextStyle(color: Colors.black, fontSize: 12),
               ),
               if (_showAddrHint)
                 const Padding(
@@ -1516,7 +1516,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     );
   }
 
-  Widget _divider() => const Divider(height: 24, thickness: 1, color: Color(0xFFE6E6EA));
+  Widget _divider() => const Divider(height: 24, thickness: 1, color: Color(0xFFDCEEFF));
 
   Widget _tf(
       TextEditingController c, {
@@ -1992,7 +1992,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border(bottom: BorderSide(color: Colors.grey.withOpacity(.2))),
+        border: Border(bottom: BorderSide(color: Colors.black.withOpacity(.2))),
       ),
       child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
     );
@@ -2283,7 +2283,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
           Icon(
             selected ? Icons.check_circle : Icons.radio_button_unchecked,
             size: 18,
-            color: selected ? Colors.green : Colors.black45,
+            color: selected ? Colors.black : Colors.black45,
           ),
           const SizedBox(width: 6),
           Text(label),

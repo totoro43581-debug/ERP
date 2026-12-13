@@ -1,10 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/widget/web_list_scaffold.dart';
 
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 
 class UserListScreenWeb extends StatefulWidget {
@@ -42,12 +41,12 @@ class _UserListScreenWebState extends State<UserListScreenWeb> {
   // ============================================================
 
   Color _parseManagerColor(String? hex) {
-    if (hex == null || hex.isEmpty) return Colors.grey;
+    if (hex == null || hex.isEmpty) return Colors.black;
     try {
       final v = hex.startsWith('#') ? hex.replaceFirst('#', '0xff') : '0xff$hex';
       return Color(int.parse(v));
     } catch (_) {
-      return Colors.grey;
+      return Colors.black;
     }
   }
 
@@ -134,14 +133,14 @@ class _UserListScreenWebState extends State<UserListScreenWeb> {
 
       childTable: StreamBuilder<QuerySnapshot>(
         // ✅ 수정3차: orderBy 제거(타입 혼재/결측으로 인한 쿼리 에러 방지)
-        stream: FirebaseFirestore.instance
+        stream: ErpStore.instance
             .collection('users')
             .limit(_limit)
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            final pid = Firebase.app().options.projectId;
-            final uid = FirebaseAuth.instance.currentUser?.uid;
+            final pid = Supabase.instance.client.rest.url;
+            final uid = Supabase.instance.client.auth.currentUser?.id;
             return Center(
               child: Text(
                 '오류 발생: ${snapshot.error}\nprojectId: $pid\nuid: $uid',
@@ -172,7 +171,7 @@ class _UserListScreenWebState extends State<UserListScreenWeb> {
           }
 
           return DataTable(
-            headingRowColor: MaterialStateColor.resolveWith((_) => Colors.grey[200]!),
+            headingRowColor: MaterialStateColor.resolveWith((_) => const Color(0xFFDCEEFF)),
             columns: const [
               DataColumn(label: Text('이름')),
               DataColumn(label: Text('이메일')),

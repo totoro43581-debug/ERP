@@ -34,8 +34,8 @@
 // ============================================================
 
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, SignOutScope;
+import 'package:hoho/service/erp_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // 접수, 수정
@@ -129,11 +129,11 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   }
 
   Future<void> _loadUserName() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
 
     try {
-      final snap = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      final snap = await ErpStore.instance.collection('users').doc(user.id).get();
       final data = snap.data();
       if (!mounted) return;
 
@@ -150,19 +150,12 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
   // ✅ 경량화1차: 관리자 여부 로드 (요금 없이 config/main/admins/{uid} 존재 여부)
   Future<void> _loadIsAdmin() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
 
     try {
-      final adminDoc = await FirebaseFirestore.instance
-          .collection('config')
-          .doc('main')
-          .collection('admins')
-          .doc(user.uid)
-          .get();
-
-      if (!mounted) return;
-      setState(() => _isAdmin = adminDoc.exists);
+      final me = await ErpStore.instance.collection('users').doc(user.id).get();
+      if(mounted) setState(() => _isAdmin = me.data()?['isAdmin'] == true);
     } catch (_) {
       // 실패 시 false 유지
       if (!mounted) return;
@@ -198,7 +191,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   Future<void> _logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('last_route');
-    await FirebaseAuth.instance.signOut();
+    await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
     if (!mounted) return;
     Navigator.pushReplacementNamed(context, '/');
   }
@@ -241,7 +234,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   // ✅ 수정2차: 통합일정에서 클릭된 receptionId → doc 조회 → 상세(data) 렌더링
   Future<void> _openScheduleReceptionDetail(String receptionId) async {
     try {
-      final doc = await FirebaseFirestore.instance.collection('receptions').doc(receptionId).get();
+      final doc = await ErpStore.instance.collection('receptions').doc(receptionId).get();
       if (!doc.exists) return;
 
       final data = doc.data() ?? <String, dynamic>{};
@@ -266,7 +259,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('공휴일 동기화'),
-        content: Text('${years[0]}년 + ${years[1]}년 공휴일을 Firestore(holidays)에 저장합니다.\n\n진행하시겠습니까?'),
+        content: Text('${years[0]}년 + ${years[1]}년 공휴일을 Supabase(holidays)에 저장합니다.\n\n진행하시겠습니까?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
           ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('진행')),
@@ -688,14 +681,14 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: const Color(0xFFFFFFFF),
       body: Column(
         children: [
           _buildTopBar(),
           _buildMenuBar(),
           Expanded(
             child: Container(
-              color: const Color(0xFFF5F7FA),
+              color: const Color(0xFFFFFFFF),
               padding: const EdgeInsets.all(16),
               child: ClipRRect( // ✅ 수정15차: Clip 적용
                 borderRadius: BorderRadius.circular(16),
@@ -713,7 +706,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
                         color: Color(0x14000000),
                       ),
                     ],
-                    border: const Border.fromBorderSide(BorderSide(color: Color(0xFFE5E7EB))),
+                    border: const Border.fromBorderSide(BorderSide(color: Color(0xFFDCEEFF))),
                   ),
                   child: Stack(
                     children: [
@@ -797,7 +790,7 @@ class _WebTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 64,
-      color: const Color(0xFF2D2B31),
+      color: const Color(0xFF000000),
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Stack(
         alignment: Alignment.center,
@@ -814,7 +807,7 @@ class _WebTopBar extends StatelessWidget {
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: Colors.grey[700], borderRadius: BorderRadius.circular(20)),
+                  decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(20)),
                   child: Text(userName, style: const TextStyle(color: Colors.white)),
                 ),
                 const SizedBox(width: 8),

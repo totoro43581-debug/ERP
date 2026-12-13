@@ -6,7 +6,7 @@
 // - 공휴일 API 401(인증 실패) 해결
 // - "키 필요 없는" Nager.Date API 사용 (KR 공휴일)
 //   https://date.nager.at/api/v3/PublicHolidays/{year}/KR
-// - Firestore holidays 컬렉션에 upsert 저장
+// - Supabase holidays 컬렉션에 upsert 저장
 //   docId: yyyy-MM-dd
 //   fields: { date: Timestamp, name: String, source: 'nager' }
 //
@@ -14,7 +14,7 @@
 // ============================================================
 
 import 'dart:convert';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:http/http.dart' as http;
 
 class HolidaySyncService {
@@ -39,7 +39,7 @@ class HolidaySyncService {
       throw Exception('공휴일 API 응답 형식이 올바르지 않습니다.');
     }
 
-    final batch = FirebaseFirestore.instance.batch();
+    final batch = ErpStore.instance.batch();
     int count = 0;
 
     for (final row in decoded) {
@@ -64,14 +64,14 @@ class HolidaySyncService {
       if (name.isEmpty) continue;
 
       final docId = _docId(dt);
-      final ref = FirebaseFirestore.instance.collection('holidays').doc(docId);
+      final ref = ErpStore.instance.collection('holidays').doc(docId);
 
       batch.set(ref, {
         'date': Timestamp.fromDate(DateTime(dt.year, dt.month, dt.day)),
         'name': name,
         'source': 'nager',
         'year': year,
-        'updatedAt': FieldValue.serverTimestamp(),
+        'updatedAt': ErpStore.serverTime,
       }, SetOptions(merge: true));
 
       count++;

@@ -42,7 +42,7 @@
 //   3) 기존 로직(배정건만/소프트삭제/정렬/검색/limit)은 그대로 유지
 // ===================================================================
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
 
 import 'package:hoho/service/soft_delete_service.dart';
@@ -245,7 +245,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
 
       childTable: StreamBuilder<QuerySnapshot>(
         // ✅ 수정5차: 서버 limit 제거(배정건이 뒤에 있어도 항상 잡히게)
-        stream: FirebaseFirestore.instance.collection(kCollection).snapshots(includeMetadataChanges: true),
+        stream: ErpStore.instance.collection(kCollection).snapshots(includeMetadataChanges: true),
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text('오류 발생: ${snapshot.error}'));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -397,11 +397,11 @@ class _MiniToggleGroup extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
       constraints: const BoxConstraints(minHeight: 28),
       borderWidth: 1,
-      borderColor: const Color(0xFFCBD5E1),
-      selectedBorderColor: const Color(0xFF111827),
+      borderColor: const Color(0xFFDCEEFF),
+      selectedBorderColor: const Color(0xFF000000),
       fillColor: Colors.white,
       selectedColor: Colors.black,
-      color: const Color(0xFF111827),
+      color: const Color(0xFF000000),
       children: labels
           .map(
             (t) => Padding(
@@ -436,9 +436,9 @@ class _MiniBoxButton extends StatelessWidget {
         height: 28,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: enabled ? Colors.white : const Color(0xFFF3F4F6),
+          color: enabled ? Colors.white : const Color(0xFFDCEEFF),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: const Color(0xFFCBD5E1), width: 1),
+          border: Border.all(color: const Color(0xFFDCEEFF), width: 1),
         ),
         alignment: Alignment.center,
         child: Row(
@@ -449,14 +449,14 @@ class _MiniBoxButton extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: enabled ? Colors.black87 : const Color(0xFF9CA3AF),
+                color: enabled ? Colors.black87 : const Color(0xFF000000),
               ),
             ),
             const SizedBox(width: 8),
             Icon(
               Icons.calendar_today,
               size: 16,
-              color: enabled ? Colors.black54 : const Color(0xFF9CA3AF),
+              color: enabled ? Colors.black54 : const Color(0xFF000000),
             ),
           ],
         ),

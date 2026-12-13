@@ -14,9 +14,9 @@ class WebCommonDialog {
   // 수정1차: 공통 버튼 스타일(회색 바탕 + 보라 글자/테두리)
   // ============================================================
   static ButtonStyle greyPurpleBtn() {
-    const purple = Color(0xFF7C4DFF);
+    const purple = Color(0xFF000000);
     return ElevatedButton.styleFrom(
-      backgroundColor: const Color(0xFFF3F4F6),
+      backgroundColor: const Color(0xFFDCEEFF),
       foregroundColor: purple,
       elevation: 0,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -107,9 +107,9 @@ class WebCommonDialog {
     }
 
     Color _parseHexToColor(String? hex) {
-      if (hex == null) return const Color(0xFF7C4DFF);
+      if (hex == null) return const Color(0xFF000000);
       final h = hex.trim();
-      if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(h)) return const Color(0xFF7C4DFF);
+      if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(h)) return const Color(0xFF000000);
       final v = int.parse(h.replaceFirst('#', ''), radix: 16);
       return Color(0xFF000000 | v);
     }

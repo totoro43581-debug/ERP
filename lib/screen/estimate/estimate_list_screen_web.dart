@@ -10,7 +10,7 @@
 // - 체크박스/삭제/검색/등록/필터 구조는 기존 유지
 // ===================================================================
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
 
 import 'package:hoho/widget/web_list_scaffold.dart';
@@ -232,7 +232,7 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
 
   Widget _buildTable() {
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection(kCollection).snapshots(includeMetadataChanges: true),
+      stream: ErpStore.instance.collection(kCollection).snapshots(includeMetadataChanges: true),
       builder: (context, snapshot) {
         if (snapshot.hasError) return Center(child: Text('오류 발생: ${snapshot.error}'));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -260,7 +260,7 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
         // 헤더
         rows.add(
           TableRow(
-            decoration: const BoxDecoration(color: Color(0xFFF5F6F8)),
+            decoration: const BoxDecoration(color: Color(0xFFFFFFFF)),
             children: [
               _th('', align: TextAlign.center),
               _th('번호', align: TextAlign.center),
@@ -317,7 +317,7 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
 
           rows.add(
             TableRow(
-              decoration: BoxDecoration(color: isSelected ? const Color(0xFFF3F4FF) : Colors.white),
+              decoration: BoxDecoration(color: isSelected ? const Color(0xFFDCEEFF) : Colors.white),
               children: [
                 _td(
                   Checkbox(
@@ -411,7 +411,7 @@ class _RowDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(height: 1, color: const Color(0xFFE5E7EB));
+    return Container(height: 1, color: const Color(0xFFDCEEFF));
   }
 }
 
@@ -436,11 +436,11 @@ class _MiniToggleGroup extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
       constraints: const BoxConstraints(minHeight: 28),
       borderWidth: 1,
-      borderColor: const Color(0xFFCBD5E1),
-      selectedBorderColor: const Color(0xFF111827),
+      borderColor: const Color(0xFFDCEEFF),
+      selectedBorderColor: const Color(0xFF000000),
       fillColor: Colors.white,
       selectedColor: Colors.black,
-      color: const Color(0xFF111827),
+      color: const Color(0xFF000000),
       children: labels
           .map(
             (t) => Padding(
@@ -475,9 +475,9 @@ class _MiniBoxButton extends StatelessWidget {
         height: 28,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: enabled ? Colors.white : const Color(0xFFF3F4F6),
+          color: enabled ? Colors.white : const Color(0xFFDCEEFF),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: const Color(0xFFCBD5E1), width: 1),
+          border: Border.all(color: const Color(0xFFDCEEFF), width: 1),
         ),
         alignment: Alignment.center,
         child: Row(
@@ -488,14 +488,14 @@ class _MiniBoxButton extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: enabled ? Colors.black87 : const Color(0xFF9CA3AF),
+                color: enabled ? Colors.black87 : const Color(0xFF000000),
               ),
             ),
             const SizedBox(width: 8),
             Icon(
               Icons.calendar_today,
               size: 16,
-              color: enabled ? Colors.black54 : const Color(0xFF9CA3AF),
+              color: enabled ? Colors.black54 : const Color(0xFF000000),
             ),
           ],
         ),

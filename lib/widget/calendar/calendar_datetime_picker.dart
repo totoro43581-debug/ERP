@@ -102,7 +102,7 @@ class CalendarDateTimePickerPopover {
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border(bottom: BorderSide(color: Colors.grey.withOpacity(.2))),
+        border: Border(bottom: BorderSide(color: Colors.black.withOpacity(.2))),
       ),
       child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
     );

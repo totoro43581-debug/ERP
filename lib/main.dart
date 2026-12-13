@@ -1,34 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, User;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // ✅ 수정1차: Firebase 옵션 로그 출력용
+import 'package:hoho/service/erp_store.dart';
 
-import 'firebase_options.dart';
+import 'service/auth/auth_service.dart';
 import 'screen/login/login_screen_web.dart';
 import 'screen/home/home_screen_web.dart';
 import 'screen/reception/reception_register_screen_web.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
+  const url = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://lwijgjpusgifmxnbmzqf.supabase.co',
   );
-
-  // ✅ 수정1차: 집/회사/노트북이 "같은 Firebase 프로젝트"를 보는지 즉시 확정하는 로그
-  // - 3대 기기에서 이 3줄이 100% 동일해야 "같은 DB"입니다.
-  // ignore: avoid_print
-  print('FIREBASE_PROJECT_ID = ${FirebaseFirestore.instance.app.options.projectId}');
-  // ignore: avoid_print
-  print('FIREBASE_APP_ID     = ${FirebaseFirestore.instance.app.options.appId}');
-  // ignore: avoid_print
-  print('FIREBASE_API_KEY    = ${FirebaseFirestore.instance.app.options.apiKey}');
-
-  // 로그인 세션 유지 설정
-  await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
-
-  // ✅ 수정28차: Flutter 에러를 화면에 강제 표시(웹에서 흰 화면으로 먹히는 것 방지)
+  const key = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: 'sb_publishable_hDi4ckhRkGB3wYocCg6NNQ_hwHaP1mm',
+  );
+  await Supabase.initialize(url:url,publishableKey:key);
+  ErpStore.instance.listen();
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
   };
@@ -43,7 +35,7 @@ void main() async {
             '❌ Flutter ErrorWidget\n\n'
                 '${details.exceptionAsString()}\n\n'
                 '${details.stack ?? ''}',
-            style: const TextStyle(fontSize: 12, color: Colors.red),
+            style: const TextStyle(fontSize: 12, color: Colors.black),
           ),
         ),
       ),
@@ -64,16 +56,18 @@ class MyApp extends StatelessWidget {
       title: 'Hoho ERP',
       theme: ThemeData(
         useMaterial3: true,
+        scaffoldBackgroundColor: Colors.white,
+        elevatedButtonTheme: ElevatedButtonThemeData(style:ElevatedButton.styleFrom(foregroundColor:Colors.white,backgroundColor:Colors.black)),
         fontFamily: 'Pretendard',
 
         // ============================================================
         // 수정1차(누적): 팝업/다이얼로그 배경을 항상 White로 고정(에러 없는 안전 버전)
         // ============================================================
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF7C4DFF),
+          seedColor: const Color(0xFFDCEEFF),
           brightness: Brightness.light,
         ).copyWith(
-          surface: Colors.white,
+          secondary: Colors.black, error: Colors.black, onError: Colors.white, surfaceContainerHighest: const Color(0xFFDCEEFF), surfaceContainerLow:Colors.white, surfaceContainer:Colors.white, surface: Colors.white, surfaceTint: Colors.transparent, primary: Colors.black, onPrimary: Colors.white, primaryContainer: const Color(0xFFDCEEFF), onPrimaryContainer: Colors.black, onSurface: Colors.black,
         ),
 
         dialogTheme: const DialogThemeData(
@@ -121,7 +115,7 @@ class AuthGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<User?>(
-      future: FirebaseAuth.instance.authStateChanges().first,
+      future: AuthService.instance.restore(),
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Scaffold(

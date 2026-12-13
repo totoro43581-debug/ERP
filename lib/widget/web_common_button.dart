@@ -62,31 +62,31 @@ class WebCommonButton extends StatelessWidget {
 
     switch (type) {
       case WebButtonType.delete:
-        bg = const Color(0xFFE53935);
+        bg = const Color(0xFF000000);
         fg = Colors.white;
-        border = const Color(0xFFE53935);
+        border = const Color(0xFF000000);
         break;
       case WebButtonType.register:
-        bg = const Color(0xFF2E7D32);
-        fg = Colors.white;
-        border = const Color(0xFF2E7D32);
+        bg = const Color(0xFFDCEEFF);
+        fg = Colors.black;
+        border = const Color(0xFF000000);
         break;
       case WebButtonType.edit:
         bg = Colors.white;
         fg = Colors.black87;
-        border = const Color(0xFFBDBDBD);
+        border = const Color(0xFFDCEEFF);
         break;
       case WebButtonType.neutral:
-        bg = const Color(0xFFF3F4F6);
+        bg = const Color(0xFFDCEEFF);
         fg = Colors.black87;
-        border = const Color(0xFFE5E7EB);
+        border = const Color(0xFFDCEEFF);
         break;
     }
 
     if (disabled) {
-      bg = const Color(0xFFE5E7EB);
-      fg = const Color(0xFF9CA3AF);
-      border = const Color(0xFFE5E7EB);
+      bg = const Color(0xFFDCEEFF);
+      fg = const Color(0xFF000000);
+      border = const Color(0xFFDCEEFF);
     }
 
     return ConstrainedBox(

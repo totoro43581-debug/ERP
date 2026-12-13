@@ -1,7 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
 import 'package:hoho/widget/web_common_dialog.dart';
-import 'package:firebase_auth/firebase_auth.dart'; // ✅ 비밀번호 재설정 메일 발송용
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, AuthException;
 
 class UserEditScreenWeb extends StatefulWidget {
   final String userId;
@@ -42,9 +42,9 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
   // 수정1차: 버튼 스타일(회색 + 보라)
   // ===========================
   ButtonStyle _greyPurpleBtn() {
-    const purple = Color(0xFF7C4DFF);
+    const purple = Color(0xFF000000);
     return ElevatedButton.styleFrom(
-      backgroundColor: const Color(0xFFF3F4F6),
+      backgroundColor: const Color(0xFFDCEEFF),
       foregroundColor: purple,
       elevation: 0,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -87,10 +87,10 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
     setState(() => _loading = true);
     try {
       // ✅ 수정4차: 현재 로그인 사용자 role 조회 → 관리자 여부 결정
-      final current = FirebaseAuth.instance.currentUser;
+      final current = Supabase.instance.client.auth.currentUser;
       if (current != null) {
         final meSnap =
-        await FirebaseFirestore.instance.collection('users').doc(current.uid).get();
+        await ErpStore.instance.collection('users').doc(current.id).get();
         final me = meSnap.data() ?? {};
         final myRole = (me['role'] ?? me['accountStatus'] ?? '').toString();
         _isAdmin = _isAdminRole(myRole);
@@ -98,7 +98,7 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
         _isAdmin = false;
       }
 
-      final snap = await FirebaseFirestore.instance.collection('users').doc(widget.userId).get();
+      final snap = await ErpStore.instance.collection('users').doc(widget.userId).get();
       final data = snap.data() ?? {};
 
       _emailController.text = (data['email'] ?? '').toString();
@@ -125,7 +125,7 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
     final managerColor = _normalizeHex(_managerColorController.text);
 
     try {
-      await FirebaseFirestore.instance.collection('users').doc(widget.userId).set({
+      await ErpStore.instance.collection('users').doc(widget.userId).set({
         'email': _emailController.text.trim(),
         'name': _nameController.text.trim(),
         'phone': _phoneController.text.trim(),
@@ -137,7 +137,7 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
         'team': _team,
         'workType': _workType,
         'workLogType': _workLogType,
-        'updatedAt': FieldValue.serverTimestamp(),
+        'updatedAt': ErpStore.serverTime,
       }, SetOptions(merge: true));
 
       if (!mounted) return;
@@ -174,10 +174,10 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
     }
 
     try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      await Supabase.instance.client.auth.resetPasswordForEmail(email);
       _showSnack('비밀번호 재설정 메일을 발송했습니다.');
-    } on FirebaseAuthException catch (e) {
-      _showSnack('메일 발송 실패: ${e.message ?? e.code}');
+    } on AuthException catch (e) {
+      _showSnack('메일 발송 실패: ${e.message}');
     } catch (e) {
       _showSnack('메일 발송 실패: $e');
     }

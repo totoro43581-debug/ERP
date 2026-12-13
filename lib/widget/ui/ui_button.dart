@@ -30,7 +30,7 @@ class UiButton extends StatelessWidget {
     final bool enabled = onTap != null;
 
     Color bg() {
-      if (!enabled) return const Color(0xFFE5E7EB);
+      if (!enabled) return const Color(0xFFDCEEFF);
       switch (style) {
         case UiButtonStyle.primary:
           return UiTokens.primary;

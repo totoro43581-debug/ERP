@@ -10,7 +10,7 @@ class AppWeb extends StatelessWidget {
     return MaterialApp(
       title: 'hoho 웹',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.black),
         useMaterial3: true,
       ),
       debugShowCheckedModeBanner: false,

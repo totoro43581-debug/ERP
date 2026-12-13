@@ -1,6 +1,6 @@
 // lib/screen/register/register_screen_web.dart
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import 'package:hoho/service/auth/register_service.dart';
 import 'package:hoho/widget/auth/auth_form_card_web.dart';
@@ -71,9 +71,9 @@ class _RegisterScreenWebState extends State<RegisterScreenWeb> {
       );
 
       if (!mounted) return;
-      SnackUtils.show(context, '회원가입이 완료되었습니다.');
+      SnackUtils.show(context, '가입 신청이 접수되었습니다. 이메일 확인 및 직원 승인 후 로그인하세요.');
       Navigator.pop(context);
-    } on FirebaseAuthException catch (e) {
+    } on AuthException catch (e) {
       if (!mounted) return;
       SnackUtils.show(context, '회원가입 실패: ${e.message}');
     } catch (e) {
@@ -87,7 +87,7 @@ class _RegisterScreenWebState extends State<RegisterScreenWeb> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEFF3F6),
+      backgroundColor: const Color(0xFFFFFFFF),
       body: AuthFormCardWeb(
         title: '회원가입',
         width: 450,
@@ -124,7 +124,8 @@ class _RegisterScreenWebState extends State<RegisterScreenWeb> {
             ElevatedButton(
               onPressed: _isLoading ? null : _register,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF29A168),
+                backgroundColor: const Color(0xFF000000),
+                      foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(48),
               ),
               child: _isLoading

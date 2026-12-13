@@ -20,7 +20,7 @@ class TimelineUtils {
   // - DateTime
   // - ISO String
   // - Timestamp(seconds=...) 문자열
-  // - Firestore Timestamp json map {_seconds: , _nanoseconds: }
+  // - Supabase Timestamp json map {_seconds: , _nanoseconds: }
   // -------------------------------------------------------------------
   static DateTime? asDate(dynamic v) {
     if (v == null) return null;
@@ -43,7 +43,7 @@ class TimelineUtils {
         }
       }
 
-      // Firestore Timestamp json map {_seconds: , _nanoseconds: }
+      // Supabase Timestamp json map {_seconds: , _nanoseconds: }
       if (v is Map && v['_seconds'] is int) {
         return DateTime.fromMillisecondsSinceEpoch((v['_seconds'] as int) * 1000);
       }

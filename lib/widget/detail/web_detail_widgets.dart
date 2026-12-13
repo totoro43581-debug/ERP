@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 class WebDetailStyle {
   static const double pagePadding = 24.0;
   static const double cardRadius = 16.0;
-  static const Color borderColor = Color(0xFFE5E7EB);
+  static const Color borderColor = Color(0xFFDCEEFF);
 }
 
 class WebDetailCard extends StatelessWidget {
@@ -63,7 +63,7 @@ class WebDetailInfoRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 130,
-            child: Text(label, style: const TextStyle(color: Color(0xFF6B7280))),
+            child: Text(label, style: const TextStyle(color: Color(0xFF000000))),
           ),
           Expanded(
             child: Text(v, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -91,7 +91,7 @@ class WebDetailChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('$label: ', style: const TextStyle(color: Color(0xFF6B7280))),
+          Text('$label: ', style: const TextStyle(color: Color(0xFF000000))),
           Text(v, style: const TextStyle(fontWeight: FontWeight.w700)),
         ],
       ),

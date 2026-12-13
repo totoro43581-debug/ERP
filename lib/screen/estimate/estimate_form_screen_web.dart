@@ -6,7 +6,7 @@
 // - 현재는 UI 뼈대 + 기본정보 표시까지 구현 (세부 항목/합계 계산은 다음 단계)
 // ===================================================================
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
 
 class EstimateFormScreenWeb extends StatelessWidget {
@@ -95,13 +95,13 @@ class EstimateFormScreenWeb extends StatelessWidget {
                       _SectionRow(title: '6. 방문/문틀', amountText: '425,402원'),
                       const SizedBox(height: 24),
 
-                      // ✅ 다음 단계: Firestore에서 "공간별 항목" 불러와 칩/옵션/단가를 붙일 예정
+                      // ✅ 다음 단계: Supabase에서 "공간별 항목" 불러와 칩/옵션/단가를 붙일 예정
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF5F7FA),
+                          color: const Color(0xFFFFFFFF),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFE5E7EB)),
+                          border: Border.all(color: const Color(0xFFDCEEFF)),
                         ),
                         child: const Text(
                           '다음 단계에서\n- 공간별 항목(칩)\n- 옵션 선택/수량/단가\n- 합계(우측 패널) 자동 계산\n을 연결합니다.',
@@ -174,7 +174,7 @@ class _TopInfoGrid extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: const Color(0xFFDCEEFF)),
         color: Colors.white,
       ),
       child: child,
@@ -336,7 +336,7 @@ class _SectionRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(6, 14, 6, 14),
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+        border: Border(bottom: BorderSide(color: Color(0xFFDCEEFF))),
       ),
       child: Row(
         children: [
@@ -367,7 +367,7 @@ class _SummaryPanel extends StatelessWidget {
         Container(
           height: 130,
           width: double.infinity,
-          color: const Color(0xFF3A3A3A),
+          color: const Color(0xFF000000),
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -380,7 +380,7 @@ class _SummaryPanel extends StatelessWidget {
                 child: Text(
                   totalText,
                   style: const TextStyle(
-                    color: Color(0xFF22C55E),
+                    color: Color(0xFF000000),
                     fontSize: 34,
                     fontWeight: FontWeight.w900,
                   ),

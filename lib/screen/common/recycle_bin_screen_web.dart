@@ -9,7 +9,7 @@
 //   3) 검색은 WebListUtils.matchQuery로 유지(클라이언트 필터)
 // ===================================================================
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
 
 import 'package:hoho/widget/web_list_scaffold.dart';
@@ -118,7 +118,7 @@ class _RecycleBinScreenWebState extends State<RecycleBinScreenWeb> {
             showRegisterButton: false,
 
             childTable: StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
+              stream: ErpStore.instance
                   .collection(_collection())
                   .where('isDeleted', isEqualTo: true)
                   .orderBy('deletedAt', descending: true)

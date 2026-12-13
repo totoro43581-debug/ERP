@@ -82,7 +82,7 @@ class AnchoredPopoverController {
                 color: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: Color(0xFFE6E6EA)),
+                  side: const BorderSide(color: Color(0xFFDCEEFF)),
                 ),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(

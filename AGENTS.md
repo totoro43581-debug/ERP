@@ -1,8 +1,6 @@
 # HOHO ERP
-기존 HOHO 화면과 기능을 기본으로 유지합니다. 동의 없이 테스트 화면으로 교체하지 않습니다.
-수플렉스는 사용자가 구체적으로 선택한 기능만 참고합니다.
-원본 복원본은 기존 Firebase 프로젝트를 사용합니다. Supabase 전환 시 기존 화면을 유지하고 기능 단위로 검증합니다.
-작업 전 git status -sb와 브랜치를 확인하고 로컬 변경을 보존합니다. 기기별 SDK 경로는 flutter.local.cmd에만 저장합니다.
-
-## 화면 색상
-로그인부터 모든 화면의 UI에는 화이트, 블랙, 연블루만 사용합니다. 배경은 순백색, 본문은 검정, 선택 영역은 연블루에 검정 글씨를 기본으로 합니다. 노란색, 아이보리, 크림색, 베이지와 누런 배경은 금지합니다. 기본 테마의 자동 색조와 팝업, 입력창, 버튼 상태도 확인합니다. 색상 조정 시 기존 화면 배치와 기능을 유지합니다.
+기존 HOHO 로그인, 메뉴, 업무 화면의 배치와 기능을 유지하세요. 수플렉스는 사용자가 지정한 기능만 참고합니다.
+UI는 화이트, 블랙, 연블루를 사용하고 아이보리와 누런 바탕은 사용하지 않습니다.
+Flutter Web의 시작점은 lib/main.dart입니다. 인증은 Supabase Auth, 업무 데이터는 lib/service/erp_store.dart와 supabase/migrations의 SQL 함수로 관리합니다. 비밀 키와 기기별 SDK 경로를 저장소에 기록하지 마세요.
+집 PC와 노트북을 병행하므로 작업 전 git status -sb와 원격 브랜치를 확인하고 로컬 변경을 보존합니다.
+검증은 flutter pub get, dart analyze lib, flutter test --platform chrome, flutter build web --no-wasm-dry-run으로 진행합니다.

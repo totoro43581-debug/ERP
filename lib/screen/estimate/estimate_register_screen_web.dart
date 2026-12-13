@@ -10,11 +10,11 @@
 // - 고객명/휴대폰(자동 포맷)/면적2칸/이메일/년식(YYYY)/주소
 // - 공사시작/공사마감 예정일(캘린더 선택)
 // - 담당 매니저(로그인 사용자 displayName 자동 표시, 읽기 전용)
-// - 저장하기(필수값 검증 후 Firestore 저장)
+// - 저장하기(필수값 검증 후 Supabase 저장)
 // ===================================================================
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:hoho/service/erp_store.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -53,7 +53,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
   // 담당 매니저 표시(로그인 사용자 displayName)
   String _managerName = '';
 
-  // Firestore 컬렉션명(프로젝트에 맞게 고정)
+  // Supabase 컬렉션명(프로젝트에 맞게 고정)
   static const String kCollection = 'estimates';
 
   @override
@@ -81,17 +81,17 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
   // -----------------------------
   Future<void> _loadManagerName() async {
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = Supabase.instance.client.auth.currentUser;
       if (user == null) return;
 
-      final uid = user.uid;
-      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final uid = user.id;
+      final doc = await ErpStore.instance.collection('users').doc(uid).get();
       final dn = (doc.data() ?? const {})['displayName'];
 
       setState(() {
         _managerName = (dn is String && dn.trim().isNotEmpty)
             ? dn.trim()
-            : ((user.displayName ?? '').trim().isNotEmpty ? user.displayName!.trim() : ''); // fallback
+            : (user.userMetadata?['name'] ?? '').toString();
       });
     } catch (_) {
       // 조용히 무시(필드만 빈값)
@@ -131,8 +131,8 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
     setState(() => _saving = true);
 
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      final uid = user?.uid ?? '';
+      final user = Supabase.instance.client.auth.currentUser;
+      final uid = user?.id ?? '';
 
       final phoneDigits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
 
@@ -150,11 +150,11 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
         'endDate': _endDate == null ? null : Timestamp.fromDate(_endDate!),
         'managerUid': uid,
         'managerName': _managerName,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
+        'createdAt': ErpStore.serverTime,
+        'updatedAt': ErpStore.serverTime,
       };
 
-      await FirebaseFirestore.instance.collection(kCollection).add(data);
+      await ErpStore.instance.collection(kCollection).add(data);
 
       widget.onSaved?.call();
     } catch (e) {
@@ -251,7 +251,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6),
-            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+            borderSide: const BorderSide(color: Color(0xFFDCEEFF)),
           ),
         ),
       ),
@@ -279,7 +279,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(6),
-                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                  borderSide: const BorderSide(color: Color(0xFFDCEEFF)),
                 ),
               ),
               child: Text(
@@ -312,7 +312,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
+            border: Border.all(color: const Color(0xFFDCEEFF)),
             boxShadow: const [
               BoxShadow(
                 blurRadius: 18,
@@ -332,12 +332,12 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
               const SizedBox(height: 14),
 
               // 상단 그린 라인
-              Container(height: 4, width: double.infinity, color: const Color(0xFF22C55E)),
+              Container(height: 4, width: double.infinity, color: const Color(0xFF000000)),
               const SizedBox(height: 18),
 
               const Text(
                 '기본 정보를 입력해주세요.',
-                style: TextStyle(color: Color(0xFF22C55E), fontWeight: FontWeight.w700),
+                style: TextStyle(color: Color(0xFF000000), fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 18),
 
@@ -528,10 +528,10 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(6),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                          borderSide: const BorderSide(color: Color(0xFFDCEEFF)),
                         ),
                         filled: true,
-                        fillColor: const Color(0xFFF3F4F6),
+                        fillColor: const Color(0xFFDCEEFF),
                       ),
                       child: Text(
                         _managerName.isEmpty ? ' ' : _managerName,
@@ -563,9 +563,9 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                     child: ElevatedButton(
                       onPressed: _canSave ? _save : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF3F3F46), // 이미지 느낌의 다크 버튼
+                        backgroundColor: const Color(0xFF000000), // 이미지 느낌의 다크 버튼
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor: const Color(0xFF9CA3AF),
+                        disabledBackgroundColor: const Color(0xFF000000),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       child: Text(_saving ? '저장중...' : '저장하기'),

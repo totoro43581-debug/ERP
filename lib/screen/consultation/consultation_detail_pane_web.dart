@@ -10,7 +10,7 @@
 // 2) String ifEmpty 확장 공통화(service/string_ext.dart)
 // ===================================================================
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -37,7 +37,7 @@ class _ConsultationDetailPaneWebState extends State<ConsultationDetailPaneWeb> {
   final DateFormat _dtf = DateFormat('yyyy-MM-dd (E) HH:mm', 'ko_KR');
 
   DocumentReference<Map<String, dynamic>> get _docRef =>
-      FirebaseFirestore.instance.collection('receptions').doc(widget.receptionDocId);
+      ErpStore.instance.collection('receptions').doc(widget.receptionDocId);
 
   String _s(dynamic v) => (v ?? '').toString().trim();
 
@@ -109,13 +109,13 @@ class _ConsultationDetailPaneWebState extends State<ConsultationDetailPaneWeb> {
   Future<void> _updateStatus(String nextStatus) async {
     await _docRef.update({
       'consultStatus': nextStatus,
-      'updatedAt': FieldValue.serverTimestamp(),
+      'updatedAt': ErpStore.serverTime,
     });
 
     await _docRef.collection('consultationLogs').add({
       'type': 'STATUS',
       'message': '상태 변경: $nextStatus',
-      'createdAt': FieldValue.serverTimestamp(),
+      'createdAt': ErpStore.serverTime,
     });
   }
 
@@ -285,7 +285,7 @@ class _ConsultationDetailPaneWebState extends State<ConsultationDetailPaneWeb> {
                                 children: [
                                   Text(
                                     timeText,
-                                    style: const TextStyle(color: Color(0xFF6B7280), fontSize: 12),
+                                    style: const TextStyle(color: Color(0xFF000000), fontSize: 12),
                                   ),
                                   const SizedBox(height: 6),
                                   Text(

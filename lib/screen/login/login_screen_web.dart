@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import 'package:hoho/screen/register/register_screen_web.dart';
 import 'package:hoho/screen/home/home_screen_web.dart';
@@ -71,7 +71,7 @@ class _LoginScreenWebState extends State<LoginScreenWeb> {
         context,
         MaterialPageRoute(builder: (_) => const HomeScreenWeb()),
       );
-    } on FirebaseAuthException catch (e) {
+    } on AuthException catch (e) {
       final msg = AuthService.instance.mapLoginError(e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -92,7 +92,7 @@ class _LoginScreenWebState extends State<LoginScreenWeb> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEFF3F6),
+      backgroundColor: const Color(0xFFFFFFFF),
       body: Center(
         child: Container(
           width: 400,
@@ -150,7 +150,8 @@ class _LoginScreenWebState extends State<LoginScreenWeb> {
                   const Spacer(),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF29A168),
+                      backgroundColor: const Color(0xFF000000),
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 12.0),
                     ),
                     onPressed: _isLoading ? null : _login,

@@ -36,7 +36,7 @@
 // - "전체화면 상세"를 금지하고, 일정 클릭 시 "중앙 팝업(showDialog)"로 상세 표시
 // - 휴일 표시 추가
 //   1) 주말(일/토) 색 표시
-//   2) Firestore holidays 컬렉션(date Timestamp, name String) 있으면 휴일 칩 표시
+//   2) Supabase holidays 컬렉션(date Timestamp, name String) 있으면 휴일 칩 표시
 //
 // ✅ 수정12차 (경량화1차)
 // - receptions StreamBuilder: includeMetadataChanges 제거(불필요 리빌드 감소)
@@ -50,7 +50,7 @@
 //   2) 팝업에서 수정 클릭 시: onOpenEdit 있으면 호출 + 팝업 닫기
 // ===================================================================
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -92,15 +92,15 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   DateTime _focusDay =
   DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
 
-  static const Color _bg = Color(0xFFF5F7FA);
+  static const Color _bg = Color(0xFFFFFFFF);
   static const Color _panel = Colors.white;
-  static const Color _line = Color(0xFFE5E7EB);
-  static const Color _text = Color(0xFF111827);
-  static const Color _muted = Color(0xFF6B7280);
-  static const Color _accent = Color(0xFF7C4DFF);
-  static const Color _chip = Color(0xFFF3F4F6);
+  static const Color _line = Color(0xFFDCEEFF);
+  static const Color _text = Color(0xFF000000);
+  static const Color _muted = Color(0xFF000000);
+  static const Color _accent = Color(0xFF000000);
+  static const Color _chip = Color(0xFFDCEEFF);
   static const Color _cellBg = Colors.white;
-  static const Color _cellOtherMonthBg = Color(0xFFF9FAFB);
+  static const Color _cellOtherMonthBg = Color(0xFFFFFFFF);
 
   String s(dynamic v) => (v ?? '').toString();
 
@@ -359,7 +359,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   // ✅ 수정11차: 휴일 스트림/적용
   // ===========================
   Stream<QuerySnapshot> _holidayStreamForRange(DateTime start, DateTime end) {
-    return FirebaseFirestore.instance
+    return ErpStore.instance
         .collection('holidays')
         .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
         .where('date', isLessThanOrEqualTo: Timestamp.fromDate(end))
@@ -406,7 +406,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
           child: SizedBox(
             width: 560,
             child: FutureBuilder<DocumentSnapshot>(
-              future: FirebaseFirestore.instance.collection('receptions').doc(receptionId).get(),
+              future: ErpStore.instance.collection('receptions').doc(receptionId).get(),
               builder: (context, snap) {
                 if (snap.hasError) {
                   return _popupFrame(
@@ -483,9 +483,9 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                 final siteSub = s(data['siteManagerSub'] ?? data['siteSub'] ?? '').trim();
 
                 Future<void> doDelete() async {
-                  await FirebaseFirestore.instance.collection('receptions').doc(receptionId).update({
+                  await ErpStore.instance.collection('receptions').doc(receptionId).update({
                     'isDeleted': true,
-                    'deletedAt': FieldValue.serverTimestamp(),
+                    'deletedAt': ErpStore.serverTime,
                   });
                 }
 
@@ -608,7 +608,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
               ElevatedButton(
                 onPressed: onEdit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF16A34A),
+                  backgroundColor: const Color(0xFF000000),
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -619,7 +619,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
               ElevatedButton(
                 onPressed: (onDelete == null) ? null : () async => await onDelete!(),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFDC2626),
+                  backgroundColor: const Color(0xFF000000),
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -1056,19 +1056,19 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
             const Text('※ 시공항목 체크여부 확인:',
                 style: TextStyle(color: _muted, fontWeight: FontWeight.w800, fontSize: 12)),
             const SizedBox(width: 12),
-            _legendItem(const Color(0xFF6B7280), '아직 체크 안함'),
+            _legendItem(const Color(0xFF000000), '아직 체크 안함'),
             const SizedBox(width: 10),
-            _legendItem(const Color(0xFF22C55E), '시공전 체크완료'),
+            _legendItem(const Color(0xFF000000), '시공전 체크완료'),
             const SizedBox(width: 10),
-            _legendItem(const Color(0xFF10B981), '시공후 체크완료'),
+            _legendItem(const Color(0xFF000000), '시공후 체크완료'),
             const SizedBox(width: 10),
-            _legendItem(const Color(0xFF059669), '모두 체크 완료'),
+            _legendItem(const Color(0xFF000000), '모두 체크 완료'),
             const SizedBox(width: 14),
-            _legendItem(const Color(0xFFEF4444), '시공전 확인요망'),
+            _legendItem(const Color(0xFF000000), '시공전 확인요망'),
             const SizedBox(width: 10),
-            _legendItem(const Color(0xFFDC2626), '시공후 확인요망'),
+            _legendItem(const Color(0xFF000000), '시공후 확인요망'),
             const SizedBox(width: 10),
-            _legendItem(const Color(0xFFB91C1C), '시공진행 모두 확인요망'),
+            _legendItem(const Color(0xFF000000), '시공진행 모두 확인요망'),
           ],
         ),
       ),
@@ -1174,7 +1174,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
             final isSun = i == 0;
             final isSat = i == 6;
             final color =
-            isSun ? const Color(0xFFEF4444) : (isSat ? const Color(0xFF2563EB) : _muted);
+            isSun ? const Color(0xFF000000) : (isSat ? const Color(0xFF000000) : _muted);
 
             return Expanded(
               child: Container(
@@ -1258,8 +1258,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                         final holName = _holidayName(day);
 
                         Color dayColor = inMonth ? _text : _muted;
-                        if (isSun || isHol) dayColor = const Color(0xFFEF4444);
-                        if (isSat) dayColor = const Color(0xFF2563EB);
+                        if (isSun || isHol) dayColor = const Color(0xFF000000);
+                        if (isSat) dayColor = const Color(0xFF000000);
 
                         return Expanded(
                           child: InkWell(
@@ -1309,9 +1309,9 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: const Color(0xFFFFF1F2),
+                                                color: const Color(0xFFDCEEFF),
                                                 borderRadius: BorderRadius.circular(999),
-                                                border: Border.all(color: const Color(0xFFFECACA)),
+                                                border: Border.all(color: const Color(0xFFDCEEFF)),
                                               ),
                                               child: Text(
                                                 holName ?? '휴일',
@@ -1319,7 +1319,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                                                 overflow: TextOverflow.ellipsis,
                                                 softWrap: false,
                                                 style: const TextStyle(
-                                                  color: Color(0xFFEF4444),
+                                                  color: Color(0xFF000000),
                                                   fontSize: 10.5,
                                                   fontWeight: FontWeight.w900,
                                                 ),
@@ -1368,7 +1368,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
             final isSun = i == 0;
             final isSat = i == 6;
             final color =
-            isSun ? const Color(0xFFEF4444) : (isSat ? const Color(0xFF2563EB) : _muted);
+            isSun ? const Color(0xFF000000) : (isSat ? const Color(0xFF000000) : _muted);
 
             return Expanded(
               child: Container(
@@ -1414,8 +1414,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                   final holName = _holidayName(day);
 
                   Color headColor = isToday ? _accent : _text;
-                  if (day.weekday == DateTime.sunday || isHol) headColor = const Color(0xFFEF4444);
-                  if (day.weekday == DateTime.saturday) headColor = const Color(0xFF2563EB);
+                  if (day.weekday == DateTime.sunday || isHol) headColor = const Color(0xFF000000);
+                  if (day.weekday == DateTime.saturday) headColor = const Color(0xFF000000);
 
                   return Expanded(
                     child: Container(
@@ -1448,7 +1448,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                        color: Color(0xFFEF4444), fontSize: 10.5, fontWeight: FontWeight.w900),
+                                        color: Color(0xFF000000), fontSize: 10.5, fontWeight: FontWeight.w900),
                                   ),
                                 const SizedBox(width: 8),
                                 InkWell(
@@ -1648,7 +1648,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     // ✅ 핵심 수정(에러 방지): receptions StreamBuilder를 Row 전체로 올려서
     // 좌측 패널도 동일 snap으로 "오늘상담"을 렌더링 가능하게 함
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection('receptions').limit(limit).snapshots(),
+      stream: ErpStore.instance.collection('receptions').limit(limit).snapshots(),
       builder: (context, receptionsSnap) {
         if (receptionsSnap.hasError) {
           return Center(
@@ -1685,7 +1685,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                               _applyHolidaySnapshot(holidaySnap);
 
                               return StreamBuilder<QuerySnapshot>(
-                                stream: FirebaseFirestore.instance.collection('users').snapshots(),
+                                stream: ErpStore.instance.collection('users').snapshots(),
                                 builder: (context, userSnap) {
                                   _consultColorMap.clear();
                                   if (userSnap.hasData) {
@@ -1774,7 +1774,7 @@ class _ReceptionDetailLoaderWeb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<DocumentSnapshot>(
-      future: FirebaseFirestore.instance.collection('receptions').doc(receptionId).get(),
+      future: ErpStore.instance.collection('receptions').doc(receptionId).get(),
       builder: (context, snap) {
         if (snap.hasError) {
           return Scaffold(
@@ -1798,7 +1798,7 @@ class _ReceptionDetailLoaderWeb extends StatelessWidget {
         data['id'] = receptionId;
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF5F7FA),
+          backgroundColor: const Color(0xFFFFFFFF),
           body: SafeArea(
             child: ReceptionDetailScreenWeb(
               data: data,

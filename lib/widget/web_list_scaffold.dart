@@ -157,19 +157,8 @@ class WebListScaffold extends StatelessWidget {
 
         Widget tableArea = SizedBox(
           height: tableAreaH,
-          child: Scrollbar(
-            thumbVisibility: true,
-            notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.vertical,
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: childTable,
-              ),
-            ),
-          ),
+          child: _TableScroll(child: childTable),
         );
-
         // ✅ 수정25차: TopBar + Table 동일 수평 스크롤 컨테이너
         // - ConstrainedBox(minWidth: 화면폭) + IntrinsicWidth
         //   -> 풀스크린이면 스크롤이 안 생기고
@@ -220,7 +209,7 @@ class _LimitDropdown extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFCBD5E1), width: 1),
+        border: Border.all(color: const Color(0xFFDCEEFF), width: 1),
       ),
       child: Center(
         child: DropdownButtonHideUnderline(
@@ -258,4 +247,22 @@ class _NoGlowBehavior extends ScrollBehavior {
   Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) {
     return child;
   }
+}
+
+class _TableScroll extends StatefulWidget {
+  const _TableScroll({required this.child});
+  final Widget child;
+  @override
+  State<_TableScroll> createState()=>_TableScrollState();
+}
+class _TableScrollState extends State<_TableScroll>{
+  final controller=ScrollController();
+  @override
+  void dispose(){controller.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext context)=>Scrollbar(
+    controller:controller, thumbVisibility:true,
+    notificationPredicate:(n)=>n.depth==0 && n.metrics.axis==Axis.vertical,
+    child:SingleChildScrollView(controller:controller,primary:false,
+      child:Align(alignment:Alignment.topLeft,child:widget.child)));
 }

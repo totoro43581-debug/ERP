@@ -23,7 +23,7 @@ class DateParseUtils {
         }
       }
 
-      // Firestore Timestamp가 map으로 serialize 된 케이스(_seconds)
+      // Supabase Timestamp가 map으로 serialize 된 케이스(_seconds)
       if (v is Map && v.containsKey('_seconds')) {
         final sec = v['_seconds'];
         if (sec is int) return DateTime.fromMillisecondsSinceEpoch(sec * 1000);
