@@ -1,3 +1,4 @@
+import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -34,6 +35,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ReceptionRegisterScreenWeb), findsOneWidget);
     expect(find.byType(ReceptionListScreenWeb), findsNothing);
+    final address = find.byKey(const ValueKey('reception-address'));
+    final field = tester.widget<TextField>(address);
+    expect(field.readOnly, isTrue);
+    field.controller!.text = '서울특별시 강남구 테헤란로 123';
+    await tester.ensureVisible(address);
+    await tester.pumpAndSettle();
+    final start = tester.getTopLeft(address) + const Offset(14, 20);
+    final mouse =
+        await tester.startGesture(start, kind: PointerDeviceKind.mouse);
+    await mouse.moveBy(const Offset(35, 0));
+    await tester.pump();
+    await mouse.moveBy(const Offset(95, 0));
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(field.controller!.selection.isCollapsed, isFalse);
     await tester.ensureVisible(find.text('접수취소'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('접수취소'));

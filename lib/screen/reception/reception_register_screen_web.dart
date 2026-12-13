@@ -435,7 +435,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     if (!kIsWeb) return;
     setState(() => _showAddrHint = true);
     html.window.open(
-      '/kakao_postcode.html',
+      '/kakao_postcode.html?v=2',
       'kakao_postcode',
       'width=520,height=640,menubar=no,toolbar=no,location=no,status=no',
     );
@@ -1253,15 +1253,16 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
               Row(
                 children: [
                   Expanded(
-                    child: GestureDetector(
-                      onTap: _openKakaoPopup,
-                      behavior: HitTestBehavior.opaque,
-                      child: AbsorbPointer(
-                        child: _tf(
-                          _address1Controller,
-                          hint: '주소1 (자동: 도로명주소 (빌딩명))',
-                        ),
-                      ),
+                    child: TextField(
+                      key: const ValueKey('reception-address'),
+                      controller: _address1Controller,
+                      readOnly: true,
+                      enableInteractiveSelection: true,
+                      mouseCursor: SystemMouseCursors.text,
+                      decoration: _decoration(hintText: '주소1 (자동: 도로명주소 (빌딩명))'),
+                      onTap: () {
+                        if (_address1Controller.text.isEmpty) _openKakaoPopup();
+                      },
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1289,7 +1290,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
                   padding: EdgeInsets.only(top: 6),
                   child: Text(
                     '팝업에서 주소 선택 후 자동 입력됩니다.',
-                    style: TextStyle(fontSize: 12, color: Colors.white54),
+                    style: TextStyle(fontSize: 12, color: Colors.black),
                   ),
                 ),
             ],
