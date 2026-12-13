@@ -1,3 +1,8 @@
+# ============================================================
+# hoho - Flutter Web + Firebase
+# Android Studio only / Windows
+# 기준PC: 집PC
+# ============================================================
 
 # --------------------
 # Flutter / Dart
@@ -39,6 +44,6 @@ ios/Flutter/Generated.xcconfig
 *.log
 .DS_Store
 
-.env*
-*.local.json
 *.local.cmd
+*.local.json
+.env*
