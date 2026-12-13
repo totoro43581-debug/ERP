@@ -1,222 +1,216 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // ✅ 수정1차: Firebase 옵션 로그 출력용
+import 'layout/main_layout.dart';
+import 'features/reception/reception_page.dart';
+import 'features/reception/reception_repository.dart';
 
-import 'firebase_options.dart';
-import 'screen/login/login_screen_web.dart';
-import 'screen/home/home_screen_web.dart';
-import 'screen/reception/reception_register_screen_web.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
+  const url = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://lwijgjpusgifmxnbmzqf.supabase.co',
   );
-
-  // ✅ 수정1차: 집/회사/노트북이 "같은 Firebase 프로젝트"를 보는지 즉시 확정하는 로그
-  // - 3대 기기에서 이 3줄이 100% 동일해야 "같은 DB"입니다.
-  // ignore: avoid_print
-  print('FIREBASE_PROJECT_ID = ${FirebaseFirestore.instance.app.options.projectId}');
-  // ignore: avoid_print
-  print('FIREBASE_APP_ID     = ${FirebaseFirestore.instance.app.options.appId}');
-  // ignore: avoid_print
-  print('FIREBASE_API_KEY    = ${FirebaseFirestore.instance.app.options.apiKey}');
-
-  // 로그인 세션 유지 설정
-  await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
-
-  // ✅ 수정28차: Flutter 에러를 화면에 강제 표시(웹에서 흰 화면으로 먹히는 것 방지)
-  FlutterError.onError = (FlutterErrorDetails details) {
-    FlutterError.presentError(details);
-  };
-
-  ErrorWidget.builder = (FlutterErrorDetails details) {
-    return Material(
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: SingleChildScrollView(
-          child: Text(
-            '❌ Flutter ErrorWidget\n\n'
-                '${details.exceptionAsString()}\n\n'
-                '${details.stack ?? ''}',
-            style: const TextStyle(fontSize: 12, color: Colors.red),
+  const key = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: 'sb_publishable_hDi4ckhRkGB3wYocCg6NNQ_hwHaP1mm',
+  );
+  if (!url.startsWith('https://') || !key.startsWith('sb_publishable_')) {
+    runApp(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Text('ERP 프로젝트 URL과 sb_publishable_ 공개 키를 확인하세요.'),
           ),
         ),
       ),
     );
-  };
-
-
-  runApp(const MyApp());
-}
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Hoho ERP',
-      theme: ThemeData(
-        useMaterial3: true,
-        fontFamily: 'Pretendard',
-
-        // ============================================================
-        // 수정1차(누적): 팝업/다이얼로그 배경을 항상 White로 고정(에러 없는 안전 버전)
-        // ============================================================
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF7C4DFF),
-          brightness: Brightness.light,
-        ).copyWith(
-          surface: Colors.white,
-        ),
-
-        dialogTheme: const DialogThemeData(
-          backgroundColor: Colors.white,
-        ),
-
-        popupMenuTheme: const PopupMenuThemeData(
-          color: Colors.white,
-        ),
-
-        // DropdownMenu(Material3) 계열
-        dropdownMenuTheme: const DropdownMenuThemeData(
-          menuStyle: MenuStyle(
-            backgroundColor: MaterialStatePropertyAll(Colors.white),
-          ),
-        ),
-      ),
-      locale: const Locale('ko'),
-      supportedLocales: const [Locale('ko'), Locale('en')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      navigatorObservers: [RouteTrackingObserver()],
-
-      // ✅ 로그인 분기 로직
-      home: const AuthGate(),
-
-      // ✅ 명시적인 라우트 등록
-      routes: {
-        '/home': (context) => const HomeScreenWeb(),
-        '/reception-register': (context) => ReceptionRegisterScreenWeb(
-          onCancel: () => Navigator.of(context).pushReplacementNamed('/home'),
-        ),
-      },
-    );
+    return;
   }
+  await Supabase.initialize(url: url, publishableKey: key);
+  runApp(
+    MaterialApp(
+      title: 'HOHO ERP | 접수 테스트',
+      theme: ThemeData(colorSchemeSeed: Colors.green),
+      home: const HohoApp(),
+    ),
+  );
 }
 
-// ✅ 로그인 여부 확인 위젯
-class AuthGate extends StatelessWidget {
-  const AuthGate({super.key});
-
+class HohoApp extends StatefulWidget {
+  const HohoApp({super.key});
   @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<User?>(
-      future: FirebaseAuth.instance.authStateChanges().first,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-
-        final user = snapshot.data;
-        if (user == null) {
-          return const LoginScreenWeb();
-        } else {
-          return const RouteRestorer(); // ✅ 로그인 상태면 복원 시도
-        }
-      },
-    );
-  }
+  State<HohoApp> createState() => _HohoAppState();
 }
 
-// ✅ 마지막 경로 복원 위젯
-class RouteRestorer extends StatefulWidget {
-  const RouteRestorer({super.key});
-
-  @override
-  State<RouteRestorer> createState() => _RouteRestorerState();
-}
-
-class _RouteRestorerState extends State<RouteRestorer> {
-  Widget? _screen;
+class _HohoAppState extends State<HohoApp> {
+  final db = Supabase.instance.client;
+  final email = TextEditingController();
+  final password = TextEditingController();
+  final customer = TextEditingController();
+  final project = TextEditingController();
+  String? staff;
+  String message = '';
+  bool busy = false;
+  List<Map<String, dynamic>> rows = [];
 
   @override
   void initState() {
     super.initState();
-    _restoreLastRoute();
+    if (db.auth.currentUser != null) run(refresh);
   }
 
-  Future<void> _restoreLastRoute() async {
-    final prefs = await SharedPreferences.getInstance();
-    final route = prefs.getString('last_route') ?? '/home';
+  @override
+  void dispose() {
+    for (final c in [email, password, customer, project]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
 
+  Future<void> run(Future<void> Function() action) async {
+    if (busy) return;
     setState(() {
-      switch (route) {
-        case '/home':
-          _screen = const HomeScreenWeb();
-          break;
-        case '/reception-register':
-          _screen = ReceptionRegisterScreenWeb(
-            onCancel: () {
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(builder: (_) => const HomeScreenWeb()),
-              );
-            },
-          );
-          break;
-        default:
-          _screen = const HomeScreenWeb(); // fallback
-      }
+      busy = true;
+      message = '';
     });
+    try {
+      await action();
+    } on AuthException {
+      message = '계정 정보 또는 세션을 확인하세요.';
+    } catch (_) {
+      message = '작업 결과를 확인하지 못했습니다. 다시 저장하기 전에 새로고침해 주세요.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
+
+  Future<void> refresh() async {
+    staff = null;
+    rows = [];
+    final profile = await db
+        .from('hoho_staff')
+        .select('display_name')
+        .eq('id', db.auth.currentUser!.id)
+        .maybeSingle();
+    if (profile == null) {
+      message = '관리자의 직원 등록 또는 활성화가 필요합니다.';
+      return;
+    }
+    staff = profile['display_name'] as String;
+    rows = await ReceptionRepository(db).recent();
+  }
+
+  Future<void> login() async {
+    final secret = password.text;
+    password.clear();
+    await db.auth.signInWithPassword(
+      email: email.text.trim(),
+      password: secret,
+    );
+    await refresh();
+  }
+
+  Future<void> save() async {
+    if (customer.text.trim().isEmpty) {
+      message = '고객명을 입력하세요.';
+      return;
+    }
+    await ReceptionRepository(
+      db,
+    ).add(customer.text.trim(), project.text.trim());
+    if (!mounted) return;
+    customer.clear();
+    project.clear();
+    await refresh();
+  }
+
+  Widget field(String label, TextEditingController controller) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(
+      controller: controller,
+      enabled: !busy,
+      obscureText: controller == password,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    return _screen ??
-        const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        );
-  }
-}
-
-// ✅ 현재 라우트 기억용
-class RouteTrackingObserver extends NavigatorObserver {
-  void _saveRoute(String? name) async {
-    if (name == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('last_route', name);
-  }
-
-  @override
-  void didPush(Route route, Route? previousRoute) {
-    // 🔴 push가 발생하면 무조건 콘솔에 출력 (원인 파일 찾기용)
-    // ignore: avoid_print
-    print('🔴 didPush: ${route.settings.name ?? route}');
-    _saveRoute(route.settings.name);
-    super.didPush(route, previousRoute);
-  }
-
-  @override
-  void didReplace({Route? newRoute, Route? oldRoute}) {
-    _saveRoute(newRoute?.settings.name);
-    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
-  }
-
-  @override
-  void didPop(Route route, Route? previousRoute) {
-    // ignore: avoid_print
-    print('🟠 didPop: ${route.settings.name ?? route}');
-    super.didPop(route, previousRoute);
+    final signedIn = db.auth.currentUser != null;
+    if (signedIn && staff != null) {
+      return MainLayout(
+        name: staff!,
+        logout: busy
+            ? null
+            : () => run(() async {
+                staff = null;
+                rows = [];
+                customer.clear();
+                project.clear();
+                await db.auth.signOut(scope: SignOutScope.local);
+              }),
+        reception: (_) => ReceptionPage(
+          customer: customer,
+          project: project,
+          rows: rows,
+          message: message,
+          save: busy ? null : () => run(save),
+          refresh: busy ? null : () => run(refresh),
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('호호  /  접수 테스트'),
+        actions: [
+          if (signedIn)
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () => run(() async {
+                      staff = null;
+                      rows = [];
+                      customer.clear();
+                      project.clear();
+                      await db.auth.signOut(scope: SignOutScope.local);
+                    }),
+              child: const Text('로그아웃'),
+            ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              if (busy) const LinearProgressIndicator(),
+              if (message.isNotEmpty)
+                Text(message, style: const TextStyle(color: Colors.deepOrange)),
+              if (!signedIn) ...[
+                field('직원 이메일', email),
+                field('비밀번호', password),
+                FilledButton(
+                  onPressed: busy ? null : () => run(login),
+                  child: const Text('로그인'),
+                ),
+              ] else ...[
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: busy ? null : () => run(refresh),
+                    child: const Text('새로고침'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
