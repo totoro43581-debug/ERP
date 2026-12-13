@@ -84,9 +84,6 @@ class WebListScaffold extends StatelessWidget {
         final double rawH = c.maxHeight;
         final double safeH = (rawH.isFinite && rawH > 0) ? rawH : 700.0; // ✅ 수정26차
 
-        // TopBar(패딩+Row) + Divider 높이 여유분
-        const double topAreaH = 62;
-        final double tableAreaH = math.max(200.0, safeH - topAreaH).toDouble(); // ✅ 수정26차
 
         // ✅ 수정25차:
         // - 가로 스크롤을 "minContentWidth 숫자"로 강제 판단하지 않음
@@ -155,8 +152,7 @@ class WebListScaffold extends StatelessWidget {
           ),
         );
 
-        Widget tableArea = SizedBox(
-          height: tableAreaH,
+        final Widget tableArea = Expanded(
           child: _TableScroll(child: childTable),
         );
         // ✅ 수정25차: TopBar + Table 동일 수평 스크롤 컨테이너
@@ -164,7 +160,7 @@ class WebListScaffold extends StatelessWidget {
         //   -> 풀스크린이면 스크롤이 안 생기고
         //   -> 콘텐츠가 더 넓으면 그때만 수평 스크롤이 자연 발생
         final Widget content = ConstrainedBox(
-          constraints: BoxConstraints(minWidth: minW),
+          constraints: BoxConstraints(minWidth: minW, minHeight: safeH, maxHeight: safeH),
           child: IntrinsicWidth(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
