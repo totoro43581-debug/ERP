@@ -111,15 +111,14 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
 
   // -----------------------------
   // ✅ 수정1차: 필수값 검증
-  // (이미지 기준: 고객명/휴대폰/주소/시작/마감/면적 최소 1개 입력은 필수로 잡음)
+  // 고객명, 휴대폰, 주소, 면적 중 한 칸은 필수. 공사 예정일은 선택.
   // -----------------------------
   bool get _canSave {
     final nameOk = _customerName.text.trim().isNotEmpty;
     final phoneOk = _phone.text.replaceAll(RegExp(r'[^0-9]'), '').length >= 10;
     final addrOk = _address.text.trim().isNotEmpty;
-    final dateOk = _startDate != null && _endDate != null;
     final areaOk = _area1.text.trim().isNotEmpty || _area2.text.trim().isNotEmpty;
-    return nameOk && phoneOk && addrOk && dateOk && areaOk && !_saving;
+    return nameOk && phoneOk && addrOk && areaOk && !_saving;
   }
 
   // -----------------------------
@@ -240,6 +239,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
     return SizedBox(
       height: 38,
       child: TextField(
+        onChanged: (_) => setState(() {}),
         controller: controller,
         enabled: enabled,
         keyboardType: keyboardType,
@@ -495,7 +495,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                   Expanded(
                     child: _dateField(
                       label: '공사시작 예정일',
-                      required: true,
+                      required: false,
                       value: _startDate,
                       onTap: () => _pickDate(isStart: true),
                     ),
@@ -504,7 +504,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                   Expanded(
                     child: _dateField(
                       label: '공사마감 예정일',
-                      required: true,
+                      required: false,
                       value: _endDate,
                       onTap: () => _pickDate(isStart: false),
                     ),
@@ -566,6 +566,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                         backgroundColor: const Color(0xFF000000), // 이미지 느낌의 다크 버튼
                         foregroundColor: Colors.white,
                         disabledBackgroundColor: const Color(0xFF000000),
+                        disabledForegroundColor: Colors.white70,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       child: Text(_saving ? '저장중...' : '저장하기'),
