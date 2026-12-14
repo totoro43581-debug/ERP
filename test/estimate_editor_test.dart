@@ -33,6 +33,18 @@ void main() {
             autoRefreshToken: false,
             detectSessionInUri: false),
         httpClient: MockClient((r) async {
+          if (jsonDecode(r.body)['kind'] == 'users') {
+            return http.Response(
+                jsonEncode([
+                  {
+                    'id': 'm',
+                    'payload': {'displayName': 'Manager', 'isActive': true}
+                  }
+                ]),
+                200,
+                request: r,
+                headers: {'content-type': 'application/json'});
+          }
           final write = r.url.path.endsWith('hoho_write');
           if (write) record.addAll(jsonDecode(r.body)['actions'][0]['data']);
           return http.Response.bytes(
@@ -55,6 +67,12 @@ void main() {
     }
 
     await open();
+    expect(find.text('공간별 견적합계'), findsOneWidget);
+    expect(find.text('담당 매니저명'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Manager').last);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'UBR');
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('수량 증가'));
@@ -70,10 +88,18 @@ void main() {
     expect(find.text('1,000,000원'), findsWidgets);
     await tester.tap(find.text('견적 저장'));
     await tester.pumpAndSettle();
+    expect(record['managerUid'], 'm');
+    expect(record['managerName'], 'Manager');
+    expect(find.text('추가 작업'), findsWidgets);
     expect(record['estimateTotal'], 1000000);
     await tester.binding.setSurfaceSize(const Size(390, 800));
     await open();
     expect(find.text('1,000,000원'), findsWidgets);
+    await tester.tap(find.widgetWithText(TextButton, '1,000,000원'));
+    await tester.pumpAndSettle();
+    expect(find.text('공간별 견적합계'), findsOneWidget);
+    Navigator.of(tester.element(find.text('공간별 견적합계'))).pop();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('1. 철거').first);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

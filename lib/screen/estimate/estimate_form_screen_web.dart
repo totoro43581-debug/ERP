@@ -3,7 +3,7 @@ import 'estimate_amount.dart';
 import 'estimate_content.dart';
 import 'estimate_summary.dart';
 import 'estimate_database.dart';
-import 'package:hoho/service/erp_store.dart';
+import 'estimate_header.dart';
 
 class EstimateFormScreenWeb extends StatefulWidget {
   final String estimateId;
@@ -18,6 +18,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
   late Future<Map<String, dynamic>> loading =
       EstimateDatabase.read(widget.estimateId);
   EstimateDraft? draft;
+  EstimateManager? manager;
   bool dirty = false, saving = false;
   Future<void> requestLeave(VoidCallback leavePage) async {
     if (saving) return;
@@ -41,7 +42,10 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
 
   void notify(String msg) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(msg)));
+    ..showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 74),
+        content: Text(msg)));
   Future<void> save() async {
     final doc = draft!;
     if (doc.error != null) {
@@ -51,7 +55,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
     FocusScope.of(context).unfocus();
     setState(() => saving = true);
     try {
-      await EstimateDatabase.save(widget.estimateId, doc);
+      await EstimateDatabase.save(widget.estimateId, doc, manager: manager);
       if (mounted) {
         dirty = false;
         notify('견적을 저장했습니다.');
@@ -82,87 +86,66 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
             draft ??= EstimateDraft(snap.data!['estimateLines'] ?? const []);
         return AbsorbPointer(
             absorbing: saving,
-            child: Column(children: [
-              Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Row(children: [
-                    TextButton.icon(
-                        onPressed: () => requestLeave(widget.onBack),
-                        icon: const Icon(Icons.arrow_back),
-                        label: const Text('목록')),
+            child: LayoutBuilder(builder: (context, box) {
+              final wide = box.maxWidth >= 1020 && box.maxHeight >= 420;
+              return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     Expanded(
-                        child: Text(
-                            '${snap.data!['customerName'] ?? ''} · 인테리어 견적서',
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 17))),
-                    FilledButton(
-                        style: FilledButton.styleFrom(
-                            backgroundColor: Colors.black,
-                            foregroundColor: Colors.white),
-                        onPressed: save,
-                        child: Text(saving ? '저장 중' : '견적 저장'))
-                  ])),
-              _CustomerInfo(snap.data!),
-              Expanded(
-                  child: LayoutBuilder(
-                      builder: (_, box) => Row(children: [
-                            Expanded(
-                                child: EstimateContent(
-                                    draft: doc,
-                                    changed: () =>
-                                        setState(() => dirty = true))),
-                            if (box.maxWidth >= 1020)
-                              SizedBox(width: 310, child: EstimateSummary(doc))
-                          ]))),
-              Container(
-                  width: double.infinity,
-                  color: Colors.black,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                  child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(dirty ? '총 견적금액 · 미저장' : '총 견적금액',
-                            style: const TextStyle(color: Colors.white)),
-                        Text(won(doc.total),
-                            style: const TextStyle(
-                                fontSize: 21,
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold))
-                      ]))
-            ]));
+                        child: Column(children: [
+                      ConstrainedBox(
+                          constraints:
+                              BoxConstraints(maxHeight: box.maxHeight * .47),
+                          child: SingleChildScrollView(
+                              primary: false,
+                              child: EstimateHeader(
+                                  data: snap.data!,
+                                  manager: manager,
+                                  onManager: (v) => setState(() {
+                                        manager = v;
+                                        dirty = true;
+                                      })))),
+                      Expanded(
+                          child: EstimateContent(
+                              draft: doc,
+                              changed: () => setState(() => dirty = true))),
+                      const Divider(height: 1),
+                      Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          child: Row(children: [
+                            TextButton(
+                                onPressed: () => requestLeave(widget.onBack),
+                                child: const Text('목록')),
+                            if (!wide)
+                              Expanded(
+                                  child: TextButton(
+                                      onPressed: () => showModalBottomSheet<
+                                              void>(
+                                          context: context,
+                                          isScrollControlled: true,
+                                          builder: (_) => FractionallySizedBox(
+                                              heightFactor: .84,
+                                              child: EstimateSummary(doc))),
+                                      child: FittedBox(
+                                          child: Text(won(doc.total)))))
+                            else
+                              const Spacer(),
+                            if (dirty && box.maxWidth > 500)
+                              const Text('미저장   '),
+                            FilledButton(
+                                style: FilledButton.styleFrom(
+                                    backgroundColor: Colors.black,
+                                    foregroundColor: Colors.white),
+                                onPressed: save,
+                                child: Text(saving ? '저장 중' : '견적 저장'))
+                          ]))
+                    ])),
+                    if (wide)
+                      SizedBox(
+                          width: (box.maxWidth * .25).clamp(290.0, 390.0),
+                          child: EstimateSummary(doc))
+                  ]);
+            }));
       });
-}
-
-class _CustomerInfo extends StatelessWidget {
-  final Map<String, dynamic> data;
-  const _CustomerInfo(this.data);
-  String date(dynamic v) => v is Timestamp
-      ? v.toDate().toLocal().toIso8601String().split('T').first
-      : (v ?? '미정').toString();
-  @override
-  Widget build(BuildContext context) => ExpansionTile(
-          collapsedBackgroundColor: const Color(0xffdceeff),
-          backgroundColor: const Color(0xffdceeff),
-          dense: true,
-          title: Text(
-              '${data['spaceType'] ?? ''}  ${data['address'] ?? data['address1'] ?? ''}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis),
-          children: [
-            Padding(
-                padding: const EdgeInsets.all(12),
-                child: Wrap(spacing: 20, runSpacing: 6, children: [
-                  Text('담당  ${data['managerName'] ?? ''}'),
-                  Text('연락처  ${data['phoneFormatted'] ?? data['phone'] ?? ''}'),
-                  Text(
-                      '면적  ${data['area1'] ?? data['area'] ?? ''} ${data['area2'] ?? ''}'),
-                  Text('준공  ${data['year'] ?? ''}'),
-                  Text('${data['email'] ?? ''}'),
-                  Text(
-                      '공사  ${date(data['startDate'])} ~ ${date(data['endDate'])}')
-                ]))
-          ]);
 }
