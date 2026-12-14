@@ -1,90 +1,62 @@
 // lib/service/auth/auth_service.dart
 // ============================================================
-// AuthService (Web/App 공통)
-// ✅ 수정1차: 로그인/회원가입 Auth 로직을 Screen에서 분리
-// - FirebaseAuth setPersistence 포함(웹)
-// - 에러코드 → 사용자 메시지 매핑 공통화
+// AuthService (Supabase 버전)
 // ============================================================
 
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AuthService {
   AuthService._();
   static final AuthService instance = AuthService._();
 
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final GoTrueClient _auth = Supabase.instance.client.auth;
 
   // ------------------------------------------------------------
-  // 로그인 (웹에서는 Persistence.LOCAL 유지)
+  // 로그인
   // ------------------------------------------------------------
-  Future<UserCredential> signInWithEmail({
+  Future<AuthResponse> signInWithEmail({
     required String email,
     required String password,
-    bool useLocalPersistence = true, // 웹에서 true 권장
+    bool useLocalPersistence = true,
   }) async {
-    if (useLocalPersistence) {
-      // ✅ 수정1차: 화면에서 setPersistence 제거 → 서비스에서 담당
-      await _auth.setPersistence(Persistence.LOCAL);
-    }
-
-    return _auth.signInWithEmailAndPassword(
+    return await _auth.signInWithPassword(
       email: email,
       password: password,
     );
   }
 
   // ------------------------------------------------------------
-  // 회원가입 + displayName 업데이트
+  // 회원가입
   // ------------------------------------------------------------
-  Future<UserCredential> registerWithEmail({
+  Future<AuthResponse> registerWithEmail({
     required String name,
     required String email,
     required String password,
   }) async {
-    final cred = await _auth.createUserWithEmailAndPassword(
+    return await _auth.signUp(
       email: email,
       password: password,
+      data: {'name': name},
     );
-
-    // displayName 반영
-    await cred.user?.updateDisplayName(name);
-    await cred.user?.reload();
-
-    return cred;
   }
 
   // ------------------------------------------------------------
-  // 에러 메시지 매핑 (화면에서 중복 제거)
+  // 에러 메시지 매핑
   // ------------------------------------------------------------
-  String mapLoginError(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'user-not-found':
-        return '등록되지 않은 이메일입니다.';
-      case 'wrong-password':
-        return '비밀번호가 틀렸습니다.';
-      case 'invalid-email':
-        return '이메일 형식이 올바르지 않습니다.';
-      case 'user-disabled':
-        return '비활성화된 계정입니다.';
-      case 'too-many-requests':
-        return '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.';
-      default:
-        return '로그인 실패: ${e.message ?? e.code}';
+  String mapLoginError(AuthException e) {
+    if (e.message.contains('Invalid login credentials') || e.statusCode == '400') {
+      return '이메일 또는 비밀번호가 올바르지 않습니다.';
     }
+    if (e.message.contains('Email not confirmed')) {
+      return '이메일 인증이 완료되지 않았습니다.';
+    }
+    return '로그인 실패: ${e.message}';
   }
 
-  String mapRegisterError(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'email-already-in-use':
-        return '이미 사용 중인 이메일입니다.';
-      case 'invalid-email':
-        return '이메일 형식이 올바르지 않습니다.';
-      case 'weak-password':
-        return '비밀번호가 너무 약합니다. (6자 이상 권장)';
-      case 'operation-not-allowed':
-        return '이메일/비밀번호 가입이 비활성화되어 있습니다.';
-      default:
-        return '회원가입 실패: ${e.message ?? e.code}';
+  String mapRegisterError(AuthException e) {
+    if (e.message.contains('already registered') || e.message.contains('already exists')) {
+      return '이미 사용 중인 이메일입니다.';
     }
+    return '회원가입 실패: ${e.message}';
   }
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-// ✅ 수정1차: 타임라인/날짜 공통 위젯으로 이동
+// ✅ 수정1차: 타임라인/날жды 공통 위젯으로 이동
 import 'package:hoho/widget/timeline/timeline_dialog.dart';
 import 'package:hoho/widget/timeline/timeline_utils.dart';
 
@@ -111,54 +111,55 @@ class ReceptionDetailScreenWeb extends StatelessWidget {
   Widget build(BuildContext context) {
     final id = _s(data['id']);
 
-    return LayoutBuilder(
-      builder: (context, cons) {
-        final wide = cons.maxWidth > 950;
+    return SelectionArea( // ✅ 주소 및 모든 텍스트 드래그 복사 가능
+      child: LayoutBuilder(
+        builder: (context, cons) {
+          final wide = cons.maxWidth > 950;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 16),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 16),
 
-            // 상세 내용: 내부 카드 없음
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: SingleChildScrollView(
-                  child: wide ? _twoColumn() : _oneColumn(),
+              // 상세 내용: 내부 카드 없음
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: SingleChildScrollView(
+                    child: wide ? _twoColumn() : _oneColumn(),
+                  ),
                 ),
               ),
-            ),
 
-            const SizedBox(height: 20),
+              const SizedBox(height: 20),
 
-            // 하단 버튼 (타임라인 / 목록 / 수정)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton(
-                  // ✅ 수정1차: 공통 TimelineDialog로 이동
-                  onPressed: () => TimelineDialog.showReceptionTimeline(
-                    context: context,
-                    data: data,
+              // 하단 버튼 (타임라인 / 목록 / 수정)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => TimelineDialog.showReceptionTimeline(
+                      context: context,
+                      data: data,
+                    ),
+                    child: const Text('타임라인 보기'),
                   ),
-                  child: const Text('타임라인 보기'),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: onBack,
-                  child: const Text('목록으로'),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: onEdit != null ? () => onEdit!(id) : null,
-                  child: const Text('수정하기'),
-                ),
-              ],
-            ),
-          ],
-        );
-      },
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: onBack,
+                    child: const Text('목록으로'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: onEdit != null ? () => onEdit!(id) : null,
+                    child: const Text('수정하기'),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 

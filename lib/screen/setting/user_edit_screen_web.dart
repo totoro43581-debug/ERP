@@ -1,7 +1,6 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hoho/widget/web_common_dialog.dart';
-import 'package:firebase_auth/firebase_auth.dart'; // ✅ 비밀번호 재설정 메일 발송용
 
 class UserEditScreenWeb extends StatefulWidget {
   final String userId;
@@ -25,22 +24,16 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
 
   bool _isActive = true;
 
-  // 라디오 그룹(기존 화면 유지)
-  String _accountStatus = '매니저(승인)'; // 등급관리
-  String _branchAuth = '모두'; // 지점권한
-  String _spaceAuth = '모두'; // 공간권한
-  String _team = '소속팀없음'; // 소속팀
-  String _workType = '내근'; // 근무형태
-  String _workLogType = '지원팀'; // 업무일지
+  String _accountStatus = '매니저(승인)';
+  String _branchAuth = '모두';
+  String _spaceAuth = '모두';
+  String _team = '소속팀없음';
+  String _workType = '내근';
+  String _workLogType = '지원팀';
 
   bool _loading = true;
-
-  // ✅ 수정4차: 관리자 여부(현재 로그인 사용자 기준)
   bool _isAdmin = false;
 
-  // ===========================
-  // 수정1차: 버튼 스타일(회색 + 보라)
-  // ===========================
   ButtonStyle _greyPurpleBtn() {
     const purple = Color(0xFF7C4DFF);
     return ElevatedButton.styleFrom(
@@ -55,9 +48,6 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
     );
   }
 
-  // ===========================
-  // 수정2차: 색상 파싱/정규화
-  // ===========================
   Color _parseHexToColor(String? hex) {
     if (hex == null) return Colors.transparent;
     final h = hex.trim();
@@ -78,7 +68,6 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
     return '#${v.toUpperCase()}';
   }
 
-  // ✅ 수정4차: 관리자 role 판별(현재 로그인 사용자 문서 기준)
   bool _isAdminRole(String role) {
     return role == '최고관리자' || role == '부관리자';
   }
@@ -86,20 +75,24 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      // ✅ 수정4차: 현재 로그인 사용자 role 조회 → 관리자 여부 결정
-      final current = FirebaseAuth.instance.currentUser;
+      final current = Supabase.instance.client.auth.currentUser;
       if (current != null) {
-        final meSnap =
-        await FirebaseFirestore.instance.collection('users').doc(current.uid).get();
-        final me = meSnap.data() ?? {};
-        final myRole = (me['role'] ?? me['accountStatus'] ?? '').toString();
+        final me = await Supabase.instance.client
+            .from('users')
+            .select()
+            .eq('uid', current.id)
+            .maybeSingle();
+        final myRole = (me?['role'] ?? me?['accountStatus'] ?? '').toString();
         _isAdmin = _isAdminRole(myRole);
       } else {
         _isAdmin = false;
       }
 
-      final snap = await FirebaseFirestore.instance.collection('users').doc(widget.userId).get();
-      final data = snap.data() ?? {};
+      final data = await Supabase.instance.client
+          .from('users')
+          .select()
+          .or('id.eq.${widget.userId},uid.eq.${widget.userId}')
+          .maybeSingle() ?? {};
 
       _emailController.text = (data['email'] ?? '').toString();
       _nameController.text = (data['name'] ?? '').toString();
@@ -125,7 +118,8 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
     final managerColor = _normalizeHex(_managerColorController.text);
 
     try {
-      await FirebaseFirestore.instance.collection('users').doc(widget.userId).set({
+      await Supabase.instance.client.from('users').upsert({
+        'id': widget.userId,
         'email': _emailController.text.trim(),
         'name': _nameController.text.trim(),
         'phone': _phoneController.text.trim(),
@@ -137,8 +131,8 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
         'team': _team,
         'workType': _workType,
         'workLogType': _workLogType,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+        'updatedAt': DateTime.now().toIso8601String(),
+      });
 
       if (!mounted) return;
 
@@ -146,7 +140,6 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
         const SnackBar(content: Text('저장되었습니다.')),
       );
 
-      // ✅ 수정1차(핵심): 저장 성공 후 목록으로 자동 복귀
       widget.onBack();
     } catch (e) {
       if (!mounted) return;
@@ -156,11 +149,6 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
     }
   }
 
-
-  // ============================================================
-  // ✅ 수정3차(유지): 비밀번호 재설정 메일 보내기 (Blaze 없이)
-  // ✅ 수정4차: 관리자만 실행 가능(보안)
-  // ============================================================
   Future<void> _sendPasswordResetEmail() async {
     if (!_isAdmin) {
       _showSnack('권한이 없습니다.');
@@ -174,10 +162,10 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
     }
 
     try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      await Supabase.instance.client.auth.resetPasswordForEmail(email);
       _showSnack('비밀번호 재설정 메일을 발송했습니다.');
-    } on FirebaseAuthException catch (e) {
-      _showSnack('메일 발송 실패: ${e.message ?? e.code}');
+    } on AuthException catch (e) {
+      _showSnack('메일 발송 실패: ${e.message}');
     } catch (e) {
       _showSnack('메일 발송 실패: $e');
     }
@@ -190,9 +178,6 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
     );
   }
 
-  // ---------------------------
-  // 라디오 UI (기존 구조 유지)
-  // ---------------------------
   Widget _radioRow(String title, List<String> items, String value, ValueChanged<String> onChanged) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),

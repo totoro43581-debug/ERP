@@ -1,21 +1,22 @@
 // lib/service/soft_delete_service.dart
 // ===================================================================
-// SoftDeleteService
-// - 수정1차: Firestore 소프트삭제/복원 공통 유틸
+// SoftDeleteService (Supabase 버전)
 // ===================================================================
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SoftDeleteService {
+  static SupabaseClient get _client => Supabase.instance.client;
+
   // ✅ 소프트 삭제
   static Future<void> softDelete({
-    required String collection,
+    required String collection, // Supabase table name
     required String docId,
   }) async {
-    await FirebaseFirestore.instance.collection(collection).doc(docId).update({
+    await _client.from(collection).update({
       'isDeleted': true,
-      'deletedAt': FieldValue.serverTimestamp(),
-    });
+      'deletedAt': DateTime.now().toIso8601String(),
+    }).eq('id', docId);
   }
 
   // ✅ 복원
@@ -23,41 +24,25 @@ class SoftDeleteService {
     required String collection,
     required String docId,
   }) async {
-    await FirebaseFirestore.instance.collection(collection).doc(docId).update({
+    await _client.from(collection).update({
       'isDeleted': false,
       'deletedAt': null,
-    });
+    }).eq('id', docId);
   }
 
-  // ✅ (선택) 완전 삭제(휴지통에서만 사용 권장)
+  // ✅ 완전 삭제
   static Future<void> hardDelete({
     required String collection,
     required String docId,
   }) async {
-    await FirebaseFirestore.instance.collection(collection).doc(docId).delete();
+    await _client.from(collection).delete().eq('id', docId);
   }
 
-  // ✅ (권장) 기존 문서들 isDeleted 필드 없으면 false로 채우기 (관리자 1회 실행용)
+  // ✅ isDeleted가 null인 항목 false로 채우기
   static Future<void> migrateFillIsDeletedFalse({
     required String collection,
     int batchSize = 300,
   }) async {
-    final qs = await FirebaseFirestore.instance.collection(collection).limit(batchSize).get();
-    if (qs.docs.isEmpty) return;
-
-    final batch = FirebaseFirestore.instance.batch();
-    int count = 0;
-
-    for (final doc in qs.docs) {
-      final data = doc.data();
-      if (!data.containsKey('isDeleted')) {
-        batch.update(doc.reference, {'isDeleted': false});
-        count++;
-      }
-    }
-
-    if (count > 0) {
-      await batch.commit();
-    }
+    await _client.from(collection).update({'isDeleted': false}).filter('isDeleted', 'is', 'null');
   }
 }

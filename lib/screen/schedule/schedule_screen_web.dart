@@ -50,7 +50,7 @@
 //   2) 팝업에서 수정 클릭 시: onOpenEdit 있으면 호출 + 팝업 닫기
 // ===================================================================
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -124,7 +124,6 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
 
   DateTime? _parseAnyDate(dynamic v) {
     if (v == null) return null;
-    if (v is Timestamp) return v.toDate();
     if (v is DateTime) return v;
 
     if (v is String) {
@@ -358,22 +357,20 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   // ===========================
   // ✅ 수정11차: 휴일 스트림/적용
   // ===========================
-  Stream<QuerySnapshot> _holidayStreamForRange(DateTime start, DateTime end) {
-    return FirebaseFirestore.instance
-        .collection('holidays')
-        .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('date', isLessThanOrEqualTo: Timestamp.fromDate(end))
-        .snapshots();
+  Stream<List<Map<String, dynamic>>> _holidayStreamForRange(DateTime start, DateTime end) {
+    return Supabase.instance.client
+        .from('holidays')
+        .stream(primaryKey: ['id']);
   }
 
-  void _applyHolidaySnapshot(AsyncSnapshot<QuerySnapshot> snap) {
+  void _applyHolidaySnapshot(AsyncSnapshot<List<Map<String, dynamic>>> snap, DateTime start, DateTime end) {
     _holidayMap.clear();
     if (!snap.hasData) return;
 
-    for (final doc in snap.data!.docs) {
-      final d = (doc.data() as Map<String, dynamic>);
+    for (final d in snap.data!) {
       final dt = _parseAnyDate(d['date']);
       if (dt == null) continue;
+      if (dt.isBefore(start) || dt.isAfter(end)) continue;
       final key = DateFormat('yyyy-MM-dd').format(DateTime(dt.year, dt.month, dt.day));
       final name = s(d['name']).trim();
       if (name.isNotEmpty) _holidayMap[key] = name;
@@ -405,8 +402,12 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           child: SizedBox(
             width: 560,
-            child: FutureBuilder<DocumentSnapshot>(
-              future: FirebaseFirestore.instance.collection('receptions').doc(receptionId).get(),
+            child: FutureBuilder<Map<String, dynamic>?>(
+              future: Supabase.instance.client
+                  .from('receptions')
+                  .select()
+                  .eq('id', receptionId)
+                  .maybeSingle(),
               builder: (context, snap) {
                 if (snap.hasError) {
                   return _popupFrame(
@@ -435,8 +436,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                   );
                 }
 
-                final doc = snap.data!;
-                if (!doc.exists) {
+                final data = snap.data;
+                if (data == null) {
                   return _popupFrame(
                     title: '데이터 없음',
                     body: const Padding(
@@ -449,8 +450,6 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                     onDelete: null,
                   );
                 }
-
-                final data = (doc.data() as Map<String, dynamic>);
 
                 final title = s(data['projectName'] ??
                     data['project'] ??
@@ -483,10 +482,10 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                 final siteSub = s(data['siteManagerSub'] ?? data['siteSub'] ?? '').trim();
 
                 Future<void> doDelete() async {
-                  await FirebaseFirestore.instance.collection('receptions').doc(receptionId).update({
+                  await Supabase.instance.client.from('receptions').update({
                     'isDeleted': true,
-                    'deletedAt': FieldValue.serverTimestamp(),
-                  });
+                    'deletedAt': DateTime.now().toIso8601String(),
+                  }).eq('id', receptionId);
                 }
 
                 return _popupFrame(
@@ -694,7 +693,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   // ===========================
   // ✅ 수정13-1차: 좌측 "오늘상담" = _focusDay 기준 상담(미팅) 목록
   // ===========================
-  List<_ScheduleItem> _todayConsultItems(AsyncSnapshot<QuerySnapshot> snap) {
+  List<_ScheduleItem> _todayConsultItems(AsyncSnapshot<List<Map<String, dynamic>>> snap) {
     final ds = _dayStart(_focusDay);
     final de = _dayEnd(_focusDay);
 
@@ -707,7 +706,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     return onlyMeeting;
   }
 
-  Widget _todayConsultListBox(AsyncSnapshot<QuerySnapshot> snap) {
+  Widget _todayConsultListBox(AsyncSnapshot<List<Map<String, dynamic>>> snap) {
     final list = _todayConsultItems(snap);
 
     final header = DateFormat('M/d').format(_focusDay);
@@ -850,7 +849,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   }
 
   // ✅ 수정13-1차: 좌측 패널은 receptions snap을 받아야 "오늘상담"이 동작합니다.
-  Widget _leftPanelWithSnap(AsyncSnapshot<QuerySnapshot> receptionsSnap) {
+  Widget _leftPanelWithSnap(AsyncSnapshot<List<Map<String, dynamic>>> receptionsSnap) {
     return Container(
       width: 280,
       decoration: const BoxDecoration(
@@ -1079,16 +1078,16 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   // 공통: 스냅샷 → 이벤트 리스트(범위)
   // ===========================
   List<_ScheduleItem> _buildItemsFromSnapshotRange(
-      AsyncSnapshot<QuerySnapshot> snap, {
+      AsyncSnapshot<List<Map<String, dynamic>>> snap, {
         required DateTime start,
         required DateTime end,
       }) {
     if (!snap.hasData) return const [];
-    final docs = snap.data!.docs;
+    final docs = snap.data!;
 
     final items = <_ScheduleItem>[];
     for (final doc in docs) {
-      final d = (doc.data() as Map<String, dynamic>);
+      final d = doc;
       if (d['isDeleted'] == true) continue;
 
       // ✅ 수정15차: 역할탭(전체/미팅/시공/디자이너/지원) 필터 고정
@@ -1136,7 +1135,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
         if (branch.isNotEmpty && !branch.contains(_branchTab)) continue;
       }
 
-      final extracted = _extractEventsFromDoc(doc.id, d);
+      final extracted = _extractEventsFromDoc(s(d['id']), d);
       for (final it in extracted) {
         if (it.when.isBefore(start) || it.when.isAfter(end)) continue;
         items.add(it);
@@ -1221,7 +1220,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     );
   }
 
-  Widget _calendarGrid(AsyncSnapshot<QuerySnapshot> snap) {
+  Widget _calendarGrid(AsyncSnapshot<List<Map<String, dynamic>>> snap) {
     final cells = _buildMonthCells(_month);
 
     final start = DateTime(cells.first.year, cells.first.month, cells.first.day);
@@ -1384,7 +1383,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     );
   }
 
-  Widget _weekBoard(AsyncSnapshot<QuerySnapshot> snap) {
+  Widget _weekBoard(AsyncSnapshot<List<Map<String, dynamic>>> snap) {
     final ws = _weekStart(_focusDay);
     final we = _weekEnd(_focusDay);
 
@@ -1484,7 +1483,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     return '${DateFormat('yyyy.MM.dd').format(d)} ($dow)';
   }
 
-  Widget _dayList(AsyncSnapshot<QuerySnapshot> snap) {
+  Widget _dayList(AsyncSnapshot<List<Map<String, dynamic>>> snap) {
     final ds = _dayStart(_focusDay);
     final de = _dayEnd(_focusDay);
 
@@ -1604,7 +1603,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     );
   }
 
-  Widget _scheduleListView(AsyncSnapshot<QuerySnapshot> snap) {
+  Widget _scheduleListView(AsyncSnapshot<List<Map<String, dynamic>>> snap) {
     final items = _buildItemsFromSnapshotRange(snap, start: _monthStart, end: _monthEnd);
     if (items.isEmpty) {
       return const Center(
@@ -1647,8 +1646,10 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
 
     // ✅ 핵심 수정(에러 방지): receptions StreamBuilder를 Row 전체로 올려서
     // 좌측 패널도 동일 snap으로 "오늘상담"을 렌더링 가능하게 함
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection('receptions').limit(limit).snapshots(),
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: Supabase.instance.client
+          .from('receptions')
+          .stream(primaryKey: ['id']),
       builder: (context, receptionsSnap) {
         if (receptionsSnap.hasError) {
           return Center(
@@ -1679,18 +1680,19 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                             border: Border.all(color: _line),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: StreamBuilder<QuerySnapshot>(
+                          child: StreamBuilder<List<Map<String, dynamic>>>(
                             stream: _holidayStreamForRange(hr.start, hr.end),
                             builder: (context, holidaySnap) {
-                              _applyHolidaySnapshot(holidaySnap);
+                              _applyHolidaySnapshot(holidaySnap, hr.start, hr.end);
 
-                              return StreamBuilder<QuerySnapshot>(
-                                stream: FirebaseFirestore.instance.collection('users').snapshots(),
+                              return StreamBuilder<List<Map<String, dynamic>>>(
+                                stream: Supabase.instance.client
+                                    .from('users')
+                                    .stream(primaryKey: ['id']),
                                 builder: (context, userSnap) {
                                   _consultColorMap.clear();
                                   if (userSnap.hasData) {
-                                    for (final doc in userSnap.data!.docs) {
-                                      final d = (doc.data() as Map<String, dynamic>);
+                                    for (final d in userSnap.data!) {
                                       final name = s(d['displayName'] ?? d['name']).trim();
                                       final hex = s(d['managerColor'] ?? d['color']).trim();
                                       if (name.isEmpty || hex.isEmpty) continue;
@@ -1773,8 +1775,12 @@ class _ReceptionDetailLoaderWeb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<DocumentSnapshot>(
-      future: FirebaseFirestore.instance.collection('receptions').doc(receptionId).get(),
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: Supabase.instance.client
+          .from('receptions')
+          .select()
+          .eq('id', receptionId)
+          .maybeSingle(),
       builder: (context, snap) {
         if (snap.hasError) {
           return Scaffold(
@@ -1787,14 +1793,13 @@ class _ReceptionDetailLoaderWeb extends StatelessWidget {
           );
         }
 
-        final doc = snap.data!;
-        if (!doc.exists) {
+        final data = snap.data;
+        if (data == null) {
           return Scaffold(
             body: Center(child: Text('문서를 찾을 수 없습니다. id=$receptionId')),
           );
         }
 
-        final data = (doc.data() as Map<String, dynamic>);
         data['id'] = receptionId;
 
         return Scaffold(

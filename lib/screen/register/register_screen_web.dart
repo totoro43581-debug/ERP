@@ -1,10 +1,11 @@
 // lib/screen/register/register_screen_web.dart
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:hoho/service/auth/register_service.dart';
 import 'package:hoho/widget/auth/auth_form_card_web.dart';
 import 'package:hoho/widget/auth/auth_text_field_web.dart';
+import 'package:hoho/service/auth/auth_service.dart';
 import 'package:hoho/widget/common/snack_utils.dart';
 
 class RegisterScreenWeb extends StatefulWidget {
@@ -15,13 +16,11 @@ class RegisterScreenWeb extends StatefulWidget {
 }
 
 class _RegisterScreenWebState extends State<RegisterScreenWeb> {
-  // ✅ 수정1차: 입력 컨트롤러 유지(로직만 서비스로 분리)
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
 
-  // ✅ 수정1차: 서비스 주입
   final RegisterService _service = RegisterService();
 
   bool _isLoading = false;
@@ -73,9 +72,10 @@ class _RegisterScreenWebState extends State<RegisterScreenWeb> {
       if (!mounted) return;
       SnackUtils.show(context, '회원가입이 완료되었습니다.');
       Navigator.pop(context);
-    } on FirebaseAuthException catch (e) {
+    } on AuthException catch (e) {
       if (!mounted) return;
-      SnackUtils.show(context, '회원가입 실패: ${e.message}');
+      final msg = AuthService.instance.mapRegisterError(e);
+      SnackUtils.show(context, msg);
     } catch (e) {
       if (!mounted) return;
       SnackUtils.show(context, '오류 발생: $e');
@@ -125,6 +125,7 @@ class _RegisterScreenWebState extends State<RegisterScreenWeb> {
               onPressed: _isLoading ? null : _register,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF29A168),
+                foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(48),
               ),
               child: _isLoading

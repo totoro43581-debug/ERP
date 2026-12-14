@@ -6,7 +6,6 @@
 // - 현재는 UI 뼈대 + 기본정보 표시까지 구현 (세부 항목/합계 계산은 다음 단계)
 // ===================================================================
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 class EstimateFormScreenWeb extends StatelessWidget {
@@ -95,7 +94,7 @@ class EstimateFormScreenWeb extends StatelessWidget {
                       _SectionRow(title: '6. 방문/문틀', amountText: '425,402원'),
                       const SizedBox(height: 24),
 
-                      // ✅ 다음 단계: Firestore에서 "공간별 항목" 불러와 칩/옵션/단가를 붙일 예정
+                      // ✅ 다음 단계: Supabase에서 "공간별 항목" 불러와 칩/옵션/단가를 붙일 예정
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
@@ -133,12 +132,14 @@ class EstimateFormScreenWeb extends StatelessWidget {
 
   String _tsToYmd(dynamic v) {
     if (v == null) return '';
-    if (v is Timestamp) {
-      final d = v.toDate();
-      final y = d.year.toString().padLeft(4, '0');
-      final m = d.month.toString().padLeft(2, '0');
-      final dd = d.day.toString().padLeft(2, '0');
-      return '$y-$m-$dd';
+    if (v is String) {
+      final dt = DateTime.tryParse(v);
+      if (dt != null) {
+        final y = dt.year.toString().padLeft(4, '0');
+        final m = dt.month.toString().padLeft(2, '0');
+        final dd = dt.day.toString().padLeft(2, '0');
+        return '$y-$m-$dd';
+      }
     }
     return _s(v);
   }

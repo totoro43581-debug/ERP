@@ -59,6 +59,9 @@ class WebListScaffold extends StatelessWidget {
   /// - 0이면: 강제 최소폭 없음(콘텐츠가 화면을 넘을 때만 자연 발생)
   final double minContentWidth;
 
+  /// ✅ 가로 스크롤 허용 여부 (true: 기존처럼 가로스크롤 허용, false: 유동형 화면에 맞춤)
+  final bool allowHorizontalScroll;
+
   const WebListScaffold({
     super.key,
     required this.limit,
@@ -72,6 +75,7 @@ class WebListScaffold extends StatelessWidget {
     this.filters,
     required this.childTable,
     this.minContentWidth = 0,
+    this.allowHorizontalScroll = true,
   });
 
   @override
@@ -103,25 +107,31 @@ class WebListScaffold extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // ---- Left group (flex 금지)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (showDeleteButton) ...[
-                    WebCommonButton.pill(
-                      text: '삭제',
-                      onPressed: onDeleteTap,
-                      type: WebButtonType.delete,
-                      minWidth: 64,
-                      height: 28,
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  _LimitDropdown(value: limit, onChanged: onLimitChanged),
-                  const SizedBox(width: 10),
-                  if (filters != null) filters!,
-                ],
+              // ---- Left group (Expanded + Horizontal Scroll)
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (showDeleteButton) ...[
+                        WebCommonButton.pill(
+                          text: '삭제',
+                          onPressed: onDeleteTap,
+                          type: WebButtonType.delete,
+                          minWidth: 64,
+                          height: 28,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      _LimitDropdown(value: limit, onChanged: onLimitChanged),
+                      const SizedBox(width: 10),
+                      if (filters != null) filters!,
+                    ],
+                  ),
+                ),
               ),
+              const SizedBox(width: 12),
 
               // ---- Right group (flex 금지)
               Row(
@@ -187,6 +197,30 @@ class WebListScaffold extends StatelessWidget {
             ),
           ),
         );
+
+        if (!allowHorizontalScroll) {
+          // ✅ 가로 스크롤 허용하지 않고 유동적으로 채우기
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              topBar,
+              const Divider(height: 1),
+              Expanded(
+                child: SizedBox(
+                  height: tableAreaH,
+                  child: Scrollbar(
+                    thumbVisibility: true,
+                    notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.vertical,
+                      child: childTable,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
 
         return ScrollConfiguration(
           behavior: const _NoGlowBehavior(),

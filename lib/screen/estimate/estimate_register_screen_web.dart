@@ -1,22 +1,11 @@
 // lib/screen/estimate/estimate_register_screen_web.dart
 // ===================================================================
-// 견적 등록 (Web)
-// - HomeScreenWeb 메인 컨텐츠 영역 안에서 렌더링 (Scaffold/AppBar 사용 금지)
-// - 이미지 참고 UI: "인테리어 견적서" 폼 레이아웃
-//
-// ✅ 수정1차(이번):
-// - 화이트 배경 라운드 폼 + 중앙 타이틀 + 초록 라인(상단 강조)
-// - 주거공간/상업공간 라디오
-// - 고객명/휴대폰(자동 포맷)/면적2칸/이메일/년식(YYYY)/주소
-// - 공사시작/공사마감 예정일(캘린더 선택)
-// - 담당 매니저(로그인 사용자 displayName 자동 표시, 읽기 전용)
-// - 저장하기(필수값 검증 후 Firestore 저장)
+// 견적 등록 (Web - Supabase 버전)
 // ===================================================================
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class EstimateRegisterScreenWeb extends StatefulWidget {
   final VoidCallback onCancel;
@@ -50,16 +39,16 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
   String _spaceType = '주거공간'; // '주거공간' | '상업공간'
   bool _saving = false;
 
-  // 담당 매니저 표시(로그인 사용자 displayName)
+  // 담당 매니저 표시
   String _managerName = '';
 
-  // Firestore 컬렉션명(프로젝트에 맞게 고정)
+  // Supabase 테이블명
   static const String kCollection = 'estimates';
 
   @override
   void initState() {
     super.initState();
-    _loadManagerName(); // ✅ 수정1차
+    _loadManagerName();
   }
 
   @override
@@ -74,33 +63,30 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
     super.dispose();
   }
 
-  // -----------------------------
-  // ✅ 수정1차: 담당자명 로드
-  // - users/{uid}.displayName 우선
-  // - 없으면 Auth displayName fallback
-  // -----------------------------
   Future<void> _loadManagerName() async {
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = Supabase.instance.client.auth.currentUser;
       if (user == null) return;
 
-      final uid = user.uid;
-      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-      final dn = (doc.data() ?? const {})['displayName'];
+      final uid = user.id;
+      final res = await Supabase.instance.client
+          .from('users')
+          .select()
+          .eq('uid', uid)
+          .maybeSingle();
+
+      final dn = res?['name'] ?? res?['displayName'] ?? user.userMetadata?['name'];
 
       setState(() {
         _managerName = (dn is String && dn.trim().isNotEmpty)
             ? dn.trim()
-            : ((user.displayName ?? '').trim().isNotEmpty ? user.displayName!.trim() : ''); // fallback
+            : ((user.email ?? '').trim());
       });
     } catch (_) {
-      // 조용히 무시(필드만 빈값)
+      // 조용히 무시
     }
   }
 
-  // -----------------------------
-  // 유틸: 날짜 포맷
-  // -----------------------------
   String _fmtDate(DateTime? d) {
     if (d == null) return '';
     final y = d.year.toString().padLeft(4, '0');
@@ -109,10 +95,6 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
     return '$y-$m-$dd';
   }
 
-  // -----------------------------
-  // ✅ 수정1차: 필수값 검증
-  // (이미지 기준: 고객명/휴대폰/주소/시작/마감/면적 최소 1개 입력은 필수로 잡음)
-  // -----------------------------
   bool get _canSave {
     final nameOk = _customerName.text.trim().isNotEmpty;
     final phoneOk = _phone.text.replaceAll(RegExp(r'[^0-9]'), '').length >= 10;
@@ -122,22 +104,19 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
     return nameOk && phoneOk && addrOk && dateOk && areaOk && !_saving;
   }
 
-  // -----------------------------
-  // ✅ 수정1차: 저장
-  // -----------------------------
   Future<void> _save() async {
     if (!_canSave) return;
 
     setState(() => _saving = true);
 
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      final uid = user?.uid ?? '';
+      final user = Supabase.instance.client.auth.currentUser;
+      final uid = user?.id ?? '';
 
       final phoneDigits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
 
       final data = <String, dynamic>{
-        'spaceType': _spaceType, // 주거/상업
+        'spaceType': _spaceType,
         'customerName': _customerName.text.trim(),
         'phone': phoneDigits,
         'phoneFormatted': _phone.text.trim(),
@@ -146,15 +125,15 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
         'email': _email.text.trim(),
         'year': _year.text.trim(),
         'address': _address.text.trim(),
-        'startDate': _startDate == null ? null : Timestamp.fromDate(_startDate!),
-        'endDate': _endDate == null ? null : Timestamp.fromDate(_endDate!),
+        'startDate': _startDate?.toIso8601String(),
+        'endDate': _endDate?.toIso8601String(),
         'managerUid': uid,
         'managerName': _managerName,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
+        'createdAt': DateTime.now().toIso8601String(),
+        'updatedAt': DateTime.now().toIso8601String(),
       };
 
-      await FirebaseFirestore.instance.collection(kCollection).add(data);
+      await Supabase.instance.client.from(kCollection).insert(data);
 
       widget.onSaved?.call();
     } catch (e) {
@@ -179,10 +158,6 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
     );
   }
 
-  // -----------------------------
-  // 날짜 선택(기본 showDatePicker)
-  // ※ 추후 원하시면 2개월(2패널) 커스텀 다이얼로그로 동일 UI로 맞춰드리겠습니다.
-  // -----------------------------
   Future<void> _pickDate({required bool isStart}) async {
     final now = DateTime.now();
     final init = isStart ? (_startDate ?? now) : (_endDate ?? now);
@@ -199,13 +174,11 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
     setState(() {
       if (isStart) {
         _startDate = picked;
-        // 시작일 선택 후, 마감일이 시작일보다 이전이면 자동 보정
         if (_endDate != null && _endDate!.isBefore(picked)) {
           _endDate = picked;
         }
       } else {
         _endDate = picked;
-        // 마감일 선택 후, 시작일이 마감일보다 이후이면 자동 보정
         if (_startDate != null && _startDate!.isAfter(picked)) {
           _startDate = picked;
         }
@@ -213,9 +186,6 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
     });
   }
 
-  // -----------------------------
-  // UI 컴포넌트
-  // -----------------------------
   Widget _label(String text, {bool required = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -296,12 +266,8 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
     );
   }
 
-  // -----------------------------
-  // Build
-  // -----------------------------
   @override
   Widget build(BuildContext context) {
-    // 메인 컨텐츠 영역 안에서 “중앙 정렬 + 고정 폭” 느낌
     return Align(
       alignment: Alignment.topCenter,
       child: SingleChildScrollView(
@@ -330,18 +296,13 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 14),
-
-              // 상단 그린 라인
               Container(height: 4, width: double.infinity, color: const Color(0xFF22C55E)),
               const SizedBox(height: 18),
-
               const Text(
                 '기본 정보를 입력해주세요.',
                 style: TextStyle(color: Color(0xFF22C55E), fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 18),
-
-              // 라디오(주거/상업)
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -361,8 +322,6 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                 ],
               ),
               const SizedBox(height: 14),
-
-              // 1행: 고객명 / 휴대폰
               Row(
                 children: [
                   Expanded(
@@ -370,11 +329,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _label('고객명', required: true),
-                        _textField(
-                          controller: _customerName,
-                          hint: '',
-                          keyboardType: TextInputType.text,
-                        ),
+                        _textField(controller: _customerName, hint: '', keyboardType: TextInputType.text),
                       ],
                     ),
                   ),
@@ -399,8 +354,6 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                 ],
               ),
               const SizedBox(height: 14),
-
-              // 2행: 면적(2칸) / 이메일
               Row(
                 children: [
                   Expanded(
@@ -438,19 +391,13 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _label('이메일', required: false),
-                        _textField(
-                          controller: _email,
-                          hint: '이메일',
-                          keyboardType: TextInputType.emailAddress,
-                        ),
+                        _textField(controller: _email, hint: '이메일', keyboardType: TextInputType.emailAddress),
                       ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
-
-              // 3행: 년식(YYYY) / 주소
               Row(
                 children: [
                   SizedBox(
@@ -477,19 +424,13 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _label('주소', required: true),
-                        _textField(
-                          controller: _address,
-                          hint: '주소를 입력하세요.',
-                          keyboardType: TextInputType.text,
-                        ),
+                        _textField(controller: _address, hint: '주소를 입력하세요.', keyboardType: TextInputType.text),
                       ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
-
-              // 4행: 공사 시작/마감 예정일
               Row(
                 children: [
                   Expanded(
@@ -512,8 +453,6 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                 ],
               ),
               const SizedBox(height: 14),
-
-              // 담당 매니저(읽기 전용)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -541,10 +480,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 26),
-
-              // 하단 버튼
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -563,7 +499,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
                     child: ElevatedButton(
                       onPressed: _canSave ? _save : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF3F3F46), // 이미지 느낌의 다크 버튼
+                        backgroundColor: const Color(0xFF3F3F46),
                         foregroundColor: Colors.white,
                         disabledBackgroundColor: const Color(0xFF9CA3AF),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -581,10 +517,6 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
   }
 }
 
-// ===================================================================
-// ✅ 수정1차: 휴대폰 자동 하이픈 포맷터 (010-1234-5678 / 011-123-4567 등)
-// - digitsOnly와 함께 사용
-// ===================================================================
 class _PhoneAutoDashFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
@@ -599,10 +531,8 @@ class _PhoneAutoDashFormatter extends TextInputFormatter {
     } else if (digits.length <= 7) {
       formatted = '${digits.substring(0, 3)}-${digits.substring(3)}';
     } else if (digits.length <= 11) {
-      // 010-1234-5678
       formatted = '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
     } else {
-      // 너무 길면 11자리까지만
       final cut = digits.substring(0, 11);
       formatted = '${cut.substring(0, 3)}-${cut.substring(3, 7)}-${cut.substring(7)}';
     }

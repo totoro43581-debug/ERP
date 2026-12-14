@@ -34,9 +34,8 @@
 // ============================================================
 
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 // 접수, 수정
 import 'package:hoho/screen/reception/reception_list_screen_web.dart';
@@ -129,12 +128,15 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   }
 
   Future<void> _loadUserName() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
 
     try {
-      final snap = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-      final data = snap.data();
+      final data = await Supabase.instance.client
+          .from('users')
+          .select()
+          .eq('uid', user.id)
+          .maybeSingle();
       if (!mounted) return;
 
       final name = (data?['name'] ?? '').toString();
@@ -148,21 +150,21 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     }
   }
 
-  // ✅ 경량화1차: 관리자 여부 로드 (요금 없이 config/main/admins/{uid} 존재 여부)
+  // ✅ 경량화1차: 관리자 여부 로드
   Future<void> _loadIsAdmin() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
 
     try {
-      final adminDoc = await FirebaseFirestore.instance
-          .collection('config')
-          .doc('main')
-          .collection('admins')
-          .doc(user.uid)
-          .get();
+      final data = await Supabase.instance.client
+          .from('users')
+          .select()
+          .eq('uid', user.id)
+          .maybeSingle();
 
       if (!mounted) return;
-      setState(() => _isAdmin = adminDoc.exists);
+      final role = (data?['role'] ?? data?['accountStatus'] ?? '').toString();
+      setState(() => _isAdmin = role == '최고관리자' || role == '부관리자' || role == 'admin' || data?['isAdmin'] == true);
     } catch (_) {
       // 실패 시 false 유지
       if (!mounted) return;
@@ -198,7 +200,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   Future<void> _logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('last_route');
-    await FirebaseAuth.instance.signOut();
+    await Supabase.instance.client.auth.signOut();
     if (!mounted) return;
     Navigator.pushReplacementNamed(context, '/');
   }
@@ -241,11 +243,14 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   // ✅ 수정2차: 통합일정에서 클릭된 receptionId → doc 조회 → 상세(data) 렌더링
   Future<void> _openScheduleReceptionDetail(String receptionId) async {
     try {
-      final doc = await FirebaseFirestore.instance.collection('receptions').doc(receptionId).get();
-      if (!doc.exists) return;
+      final data = await Supabase.instance.client
+          .from('receptions')
+          .select()
+          .eq('id', receptionId)
+          .maybeSingle();
+      if (data == null) return;
 
-      final data = doc.data() ?? <String, dynamic>{};
-      data['id'] = doc.id; // ✅ 상세/리스트 공통 패턴
+      data['id'] = receptionId; // ✅ 상세/리스트 공통 패턴
 
       if (!mounted) return;
       setState(() {
@@ -328,39 +333,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     // ignore: avoid_print
     print('✅ _buildContent() called: selected=$_selectedIndex, popup=$_popupIndex, reception=$_receptionSubScreen');
 
-    // ✅ 수정23차(디버그): 접수 탭이면 무조건 ReceptionListScreenWeb 강제 렌더링
-    if (_popupIndex == null && _selectedIndex == 0) {
-      return Builder(
-        builder: (ctx) {
-          try {
-            return ReceptionListScreenWeb(
-              onRegisterTap: () => setState(() => _receptionSubScreen = 'register'),
-              onEditTap: (id) {
-                setState(() {
-                  _selectedReceptionId = id;
-                  _receptionSubScreen = 'edit';
-                });
-              },
-              onDetailTap: (rowData) {
-                setState(() {
-                  _selectedReceptionData = rowData;
-                  _selectedReceptionId = rowData['id']?.toString();
-                  _receptionSubScreen = 'detail';
-                });
-              },
-            );
-          } catch (e) {
-            return Container(
-              padding: const EdgeInsets.all(16),
-              color: Colors.white,
-              child: Text('❌ ReceptionListScreenWeb 렌더링 중 예외: $e'),
-            );
-          }
-        },
-      );
-    }
-
-    // ✅ 수정32차: 접수 탭에서는 무조건 접수 리스트 렌더링(메인 컨텐츠 빈 화면 방지)
+    // ✅ 접수 탭 라우팅 (_buildReceptionContent 호출)
     if (_selectedIndex == 0 && _popupIndex == null) {
       return _buildReceptionContent();
     }

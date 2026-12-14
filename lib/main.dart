@@ -1,55 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // ✅ 수정1차: Firebase 옵션 로그 출력용
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'firebase_options.dart';
 import 'screen/login/login_screen_web.dart';
 import 'screen/home/home_screen_web.dart';
 import 'screen/reception/reception_register_screen_web.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
+
+  // ✅ Supabase 초기화
+  await Supabase.initialize(
+    url: 'https://lwijgjpusgifmxnbmzqf.supabase.co',
+    publishableKey: 'sb_publishable_hDi4ckhRkGB3wYocCg6NNQ_hwHaP1mm',
   );
 
-  // ✅ 수정1차: 집/회사/노트북이 "같은 Firebase 프로젝트"를 보는지 즉시 확정하는 로그
-  // - 3대 기기에서 이 3줄이 100% 동일해야 "같은 DB"입니다.
   // ignore: avoid_print
-  print('FIREBASE_PROJECT_ID = ${FirebaseFirestore.instance.app.options.projectId}');
-  // ignore: avoid_print
-  print('FIREBASE_APP_ID     = ${FirebaseFirestore.instance.app.options.appId}');
-  // ignore: avoid_print
-  print('FIREBASE_API_KEY    = ${FirebaseFirestore.instance.app.options.apiKey}');
-
-  // 로그인 세션 유지 설정
-  await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
-
-  // ✅ 수정28차: Flutter 에러를 화면에 강제 표시(웹에서 흰 화면으로 먹히는 것 방지)
-  FlutterError.onError = (FlutterErrorDetails details) {
-    FlutterError.presentError(details);
-  };
-
-  ErrorWidget.builder = (FlutterErrorDetails details) {
-    return Material(
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: SingleChildScrollView(
-          child: Text(
-            '❌ Flutter ErrorWidget\n\n'
-                '${details.exceptionAsString()}\n\n'
-                '${details.stack ?? ''}',
-            style: const TextStyle(fontSize: 12, color: Colors.red),
-          ),
-        ),
-      ),
-    );
-  };
-
+  print('SUPABASE_URL = https://lwijgjpusgifmxnbmzqf.supabase.co');
 
   runApp(const MyApp());
 }
@@ -65,29 +33,21 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         fontFamily: 'Pretendard',
-
-        // ============================================================
-        // 수정1차(누적): 팝업/다이얼로그 배경을 항상 White로 고정(에러 없는 안전 버전)
-        // ============================================================
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF7C4DFF),
           brightness: Brightness.light,
         ).copyWith(
           surface: Colors.white,
         ),
-
         dialogTheme: const DialogThemeData(
           backgroundColor: Colors.white,
         ),
-
         popupMenuTheme: const PopupMenuThemeData(
           color: Colors.white,
         ),
-
-        // DropdownMenu(Material3) 계열
         dropdownMenuTheme: const DropdownMenuThemeData(
           menuStyle: MenuStyle(
-            backgroundColor: MaterialStatePropertyAll(Colors.white),
+            backgroundColor: WidgetStatePropertyAll(Colors.white),
           ),
         ),
       ),
@@ -120,73 +80,12 @@ class AuthGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<User?>(
-      future: FirebaseAuth.instance.authStateChanges().first,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-
-        final user = snapshot.data;
-        if (user == null) {
-          return const LoginScreenWeb();
-        } else {
-          return const RouteRestorer(); // ✅ 로그인 상태면 복원 시도
-        }
-      },
-    );
-  }
-}
-
-// ✅ 마지막 경로 복원 위젯
-class RouteRestorer extends StatefulWidget {
-  const RouteRestorer({super.key});
-
-  @override
-  State<RouteRestorer> createState() => _RouteRestorerState();
-}
-
-class _RouteRestorerState extends State<RouteRestorer> {
-  Widget? _screen;
-
-  @override
-  void initState() {
-    super.initState();
-    _restoreLastRoute();
-  }
-
-  Future<void> _restoreLastRoute() async {
-    final prefs = await SharedPreferences.getInstance();
-    final route = prefs.getString('last_route') ?? '/home';
-
-    setState(() {
-      switch (route) {
-        case '/home':
-          _screen = const HomeScreenWeb();
-          break;
-        case '/reception-register':
-          _screen = ReceptionRegisterScreenWeb(
-            onCancel: () {
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(builder: (_) => const HomeScreenWeb()),
-              );
-            },
-          );
-          break;
-        default:
-          _screen = const HomeScreenWeb(); // fallback
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _screen ??
-        const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        );
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null) {
+      return const LoginScreenWeb();
+    } else {
+      return const HomeScreenWeb();
+    }
   }
 }
 
@@ -200,7 +99,6 @@ class RouteTrackingObserver extends NavigatorObserver {
 
   @override
   void didPush(Route route, Route? previousRoute) {
-    // 🔴 push가 발생하면 무조건 콘솔에 출력 (원인 파일 찾기용)
     // ignore: avoid_print
     print('🔴 didPush: ${route.settings.name ?? route}');
     _saveRoute(route.settings.name);

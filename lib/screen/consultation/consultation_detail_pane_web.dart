@@ -10,9 +10,9 @@
 // 2) String ifEmpty 확장 공통화(service/string_ext.dart)
 // ===================================================================
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:hoho/widget/detail/web_detail_widgets.dart';
 import 'package:hoho/service/string_ext.dart';
@@ -36,15 +36,13 @@ class ConsultationDetailPaneWeb extends StatefulWidget {
 class _ConsultationDetailPaneWebState extends State<ConsultationDetailPaneWeb> {
   final DateFormat _dtf = DateFormat('yyyy-MM-dd (E) HH:mm', 'ko_KR');
 
-  DocumentReference<Map<String, dynamic>> get _docRef =>
-      FirebaseFirestore.instance.collection('receptions').doc(widget.receptionDocId);
+  SupabaseClient get _client => Supabase.instance.client;
 
   String _s(dynamic v) => (v ?? '').toString().trim();
 
   DateTime? _toDate(dynamic v) {
     try {
       if (v == null) return null;
-      if (v is Timestamp) return v.toDate();
       if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
       if (v is String) return DateTime.tryParse(v);
       return null;
@@ -64,7 +62,7 @@ class _ConsultationDetailPaneWebState extends State<ConsultationDetailPaneWeb> {
         .ifEmpty(_s(data['reservationDateTimeText']));
     if (text.isEmpty) return null;
 
-    return null; // 문자열 포맷이 들쑥날쑥할 수 있어 DateTime 변환은 하지 않음
+    return null;
   }
 
   String _readConsultReservationText(Map<String, dynamic> data) {
@@ -98,24 +96,26 @@ class _ConsultationDetailPaneWebState extends State<ConsultationDetailPaneWeb> {
     return _s(data['consultMethod']).ifEmpty(_s(data['consultType'])).ifEmpty(_s(data['method']));
   }
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> _logStream() {
-    return _docRef
-        .collection('consultationLogs')
-        .orderBy('createdAt', descending: true)
-        .limit(50)
-        .snapshots();
+  Stream<List<Map<String, dynamic>>> _logStream() {
+    return _client
+        .from('consultation_logs')
+        .stream(primaryKey: ['id'])
+        .eq('receptionId', widget.receptionDocId);
   }
 
   Future<void> _updateStatus(String nextStatus) async {
-    await _docRef.update({
+    final nowIso = DateTime.now().toIso8601String();
+    await _client.from('receptions').update({
       'consultStatus': nextStatus,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+      'updatedAt': nowIso,
+    }).eq('id', widget.receptionDocId);
 
-    await _docRef.collection('consultationLogs').add({
+    await _client.from('consultation_logs').insert({
+      'id': DateTime.now().millisecondsSinceEpoch.toString(),
+      'receptionId': widget.receptionDocId,
       'type': 'STATUS',
       'message': '상태 변경: $nextStatus',
-      'createdAt': FieldValue.serverTimestamp(),
+      'createdAt': nowIso,
     });
   }
 
@@ -123,8 +123,11 @@ class _ConsultationDetailPaneWebState extends State<ConsultationDetailPaneWeb> {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.all(WebDetailStyle.pagePadding),
-      child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: _docRef.snapshots(),
+      child: StreamBuilder<List<Map<String, dynamic>>>(
+        stream: _client
+            .from('receptions')
+            .stream(primaryKey: ['id'])
+            .eq('id', widget.receptionDocId),
         builder: (context, snap) {
           if (snap.hasError) {
             return WebDetailCard(
@@ -151,7 +154,21 @@ class _ConsultationDetailPaneWebState extends State<ConsultationDetailPaneWeb> {
             );
           }
 
-          final data = snap.data!.data() ?? {};
+          final list = snap.data!;
+          if (list.isEmpty) {
+            return WebDetailCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  WebDetailTitleRow(title: '상담 상세', right: _topButtons()),
+                  const SizedBox(height: 12),
+                  const Text('해당 문서를 찾을 수 없습니다.'),
+                ],
+              ),
+            );
+          }
+
+          final data = list.first;
 
           final customerName = _s(data['customerName']);
           final phone = _s(data['phone1']).ifEmpty(_s(data['customerPhone']));
@@ -256,18 +273,23 @@ class _ConsultationDetailPaneWebState extends State<ConsultationDetailPaneWeb> {
                   children: [
                     const WebDetailTitleRow(title: '상담 히스토리'),
                     const SizedBox(height: 12),
-                    StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    StreamBuilder<List<Map<String, dynamic>>>(
                       stream: _logStream(),
                       builder: (context, logSnap) {
                         if (logSnap.hasError) return Text('로그 오류: ${logSnap.error}');
                         if (!logSnap.hasData) return const LinearProgressIndicator();
 
-                        final logs = logSnap.data!.docs;
+                        final logs = logSnap.data!;
+                        logs.sort((a, b) {
+                          final A = _toDate(a['createdAt']) ?? DateTime(0);
+                          final B = _toDate(b['createdAt']) ?? DateTime(0);
+                          return B.compareTo(A);
+                        });
+
                         if (logs.isEmpty) return const Text('기록이 없습니다.');
 
                         return Column(
-                          children: logs.map((d) {
-                            final m = d.data();
+                          children: logs.map((m) {
                             final msg = _s(m['message']);
                             final createdAt = _toDate(m['createdAt']);
                             final timeText = createdAt == null ? '-' : _dtf.format(createdAt);

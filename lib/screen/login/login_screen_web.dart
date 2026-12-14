@@ -1,10 +1,9 @@
+// lib/screen/login/login_screen_web.dart
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:hoho/screen/register/register_screen_web.dart';
 import 'package:hoho/screen/home/home_screen_web.dart';
-
-// ✅ 수정1차: service 분리 적용
 import 'package:hoho/service/auth/auth_service.dart';
 import 'package:hoho/service/local/email_storage_service.dart';
 
@@ -27,7 +26,6 @@ class _LoginScreenWebState extends State<LoginScreenWeb> {
     _loadSavedEmail();
   }
 
-  // ✅ 수정1차: 컨트롤러 dispose
   @override
   void dispose() {
     _emailController.dispose();
@@ -35,7 +33,6 @@ class _LoginScreenWebState extends State<LoginScreenWeb> {
     super.dispose();
   }
 
-  // ✅ 수정1차: EmailStorageService 사용
   Future<void> _loadSavedEmail() async {
     final saved = await EmailStorageService.instance.getSavedEmail();
     if (saved != null && saved.trim().isNotEmpty) {
@@ -54,7 +51,6 @@ class _LoginScreenWebState extends State<LoginScreenWeb> {
       await AuthService.instance.signInWithEmail(
         email: email,
         password: password,
-        useLocalPersistence: true, // 웹 권장
       );
 
       await EmailStorageService.instance.setRememberedEmail(
@@ -71,7 +67,7 @@ class _LoginScreenWebState extends State<LoginScreenWeb> {
         context,
         MaterialPageRoute(builder: (_) => const HomeScreenWeb()),
       );
-    } on FirebaseAuthException catch (e) {
+    } on AuthException catch (e) {
       final msg = AuthService.instance.mapLoginError(e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -151,6 +147,7 @@ class _LoginScreenWebState extends State<LoginScreenWeb> {
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF29A168),
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 12.0),
                     ),
                     onPressed: _isLoading ? null : _login,
