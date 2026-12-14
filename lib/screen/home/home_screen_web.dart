@@ -63,6 +63,7 @@ import 'package:hoho/service/holiday_sync_service.dart';
 
 // 견적
 import 'package:hoho/screen/project/project_list_screen_web.dart';
+import 'package:hoho/screen/estimate/consultation_estimate.dart';
 import 'package:hoho/screen/estimate/estimate_form_screen_web.dart';
 import 'package:hoho/screen/estimate/estimate_list_screen_web.dart';
 import 'package:hoho/screen/estimate/estimate_register_screen_web.dart'; // ✅ 수정16차: 견적 등록 폼
@@ -247,6 +248,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
           _selectedConsultationId = null;
         }
       } else if (_selectedIndex == 2 && _estimateSubScreen != 'list') {
+        if (_estimateSubScreen == 'fromConsultation') _selectedIndex = 1;
         _estimateSubScreen = 'list';
         _selectedEstimateId = null;
       } else if (_selectedIndex == 4 && _scheduleSubScreen == 'detail') {
@@ -469,6 +471,11 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
           return ReceptionDetailScreenWeb(
             data: _selectedConsultationData!,
+            onCreateEstimate: () => setState(() {
+              _selectedIndex = 2;
+              _selectedEstimateId = null;
+              _estimateSubScreen = 'fromConsultation';
+            }),
             onBack: () {
               setState(() {
                 _consultationSubScreen = 'list';
@@ -660,10 +667,15 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   // ===== ✅ 수정16차: 견적 컨텐츠 =====
   Widget _buildEstimateContent() {
     switch (_estimateSubScreen) {
+      case 'fromConsultation':
       case 'register':
+        final fromConsultation = _estimateSubScreen == 'fromConsultation';
         return EstimateRegisterScreenWeb(
+          key: ValueKey(_estimateSubScreen),
+          source: fromConsultation ? ConsultationEstimate(_selectedConsultationData!) : null,
           onCancel: () {
             setState(() {
+              if (fromConsultation) _selectedIndex = 1;
               _estimateSubScreen = 'list';
               _selectedEstimateId = null;
             });

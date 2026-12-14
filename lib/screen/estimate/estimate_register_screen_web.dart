@@ -14,18 +14,21 @@
 // ===================================================================
 
 import 'package:hoho/service/erp_store.dart';
+import 'consultation_estimate.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class EstimateRegisterScreenWeb extends StatefulWidget {
   final VoidCallback onCancel;
+  final ConsultationEstimate? source;
   final ValueChanged<String>? onCreated;
   final VoidCallback? onSaved; // 저장 후 리스트로 돌아가거나 리프레시 트리거
 
   const EstimateRegisterScreenWeb({
     super.key,
     required this.onCancel,
+    this.source,
     this.onSaved,
     this.onCreated,
   });
@@ -61,7 +64,20 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
   @override
   void initState() {
     super.initState();
-    _loadManagerName(); // ✅ 수정1차
+    final source = widget.source;
+    if (source != null) {
+      _customerName.text = source.customer;
+      _phone.text = source.phone;
+      _spaceType = source.space;
+      _area1.text = source.area;
+      _address.text = source.address;
+      _email.text = source.email;
+      _year.text = source.year;
+      _startDate = source.start;
+      _endDate = source.end;
+      _managerName = source.managerName;
+    }
+    if (_managerName.isEmpty) _loadManagerName();
   }
 
   @override
@@ -84,16 +100,16 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
   Future<void> _loadManagerName() async {
     try {
       final user = Supabase.instance.client.auth.currentUser;
-      if (user == null) return;
-
-      final uid = user.id;
+      final assigned = widget.source?.managerId ?? '';
+      final uid = assigned.isEmpty ? user?.id : assigned;
+      if (uid == null) return;
       final doc = await ErpStore.instance.collection('users').doc(uid).get();
       final dn = (doc.data() ?? const {})['displayName'];
 
       setState(() {
         _managerName = (dn is String && dn.trim().isNotEmpty)
             ? dn.trim()
-            : (user.userMetadata?['name'] ?? '').toString();
+            : (assigned.isEmpty ? (user?.userMetadata?['name'] ?? '') : '').toString();
       });
     } catch (_) {
       // 조용히 무시(필드만 빈값)
@@ -149,7 +165,11 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
         'address': _address.text.trim(),
         'startDate': _startDate == null ? null : Timestamp.fromDate(_startDate!),
         'endDate': _endDate == null ? null : Timestamp.fromDate(_endDate!),
-        'managerUid': uid,
+        if (widget.source != null) 'receptionId': widget.source!.id,
+        'managerUid': (widget.source?.managerId.isNotEmpty ?? false) ||
+                (widget.source?.managerName.isNotEmpty ?? false)
+            ? widget.source!.managerId
+            : uid,
         'managerName': _managerName,
         'createdAt': ErpStore.serverTime,
         'updatedAt': ErpStore.serverTime,

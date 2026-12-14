@@ -13,6 +13,7 @@ import 'package:hoho/widget/timeline/timeline_utils.dart';
 class ReceptionDetailScreenWeb extends StatelessWidget {
   final Map<String, dynamic> data;
   final VoidCallback onBack;
+  final VoidCallback? onCreateEstimate;
   final void Function(String id)? onEdit;
   final void Function(Map<String, dynamic> data)? onTimeline; // 현재는 호출 안 함(유지)
 
@@ -21,6 +22,7 @@ class ReceptionDetailScreenWeb extends StatelessWidget {
     required this.data,
     required this.onBack,
     this.onEdit,
+    this.onCreateEstimate,
     this.onTimeline,
   });
 
@@ -133,9 +135,18 @@ class ReceptionDetailScreenWeb extends StatelessWidget {
             const SizedBox(height: 20),
 
             // 하단 버튼 (타임라인 / 목록 / 수정)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            SizedBox(width: double.infinity, child: Wrap(
+              alignment: WrapAlignment.end, spacing: 8, runSpacing: 6,
               children: [
+                if (onCreateEstimate != null)
+                  FilledButton(
+                    onPressed: onCreateEstimate,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFDCEEFF),
+                      foregroundColor: Colors.black,
+                    ),
+                    child: const Text('텍스트 견적 생성'),
+                  ),
                 OutlinedButton(
                   // ✅ 수정1차: 공통 TimelineDialog로 이동
                   onPressed: () => TimelineDialog.showReceptionTimeline(
@@ -144,18 +155,16 @@ class ReceptionDetailScreenWeb extends StatelessWidget {
                   ),
                   child: const Text('타임라인 보기'),
                 ),
-                const SizedBox(width: 8),
                 OutlinedButton(
                   onPressed: onBack,
                   child: const Text('목록으로'),
                 ),
-                const SizedBox(width: 8),
                 FilledButton(
                   onPressed: onEdit != null ? () => onEdit!(id) : null,
                   child: const Text('수정하기'),
                 ),
               ],
-            ),
+            )),
           ],
         );
       },
