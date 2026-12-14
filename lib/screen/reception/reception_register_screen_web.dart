@@ -490,11 +490,17 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
   Future<void> _loadEstimates() async {
     try {
       final qs = await ErpStore.instance.collection('estimates').get();
+      print('🟢 [ReceptionRegister] Loaded estimates count: ${qs.docs.length}');
+      for (final doc in qs.docs) {
+        print('🟢 [ReceptionRegister] estimate id: ${doc.id}, data: ${doc.data()}');
+      }
       setState(() {
         _estimates = qs.docs.map((d) => {'id': d.id, ...d.data()}).toList();
         _sortEstimates();
       });
-    } catch (_) {}
+    } catch (e, s) {
+      print('❌ [ReceptionRegister] Failed to load estimates: $e\n$s');
+    }
   }
 
   void _sortEstimates() {
@@ -2130,7 +2136,11 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
           '계약 견적서',
           labelStyle,
           child: DropdownButtonFormField<String>(
-            value: _estimates.any((e) => e['id'] == _contractEstimate) ? _contractEstimate : null,
+            value: _estimates.any((e) => e['id'] == _contractEstimate)
+                ? _contractEstimate
+                : (_estimates.any((e) => (e['estimateTitle'] ?? e['estimateName']) == _contractEstimate)
+                    ? _estimates.firstWhere((e) => (e['estimateTitle'] ?? e['estimateName']) == _contractEstimate)['id']
+                    : null),
             isExpanded: true,
             decoration: const InputDecoration(
               isDense: true,

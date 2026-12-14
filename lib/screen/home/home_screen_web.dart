@@ -503,7 +503,24 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       case 2: // ✅ 견적
         return _buildEstimateContent(); // ✅ 수정16차: 견적 서브 라우팅
 
-      case 3: return const ProjectListScreenWeb();
+      case 3:
+        return ProjectListScreenWeb(
+          onEditTap: (id) {
+            setState(() {
+              _selectedIndex = 0; // 접수 탭
+              _selectedReceptionId = id;
+              _receptionSubScreen = 'edit';
+            });
+          },
+          onDetailTap: (rowData) {
+            setState(() {
+              _selectedIndex = 0; // 접수 탭
+              _selectedReceptionId = rowData['id']?.toString();
+              _selectedReceptionData = rowData;
+              _receptionSubScreen = 'detail';
+            });
+          },
+        );
       case 4:
         if (_scheduleSubScreen == 'detail') {
           final data = _selectedScheduleReceptionData;

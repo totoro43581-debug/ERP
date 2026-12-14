@@ -224,7 +224,13 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
             ],
             actionWidth: 144,
             actions: (id) {
-              final doc = filtered.firstWhere((d) => d.id == id, orElse: () => filtered.first);
+              var doc = filtered.first;
+              for (final d in filtered) {
+                if (d.id == id) {
+                  doc = d;
+                  break;
+                }
+              }
               final data = doc.data() as Map<String, dynamic>;
               return Row(mainAxisSize: MainAxisSize.min, children: [
                 WebCommonButton.pill(
