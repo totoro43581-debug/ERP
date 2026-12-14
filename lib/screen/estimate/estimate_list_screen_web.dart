@@ -1,4 +1,5 @@
 import 'package:hoho/widget/list/responsive_grid.dart';
+import 'estimate_amount.dart';
 import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
 
@@ -188,6 +189,7 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
         }
 
         return ResponsiveGrid(
+            onDetail: (row) => widget.onEditTap?.call(row['id'] as String),
             selected: _selectedDocs,
             onSelect: _toggleSelection,
             columnWidths: const {
@@ -195,6 +197,7 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
               '고객명': 84,
               '연락처': 132,
               '견적서': 148,
+              '견적금액': 144,
               '이메일': 172,
               '주소': 192,
               '면적': 80,
@@ -205,6 +208,7 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
             },
             priority: const [
               '고객명',
+              '견적금액',
               '견적서',
               '연락처',
               '등록일',
@@ -268,12 +272,13 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
 
               return (
                 id: doc.id,
-                data: data,
+                data: {...data, 'id': doc.id},
                 values: <String, String>{
                   '번호': (total - i).toString(),
                   '고객명': customerName,
                   '연락처': phone,
-                  '견적서': estimateTitle,
+                  '견적서': estimateTitle.isEmpty ? '인테리어 견적서' : estimateTitle,
+                  '견적금액': won((data['estimateTotal'] as num?)?.toInt() ?? 0),
                   '이메일': email,
                   '주소': address,
                   '면적': area,

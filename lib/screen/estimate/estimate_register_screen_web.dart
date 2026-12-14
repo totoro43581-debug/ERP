@@ -20,12 +20,14 @@ import 'package:flutter/services.dart';
 
 class EstimateRegisterScreenWeb extends StatefulWidget {
   final VoidCallback onCancel;
+  final ValueChanged<String>? onCreated;
   final VoidCallback? onSaved; // 저장 후 리스트로 돌아가거나 리프레시 트리거
 
   const EstimateRegisterScreenWeb({
     super.key,
     required this.onCancel,
     this.onSaved,
+    this.onCreated,
   });
 
   @override
@@ -153,7 +155,9 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
         'updatedAt': ErpStore.serverTime,
       };
 
-      await ErpStore.instance.collection(kCollection).add(data);
+      final record = await ErpStore.instance.collection(kCollection).add(data);
+      if (!mounted) return;
+      widget.onCreated?.call(record.id);
 
       widget.onSaved?.call();
     } catch (e) {

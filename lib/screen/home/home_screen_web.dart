@@ -63,6 +63,7 @@ import 'package:hoho/service/holiday_sync_service.dart';
 
 // 견적
 import 'package:hoho/screen/project/project_list_screen_web.dart';
+import 'package:hoho/screen/estimate/estimate_form_screen_web.dart';
 import 'package:hoho/screen/estimate/estimate_list_screen_web.dart';
 import 'package:hoho/screen/estimate/estimate_register_screen_web.dart'; // ✅ 수정16차: 견적 등록 폼
 
@@ -120,6 +121,16 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   bool _editFromSchedule = false;
 
   // ✅ 수정16차: 견적 서브상태
+  final _estimateKey = GlobalKey<EstimateFormState>();
+  void _leaveEstimate(VoidCallback action) {
+    final editor = _estimateKey.currentState;
+    if (editor == null) {
+      action();
+    } else {
+      editor.requestLeave(action);
+    }
+  }
+
   String _estimateSubScreen = 'list'; // list | register | edit
   String? _selectedEstimateId;
 
@@ -176,8 +187,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       userName: _displayUserName(_userName),
       isAdmin: _isAdmin, // ✅ 경량화1차
       onHolidaySync: _runHolidaySync, // ✅ 경량화1차
-      onOpenUsers: () => _onPopupTap(98),
-      onOpenRecycleBin: () => _onPopupTap(97),
+      onOpenUsers: () => _leaveEstimate(() => _onPopupTap(98)),
+      onOpenRecycleBin: () => _leaveEstimate(() => _onPopupTap(97)),
       onLogout: _logout,
     );
   }
@@ -186,7 +197,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     return _WebMenuBar(
       items: _menuItems,
       selectedIndex: (_popupIndex == null) ? _selectedIndex : -1,
-      onTap: _onMenuTap,
+      onTap: (index) => _leaveEstimate(() => _onMenuTap(index)),
     );
   }
 
@@ -203,7 +214,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   bool get _editing => _popupIndex == 98 && _userSubScreen == 'edit' ||
       _selectedIndex == 0 && {'register','edit'}.contains(_receptionSubScreen) ||
       _selectedIndex == 1 && _consultationSubScreen == 'edit' ||
-      _selectedIndex == 2 && _estimateSubScreen == 'register';
+      _selectedIndex == 2 && _estimateSubScreen != 'list';
 
   void _back() {
     setState(() {
@@ -657,27 +668,20 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               _selectedEstimateId = null;
             });
           },
-          onSaved: () {
-            setState(() {
-              _estimateSubScreen = 'list';
-              _selectedEstimateId = null;
-            });
-          },
+          onCreated: (id) => setState(() {
+            _selectedEstimateId = id;
+            _estimateSubScreen = 'edit';
+          }),
         );
-
       case 'edit':
-      // 아직 견적 수정 화면 미구현: 우선 리스트로 복귀 + 안내
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('다음 단계: 견적 수정 화면 연결 예정')),
-          );
-        });
-        setState(() {
-          _estimateSubScreen = 'list';
-          _selectedEstimateId = null;
-        });
-        return const SizedBox.shrink();
-
+        return EstimateFormScreenWeb(
+          key: _estimateKey,
+          estimateId: _selectedEstimateId!,
+          onBack: () => setState(() {
+            _estimateSubScreen = 'list';
+            _selectedEstimateId = null;
+          }),
+        );
       case 'list':
       default:
         return EstimateListScreenWeb(
