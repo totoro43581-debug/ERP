@@ -148,15 +148,14 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
 
   // ✅ 수정9차: 필터 UI (접수/견적과 동일 계열)
   Widget _filters() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         _MiniToggleGroup(
           labels: const ['전체', '주거', '상업'],
           selectedIndex: _spaceGroupIndex,
           onChanged: (i) => setState(() => _spaceGroupIndex = i),
         ),
-        const SizedBox(width: 10),
         _MiniToggleGroup(
           labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
           selectedIndex: _datePresetIndex,
@@ -171,7 +170,6 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
           },
         ),
         if (_datePresetIndex == 5) ...[
-          const SizedBox(width: 10),
           _MiniBoxButton(
             text: _fmtDate(_fromDate),
             enabled: true,
@@ -180,7 +178,6 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
               if (d != null) setState(() => _fromDate = d);
             },
           ),
-          const SizedBox(width: 8),
           _MiniBoxButton(
             text: _fmtDate(_toDate),
             enabled: true,
@@ -189,7 +186,6 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
               if (d != null) setState(() => _toDate = d);
             },
           ),
-          const SizedBox(width: 8),
           WebCommonButton.pill(
             text: '조회',
             onPressed: () {},
@@ -391,7 +387,7 @@ class _MiniToggleGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final isSelected = List<bool>.generate(labels.length, (i) => i == selectedIndex);
 
-    return ToggleButtons(
+    return SingleChildScrollView(scrollDirection:Axis.horizontal, primary:false, child:ToggleButtons(
       isSelected: isSelected,
       onPressed: onChanged,
       borderRadius: BorderRadius.circular(6),
@@ -412,7 +408,7 @@ class _MiniToggleGroup extends StatelessWidget {
           ),
         ),
       )
-          .toList(),
+          .toList(),)
     );
   }
 }

@@ -75,7 +75,12 @@ class _RegisterScreenWebState extends State<RegisterScreenWeb> {
       Navigator.pop(context);
     } on AuthException catch (e) {
       if (!mounted) return;
-      SnackUtils.show(context, '회원가입 실패: ${e.message}');
+      SnackUtils.show(context, switch (e.code) {
+        'user_already_exists' || 'email_exists' => '이미 가입된 이메일입니다. 로그인해 주세요.',
+        'weak_password' => '더 안전한 비밀번호를 입력해 주세요.',
+        'over_email_send_rate_limit' => '이메일 발송 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.',
+        _ => '회원가입 실패: ${e.message}',
+      });
     } catch (e) {
       if (!mounted) return;
       SnackUtils.show(context, '오류 발생: $e');

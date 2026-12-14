@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 /// - 여러 화면/위젯에서 공통 사용
 /// =====================================================================
 class OverlayRegistry {
+  static bool get hasOpen => _closers.isNotEmpty;
   static final List<VoidCallback> _closers = [];
 
   static void register(VoidCallback closer) {

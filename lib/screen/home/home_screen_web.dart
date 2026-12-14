@@ -1,3 +1,4 @@
+import 'package:hoho/widget/backspace_region.dart';
 // lib/screen/home/home_screen_web.dart
 // ============================================================
 // HomeScreenWeb — 수정1차(복구)
@@ -196,7 +197,61 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     Navigator.pushReplacementNamed(context, '/');
   }
 
-  void _onMenuTap(int index) {
+  final _previousMenus = <int>[];
+  int _beforePopup = 0;
+  bool get _editing => _popupIndex == 98 && _userSubScreen == 'edit' ||
+      _selectedIndex == 0 && {'register','edit'}.contains(_receptionSubScreen) ||
+      _selectedIndex == 1 && _consultationSubScreen == 'edit' ||
+      _selectedIndex == 2 && _estimateSubScreen == 'register';
+
+  void _back() {
+    setState(() {
+      if (_popupIndex != null) {
+        if (_popupIndex == 98 && _userSubScreen == 'edit') {
+          _userSubScreen = 'list';
+          _selectedUserId = null;
+        } else {
+          _popupIndex = null;
+          _selectedIndex = _beforePopup;
+        }
+      } else if (_selectedIndex == 0 && _receptionSubScreen != 'list') {
+        if (_editFromSchedule) {
+          _editFromSchedule = false;
+          _selectedIndex = 4;
+          _receptionSubScreen = 'list';
+        } else if (_receptionSubScreen == 'timeline' ||
+            (_receptionSubScreen == 'edit' && _selectedReceptionData != null)) {
+          _receptionSubScreen = 'detail';
+        } else {
+          _receptionSubScreen = 'list';
+          _selectedReceptionId = null;
+          _selectedReceptionData = null;
+        }
+      } else if (_selectedIndex == 1 && _consultationSubScreen != 'list') {
+        _consultationSubScreen = _consultationSubScreen == 'edit' && _selectedConsultationData != null
+            ? 'detail' : 'list';
+        if (_consultationSubScreen == 'list') {
+          _selectedConsultationData = null;
+          _selectedConsultationId = null;
+        }
+      } else if (_selectedIndex == 2 && _estimateSubScreen != 'list') {
+        _estimateSubScreen = 'list';
+        _selectedEstimateId = null;
+      } else if (_selectedIndex == 4 && _scheduleSubScreen == 'detail') {
+        _scheduleSubScreen = 'calendar';
+        _selectedScheduleReceptionData = null;
+      } else if (_previousMenus.isNotEmpty) {
+        _onMenuTap(_previousMenus.removeLast(),remember:false);
+      }
+    });
+  }
+
+  void _onMenuTap(int index, {bool remember = true}) {
+    if (remember && _selectedIndex >= 0 && _selectedIndex != index) {
+      _previousMenus.add(_selectedIndex);
+      if (_previousMenus.length > 64) _previousMenus.removeAt(0);
+    }
+    _editFromSchedule = false;
     setState(() {
       _selectedIndex = index;
       _popupIndex = null;
@@ -226,6 +281,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
   void _onPopupTap(int index) {
     setState(() {
+      if (_selectedIndex >= 0) _beforePopup = _selectedIndex;
       _popupIndex = index;
       _selectedIndex = -1;
     });
@@ -446,6 +502,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
             },
             onEdit: (id) {
               setState(() {
+                _editFromSchedule = true;
                 _selectedReceptionId = id;
                 _receptionSubScreen = 'edit';
                 _selectedIndex = 0;
@@ -453,6 +510,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
             },
             onTimeline: (detailData) {
               setState(() {
+                _editFromSchedule = true;
                 _selectedReceptionData = detailData;
                 _receptionSubScreen = 'timeline';
                 _selectedIndex = 0;
@@ -639,6 +697,10 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
   @override
   Widget build(BuildContext context) {
+    return BackspaceRegion(onBack: _back, confirm: _editing, child: _frame());
+  }
+
+  Widget _frame() {
     return Scaffold(
       backgroundColor: const Color(0xFFFFFFFF),
       body: Column(

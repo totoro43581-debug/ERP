@@ -1,3 +1,4 @@
+import 'package:hoho/widget/backspace_region.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
@@ -165,7 +166,7 @@ class _LoginScreenWebState extends State<LoginScreenWeb> {
                 onPressed: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const RegisterScreenWeb()),
+                    MaterialPageRoute(builder: (ctx) => BackspaceRegion(confirm:true,onBack:()=>Navigator.of(ctx).maybePop(),child:const RegisterScreenWeb())),
                   );
                 },
                 child: const Text(

@@ -1,3 +1,4 @@
+import 'widget/backspace_region.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, User;
@@ -20,6 +21,7 @@ void main() async {
     defaultValue: 'sb_publishable_hDi4ckhRkGB3wYocCg6NNQ_hwHaP1mm',
   );
   await Supabase.initialize(url:url,publishableKey:key);
+  debugPrint('HOHO ERP | Supabase | ${Uri.parse(url).host}');
   ErpStore.instance.listen();
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
@@ -100,9 +102,7 @@ class MyApp extends StatelessWidget {
       // ✅ 명시적인 라우트 등록
       routes: {
         '/home': (context) => const HomeScreenWeb(),
-        '/reception-register': (context) => ReceptionRegisterScreenWeb(
-          onCancel: () => Navigator.of(context).pushReplacementNamed('/home'),
-        ),
+        '/reception-register': (context) => _registration(context),
       },
     );
   }
@@ -161,13 +161,7 @@ class _RouteRestorerState extends State<RouteRestorer> {
           _screen = const HomeScreenWeb();
           break;
         case '/reception-register':
-          _screen = ReceptionRegisterScreenWeb(
-            onCancel: () {
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(builder: (_) => const HomeScreenWeb()),
-              );
-            },
-          );
+          _screen = _registration(context);
           break;
         default:
           _screen = const HomeScreenWeb(); // fallback
@@ -213,4 +207,13 @@ class RouteTrackingObserver extends NavigatorObserver {
     print('🟠 didPop: ${route.settings.name ?? route}');
     super.didPop(route, previousRoute);
   }
+}
+
+Widget _registration(BuildContext context) {
+  void home() => Navigator.of(context).pushReplacementNamed('/home');
+  return BackspaceRegion(
+    confirm: true,
+    onBack: home,
+    child: ReceptionRegisterScreenWeb(onCancel: home),
+  );
 }
