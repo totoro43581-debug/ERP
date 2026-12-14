@@ -11,11 +11,13 @@ import 'package:hoho/service/soft_delete_service.dart';
 class EstimateListScreenWeb extends StatefulWidget {
   final VoidCallback? onRegisterTap;
   final void Function(String estimateId)? onEditTap;
+  final void Function(String estimateId, Map<String, dynamic> estimateData)? onContract;
 
   const EstimateListScreenWeb({
     super.key,
     this.onRegisterTap,
     this.onEditTap,
+    this.onContract,
   });
 
   @override
@@ -221,21 +223,25 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
               '이메일'
             ],
             actionWidth: 144,
-            actions: (id) => Row(mainAxisSize: MainAxisSize.min, children: [
-                  WebCommonButton.pill(
-                      text: '계약',
-                      onPressed: () {},
-                      type: WebButtonType.neutral,
-                      minWidth: 52,
-                      height: 28),
-                  const SizedBox(width: 6),
-                  WebCommonButton.pill(
-                      text: '수정',
-                      onPressed: () => widget.onEditTap?.call(id),
-                      type: WebButtonType.edit,
-                      minWidth: 52,
-                      height: 28)
-                ]),
+            actions: (id) {
+              final doc = filtered.firstWhere((d) => d.id == id, orElse: () => filtered.first);
+              final data = doc.data() as Map<String, dynamic>;
+              return Row(mainAxisSize: MainAxisSize.min, children: [
+                WebCommonButton.pill(
+                    text: '계약',
+                    onPressed: () => widget.onContract?.call(id, data),
+                    type: WebButtonType.neutral,
+                    minWidth: 52,
+                    height: 28),
+                const SizedBox(width: 6),
+                WebCommonButton.pill(
+                    text: '수정',
+                    onPressed: () => widget.onEditTap?.call(id),
+                    type: WebButtonType.edit,
+                    minWidth: 52,
+                    height: 28)
+              ]);
+            },
             entries: List.generate(filtered.length, (i) {
               final doc = filtered[i];
               final data = doc.data() as Map<String, dynamic>;

@@ -709,6 +709,58 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               _estimateSubScreen = 'edit';
             });
           },
+          onContract: (estimateId, estimateData) async {
+            final total = (estimateData['estimateTotal'] as num?)?.toInt() ?? 0;
+            final deposit = (total * 0.10).round();
+            final start = (total * 0.30).round();
+            final mid1 = (total * 0.40).round();
+            final mid2 = 0;
+            final finalPay = total - (deposit + start + mid1 + mid2);
+
+            final receptionData = {
+              'customerName': estimateData['customerName'] ?? '',
+              'phone1': estimateData['phone1'] ?? estimateData['phone'] ?? '',
+              'project': estimateData['estimateTitle'] ?? estimateData['estimateName'] ?? '견적 계약',
+              'address1': estimateData['address1'] ?? estimateData['address'] ?? '',
+              'address2': estimateData['address2'] ?? '',
+              'status': 'contract', // 계약
+              'contractEstimate': estimateId,
+              'payTotalSupply': total,
+              'payTotalVat': (total * 0.1).round(),
+              'payTotalSum': total + (total * 0.1).round(),
+              'payDepositSupply': deposit,
+              'payDepositVat': (deposit * 0.1).round(),
+              'payDepositSum': deposit + (deposit * 0.1).round(),
+              'payStartSupply': start,
+              'payStartVat': (start * 0.1).round(),
+              'payStartSum': start + (start * 0.1).round(),
+              'payMid1Supply': mid1,
+              'payMid1Vat': (mid1 * 0.1).round(),
+              'payMid1Sum': mid1 + (mid1 * 0.1).round(),
+              'payMid2Supply': mid2,
+              'payMid2Vat': 0,
+              'payMid2Sum': 0,
+              'payFinalSupply': finalPay,
+              'payFinalVat': (finalPay * 0.1).round(),
+              'payFinalSum': finalPay + (finalPay * 0.1).round(),
+              'isDeleted': false,
+              'createdAt': ErpStore.serverTime,
+              'createdAtTs': ErpStore.serverTime,
+            };
+
+            final docRef = await ErpStore.instance.collection('receptions').add(receptionData);
+            await docRef.update({'id': docRef.id});
+
+            if (!mounted) return;
+            setState(() {
+              _selectedIndex = 0; // 접수 탭
+              _selectedReceptionId = docRef.id;
+              _receptionSubScreen = 'edit';
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('견적을 기반으로 프로젝트 최초 계약서가 생성되었습니다!')),
+            );
+          },
         );
     }
   }
