@@ -486,9 +486,8 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
   bool get _valid {
     final phoneOk = _phone1.text.replaceAll(RegExp(r'[^0-9]'), '').length >= 9;
 
-    // ✅ "접수등록(신규)"에서는 시공/입주예정일을 필수에서 제외
-    final bool constructOk = _isEdit ? (_constructRange != null) : true;
-    final bool moveInOk = _isEdit ? (_moveInDate != null) : true;
+    // 신규 접수에는 담당자 입력란이 없다. 수정 시 목록에 있는 담당자를 지정한다.
+    if (_isEdit && !_userById.containsKey(_managerId)) return false;
 
     return (_receptionSource != null) &&
         (_type != null) &&
@@ -500,8 +499,6 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
         _address2Controller.text.trim().isNotEmpty &&
         _area.text.trim().isNotEmpty &&
         (_emptyStatus != null) &&
-        constructOk &&
-        moveInOk &&
         (_consultMethod != null) &&
         (_reservationDate != null) &&
         _memo.text.trim().isNotEmpty &&
@@ -1077,11 +1074,12 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
         // === 담당자 4개 드롭다운 (수정 모드에서만 노출) ===
         if (_isEdit) ...[
           _row(
-            '상담/계약담당자',
+            '상담/계약담당자 (필수)',
             labelStyle,
             child: _userDropdown(
               label: '선택해 주세요',
               valueId: _managerId,
+              requiredManager: true,
               onChanged: (v) {
                 _managerId = v;
                 if (v != null && v.trim().isNotEmpty) {
@@ -1595,24 +1593,24 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     required String label,
     required String? valueId,
     required ValueChanged<String?> onChanged,
+    bool requiredManager = false,
   }) {
+    final selected = _userById.containsKey(valueId) ? valueId : null;
     return DropdownButtonFormField<String>(
-      value: valueId,
+      initialValue: selected ?? (requiredManager ? null : ''),
       isExpanded: true,
       decoration: const InputDecoration(
         isDense: true,
         border: OutlineInputBorder(),
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       ).copyWith(labelText: label),
-      items: _userOptions
-          .map(
-            (u) => DropdownMenuItem<String>(
-          value: u.id,
-          child: Text(u.name),
-        ),
-      )
-          .toList(),
-      onChanged: (v) => setState(() => onChanged(v)),
+      items: [
+        if (!requiredManager)
+          const DropdownMenuItem(value: '', child: Text('-')),
+        for (final user in _userOptions)
+          DropdownMenuItem(value: user.id, child: Text(user.name)),
+      ],
+      onChanged: (v) => setState(() => onChanged(v == '' ? null : v)),
     );
   }
 
