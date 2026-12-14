@@ -337,8 +337,11 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       html.window.addEventListener('message', _popupListener);
     }
 
-    // ✅ 사용자 목록 로딩 1회
+    // ✅ 사용자 목록 및 견적서 목록 로딩
     _loadUserOptions();
+    _loadEstimates();
+    _customerName.addListener(() => setState(() => _sortEstimates()));
+    _phone1.addListener(() => setState(() => _sortEstimates()));
 
     // 수정 모드면 기존 데이터 로드
     if (_isEdit) _loadEditDocument();
@@ -480,6 +483,70 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
         SnackBar(content: Text('사용자 목록 불러오기 실패: $e')),
       );
     }
+  }
+
+  List<Map<String, dynamic>> _estimates = [];
+
+  Future<void> _loadEstimates() async {
+    try {
+      final qs = await ErpStore.instance.collection('estimates').get();
+      setState(() {
+        _estimates = qs.docs.map((d) => {'id': d.id, ...d.data()}).toList();
+        _sortEstimates();
+      });
+    } catch (_) {}
+  }
+
+  void _sortEstimates() {
+    final targetName = _customerName.text.trim().toLowerCase();
+    final targetPhone = _phone1.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+    _estimates.sort((a, b) {
+      int scoreA = 0;
+      int scoreB = 0;
+
+      final aName = (a['customerName'] ?? '').toString().trim().toLowerCase();
+      final aPhone = (a['phone1'] ?? a['phone'] ?? '').toString().replaceAll(RegExp(r'[^0-9]'), '');
+      final bName = (b['customerName'] ?? '').toString().trim().toLowerCase();
+      final bPhone = (b['phone1'] ?? b['phone'] ?? '').toString().replaceAll(RegExp(r'[^0-9]'), '');
+
+      if (targetName.isNotEmpty) {
+        if (aName.contains(targetName)) scoreA += 2;
+        if (bName.contains(targetName)) scoreB += 2;
+      }
+      if (targetPhone.isNotEmpty) {
+        if (aPhone.contains(targetPhone)) scoreA += 3;
+        if (bPhone.contains(targetPhone)) scoreB += 3;
+      }
+
+      return scoreB.compareTo(scoreA);
+    });
+  }
+
+  void _applyPaymentPercentages(int totalAmount) {
+    if (!_autoCalc) return;
+    final deposit = (totalAmount * 0.10).round();
+    final start = (totalAmount * 0.30).round();
+    final mid1 = (totalAmount * 0.40).round();
+    final mid2 = 0;
+    final finalPay = totalAmount - (deposit + start + mid1 + mid2);
+
+    _setMoney(_depositSupply, deposit);
+    _recalcRow(_depositSupply, _depositVat, _depositSum);
+
+    _setMoney(_startSupply, start);
+    _recalcRow(_startSupply, _startVat, _startSum);
+
+    _setMoney(_mid1Supply, mid1);
+    _recalcRow(_mid1Supply, _mid1Vat, _mid1Sum);
+
+    _setMoney(_mid2Supply, mid2);
+    _recalcRow(_mid2Supply, _mid2Vat, _mid2Sum);
+
+    _setMoney(_finalSupply, finalPay);
+    _recalcRow(_finalSupply, _finalVat, _finalSum);
+
+    _recalcTotalFromParts();
   }
 
   // ===== 검증 =====
@@ -2058,25 +2125,41 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
         ),
         _divider(),
 
-        // 계약 견적서(2D/텍스트) - 지금은 “문자열 드롭다운” 형태로 구현(데이터 연결 전)
+        // 계약 견적서
         _row(
-          '계약 견적서(2D/텍스트)',
+          '계약 견적서',
           labelStyle,
           child: DropdownButtonFormField<String>(
-            value: _contractEstimate,
+            value: _estimates.any((e) => e['id'] == _contractEstimate) ? _contractEstimate : null,
             isExpanded: true,
             decoration: const InputDecoration(
               isDense: true,
               border: OutlineInputBorder(),
               contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             ),
-            items: const [
-              DropdownMenuItem(value: null, child: Text('선택해 주세요')),
-              // TODO: 나중에 견적 컬렉션 연동 시 여기를 동적으로 생성
-              DropdownMenuItem(value: '샘플견적1', child: Text('[신민철 / 38,820,100원 / 26-01-03 16:16] ...')),
-              DropdownMenuItem(value: '샘플견적2', child: Text('[샘플 / 12,000,000원 / 26-01-10 11:00] ...')),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('선택해 주세요')),
+              for (final est in _estimates)
+                DropdownMenuItem(
+                  value: est['id']?.toString(),
+                  child: Text('[${est['customerName'] ?? '고객'} / ${_nf.format((est['estimateTotal'] as num?)?.toInt() ?? 0)}원] ${est['estimateTitle'] ?? est['estimateName'] ?? '견적서'}'),
+                ),
             ],
-            onChanged: (v) => setState(() => _contractEstimate = v),
+            onChanged: (v) {
+              setState(() {
+                _contractEstimate = v;
+                if (v != null) {
+                  final found = _estimates.firstWhere((e) => e['id'] == v, orElse: () => {});
+                  if (found.isNotEmpty) {
+                    final total = (found['estimateTotal'] as num?)?.toInt() ?? 0;
+                    _setMoney(_totalSupply, total);
+                    if (_autoCalc) {
+                      _applyPaymentPercentages(total);
+                    }
+                  }
+                }
+              });
+            },
           ),
         ),
         _divider(),
@@ -2135,7 +2218,9 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
             vat: _totalVat,
             sum: _totalSum,
             onChanged: () {
-              if (_autoCalc) _recalcRow(_totalSupply, _totalVat, _totalSum);
+              if (_autoCalc) {
+                _applyPaymentPercentages(_moneyToInt(_totalSupply));
+              }
             },
           ),
         ),
