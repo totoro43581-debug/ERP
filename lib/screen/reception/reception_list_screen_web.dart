@@ -133,26 +133,7 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
             entries: List.generate(rows.length, (i) {
               final doc = rows[i];
               final data = doc.data() as Map<String, dynamic>;
-              return (
-                id: doc.id,
-                data: {...data, 'id': doc.id},
-                values: <String, String>{
-                  '번호': (total - i).toString(),
-                  '지점': _s(data['branch']),
-                  '공실여부': _s(data['emptyStatus']),
-                  '상담예약일': WebListUtils.formatTimestamp(
-                      data['reservationDate'] ?? data['reservationDateTime']),
-                  '상담방법': _s(data['consultMethod']),
-                  '접수일자': WebListUtils.formatCreatedAt(data),
-                  '접수유형': _s(data['receptionSource'] ?? data['receptionType']),
-                  '프로젝트명': _s(data['project'] ?? data['projectName']),
-                  '동/호수': _s(data['address2'] ?? data['addressDetail']),
-                  '평수': _s(data['area']),
-                  '고객명': _s(data['customerName']),
-                  '연락처': _s(data['phone1']),
-                  '상담/계약': WebListUtils.assignedText(data),
-                }
-              );
+              return receptionEntry(doc.id, data, total - i);
             }));
       },
     );
@@ -164,6 +145,7 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
       builder: (context, constraints) {
         final screenWidth = constraints.maxWidth;
         return WebListScaffold(
+          fitColumns: true,
           limit: _limit,
           onLimitChanged: (v) => setState(() => _limit = v),
           searchHint: '검색',
@@ -184,17 +166,17 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        _MiniToggleGroup(
+        ListFilterGroup(
           labels: const ['전체', '주거', '상업'],
           selectedIndex: _spaceGroupIndex,
           onChanged: (i) => setState(() => _spaceGroupIndex = i),
         ),
-        _MiniToggleGroup(
+        ListFilterGroup(
           labels: const ['전체', '시지·경산', '월성', '수성못', '침산'],
           selectedIndex: _areaGroupIndex,
           onChanged: (i) => setState(() => _areaGroupIndex = i),
         ),
-        _MiniToggleGroup(
+        ListFilterGroup(
           labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
           selectedIndex: _datePresetIndex,
           onChanged: (i) {
@@ -240,53 +222,6 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
 // ------------------------------------------------------------
 // UI components
 // ------------------------------------------------------------
-class _MiniToggleGroup extends StatelessWidget {
-  final List<String> labels;
-  final int selectedIndex;
-  final ValueChanged<int> onChanged;
-
-  const _MiniToggleGroup({
-    required this.labels,
-    required this.selectedIndex,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isSelected =
-        List<bool>.generate(labels.length, (i) => i == selectedIndex);
-
-    return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        primary: false,
-        child: ToggleButtons(
-          isSelected: isSelected,
-          onPressed: onChanged,
-          borderRadius: BorderRadius.circular(6),
-          constraints: const BoxConstraints(minHeight: 28),
-          borderWidth: 1,
-          borderColor: const Color(0xFFDCEEFF),
-          selectedBorderColor: const Color(0xFF000000),
-          fillColor: Colors.white,
-          selectedColor: Colors.black,
-          color: const Color(0xFF000000),
-          children: labels
-              .map(
-                (t) => Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: Text(
-                    t,
-                    style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              )
-              .toList(),
-        ));
-  }
-}
-
 class _MiniBoxButton extends StatelessWidget {
   final String text;
   final bool enabled;

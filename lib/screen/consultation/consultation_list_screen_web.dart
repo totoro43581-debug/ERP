@@ -1,53 +1,9 @@
-// lib/screen/consultation/consultation_list_screen_web.dart
-// ===================================================================
-// 상담 리스트 (Web)
-//
-// ✅ 목표
-// - "상담"은 consultations 컬렉션이 아니라,
-//   receptions 컬렉션 중 "배정(담당자 존재)된 건"만 상담으로 취급한다.
-//
-// ✅ 수정3차(누적):
-//   1) 접수/상담 리스트 UI 완전 동일화: 체크박스 컬럼 추가
-//   2) 삭제 버튼 동일 노출 + 선택 없으면 비활성
-//   3) "전체" 텍스트 제거(공통 스캐폴드 수정2차 반영)
-//   4) 갯수 10/25/50/100 실제 limit 적용
-//
-// ✅ 수정4차:
-//   - 수정버튼 제외 클릭 = 상세(onDetailTap)
-//   - 수정버튼만 수정(onEditTap)
-//
-// ✅ 수정5차:
-//   1) 상담 삭제 "실삭제(batch.delete)" 금지 → 소프트삭제로 통일(접수와 동일)
-//   2) 서버 limit을 먼저 자르면 '배정건'이 뒤에 있을 때 리스트가 비어보일 수 있음
-//      → 서버 limit 제거, 클라이언트에서: 정렬 → 배정필터 → 검색 → take(limit)
-//   3) isDeleted 필드가 null인 문서도 노출되도록 처리(null/false=표시, true=숨김)
-//
-// ✅ 수정6차:
-//   - 접수 리스트 표준 유틸(WebListUtils) + 테이블 스타일(WebTableStyle) 적용
-//   - formatTimestamp/pickCreatedAt/matchQuery 중복 제거
-//
-// ✅ 수정7차(이번, 경량화):
-//   - DateFormat 직접 사용 제거 → WebListUtils.formatCreatedAt() 사용
-//   - 배정 판정/담당자 표기 로직(_isAssigned/_assignedText) 제거 → WebListUtils로 통일
-//   - 결과: Screen 파일은 "UI/흐름"만 남기고, 반복 로직은 utils로 이동
-//
-// ✅ 수정8차(이번, B안 통합 가로 스크롤/오버플로우 해결):
-//   - WebListScaffold → WebListScaffoldUnifiedScroll 로 교체(TopBar+Table 같은 가로 스크롤)
-//   - DataTable을 ConstrainedBox(minWidth: 2000)로 고정(접수와 동일 기준)
-//   - 모든 DataCell 텍스트를 1줄 고정(softWrap=false + ellipsis)로 통일 → 세로 찢김/RenderFlex overflow 제거
-//
-// ✅ 수정9차(이번, 필터 복구 + 풀스크린 정책 정리):
-//   1) 상담 화면에도 주거/상업/기간 필터를 TopBar(filters 슬롯)로 복구
-//   2) minContentWidth:2000 / tableMinWidth:2000 강제 제거 (풀스크린에서 불필요한 가로 스크롤 방지)
-//   3) 기존 로직(배정건만/소프트삭제/정렬/검색/limit)은 그대로 유지
-// ===================================================================
-
 import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
 
 import 'package:hoho/service/soft_delete_service.dart';
 import 'package:hoho/widget/list/web_list_utils.dart';
-import 'package:hoho/widget/web_table_style.dart';
+import 'package:hoho/screen/reception/reception_grid.dart';
 import 'package:hoho/widget/web_common_button.dart';
 import 'package:hoho/widget/web_list_scaffold.dart';
 
@@ -66,7 +22,8 @@ class ConsultationListScreenWeb extends StatefulWidget {
   });
 
   @override
-  State<ConsultationListScreenWeb> createState() => _ConsultationListScreenWebState();
+  State<ConsultationListScreenWeb> createState() =>
+      _ConsultationListScreenWebState();
 }
 
 class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
@@ -136,27 +93,18 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
   }
 
   // ✅ 수정8차: 1줄 고정 텍스트(세로 찢김 방지)
-  Text _nw(String text, {TextAlign align = TextAlign.left}) {
-    return Text(
-      text,
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.ellipsis,
-      textAlign: align,
-    );
-  }
-
-  // ✅ 수정9차: 필터 UI (접수/견적과 동일 계열)
   Widget _filters() {
     return Wrap(
-      spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 10,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        _MiniToggleGroup(
+        ListFilterGroup(
           labels: const ['전체', '주거', '상업'],
           selectedIndex: _spaceGroupIndex,
           onChanged: (i) => setState(() => _spaceGroupIndex = i),
         ),
-        _MiniToggleGroup(
+        ListFilterGroup(
           labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
           selectedIndex: _datePresetIndex,
           onChanged: (i) {
@@ -220,6 +168,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
   @override
   Widget build(BuildContext context) {
     return WebListScaffold(
+      fitColumns: true,
       // ✅ 수정9차: 2000 강제 제거(풀스크린에서 불필요한 가로 스크롤 방지)
       // minContentWidth: 2000,  <-- 제거
 
@@ -241,27 +190,36 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
 
       childTable: StreamBuilder<QuerySnapshot>(
         // ✅ 수정5차: 서버 limit 제거(배정건이 뒤에 있어도 항상 잡히게)
-        stream: ErpStore.instance.collection(kCollection).snapshots(includeMetadataChanges: true),
+        stream: ErpStore.instance
+            .collection(kCollection)
+            .snapshots(includeMetadataChanges: true),
         builder: (context, snapshot) {
-          if (snapshot.hasError) return Center(child: Text('오류 발생: ${snapshot.error}'));
-          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          if (snapshot.hasError)
+            return Center(child: Text('오류 발생: ${snapshot.error}'));
+          if (!snapshot.hasData)
+            return const Center(child: CircularProgressIndicator());
 
           final raw = snapshot.data!.docs.toList();
 
           // ✅ 수정5차: isDeleted 필터(클라)
-          final visible = raw.where((d) => _notDeleted(d.data() as Map<String, dynamic>)).toList();
+          final visible = raw
+              .where((d) => _notDeleted(d.data() as Map<String, dynamic>))
+              .toList();
 
           // ✅ 수정5차: createdAt 기준 내림차순 정렬(클라)
           visible.sort((a, b) {
-            final A = WebListUtils.pickCreatedAt(a.data() as Map<String, dynamic>);
-            final B = WebListUtils.pickCreatedAt(b.data() as Map<String, dynamic>);
+            final A =
+                WebListUtils.pickCreatedAt(a.data() as Map<String, dynamic>);
+            final B =
+                WebListUtils.pickCreatedAt(b.data() as Map<String, dynamic>);
             return B.compareTo(A);
           });
 
           // ✅ 상담=배정건만 + 검색
           final assignedAll = visible
-          // ✅ 수정7차: 배정 판정 공통화
-              .where((d) => WebListUtils.isAssigned(d.data() as Map<String, dynamic>))
+              // ✅ 수정7차: 배정 판정 공통화
+              .where((d) =>
+                  WebListUtils.isAssigned(d.data() as Map<String, dynamic>))
               .where((d) => _matchQuery(d.data() as Map<String, dynamic>))
               .toList();
 
@@ -275,94 +233,15 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
           }
 
           // ✅ 수정9차: 테이블 minWidth=2000 강제 제거
-          return DataTable(
-            headingRowColor: WebTableStyle.headingRowColor(),
-            columnSpacing: 18,
-            horizontalMargin: 12,
-            headingRowHeight: 44,
-            dataRowMinHeight: 44,
-            dataRowMaxHeight: 44,
-            columns: const [
-              DataColumn(label: Text('')),
-              DataColumn(label: Text('번호')),
-              DataColumn(label: Text('지점')),
-              DataColumn(label: Text('공실여부')),
-              DataColumn(label: Text('상담예약일')),
-              DataColumn(label: Text('상담방법')),
-              DataColumn(label: Text('접수일자')),
-              DataColumn(label: Text('접수유형')),
-              DataColumn(label: Text('프로젝트명')),
-              DataColumn(label: Text('동/호수')),
-              DataColumn(label: Text('평수')),
-              DataColumn(label: Text('고객명')),
-              DataColumn(label: Text('연락처')),
-              DataColumn(label: Text('상담/계약')),
-              DataColumn(label: Text('관리')),
-            ],
-            rows: List.generate(assigned.length, (index) {
-              final doc = assigned[index];
-              final data = doc.data() as Map<String, dynamic>;
-              final isSelected = _selectedDocs.contains(doc.id);
-
-              // ✅ 상세 진입용 rowData (id 포함)
-              final rowData = <String, dynamic>{
-                ...data,
-                'id': doc.id,
-              };
-
-              // ✅ 수정4차: 수정 버튼만 edit
-              void goEdit() => widget.onEditTap?.call(doc.id);
-
-              // ✅ 수정4차: 나머지 클릭은 detail
-              void goDetail() => widget.onDetailTap?.call(rowData);
-
-              return DataRow(
-                selected: isSelected,
-                cells: [
-                  DataCell(
-                    Checkbox(
-                      value: isSelected,
-                      onChanged: (v) => _toggleSelection(doc.id, v ?? false),
-                    ),
-                  ),
-
-                  // ===== 여기부터 전부 onTap: goDetail (1줄 고정 텍스트) =====
-                  DataCell(_nw('${total - index}', align: TextAlign.center), onTap: goDetail),
-                  DataCell(_nw(_s(data['branch'])), onTap: goDetail),
-                  DataCell(_nw(_s(data['emptyStatus'])), onTap: goDetail),
-                  DataCell(
-                    _nw(WebListUtils.formatTimestamp(data['reservationDate'] ?? data['reservationDateTime'])),
-                    onTap: goDetail,
-                  ),
-                  DataCell(_nw(_s(data['consultMethod'])), onTap: goDetail),
-
-                  // ✅ 수정7차: DateFormat 직접 사용 제거
-                  DataCell(_nw(WebListUtils.formatCreatedAt(data)), onTap: goDetail),
-
-                  DataCell(_nw(_s(data['receptionSource'] ?? data['receptionType'])), onTap: goDetail),
-                  DataCell(_nw(_s(data['project'] ?? data['projectName'])), onTap: goDetail),
-                  DataCell(_nw(_s(data['address2'] ?? data['addressDetail'])), onTap: goDetail),
-                  DataCell(_nw(_s(data['area'])), onTap: goDetail),
-                  DataCell(_nw(_s(data['customerName'])), onTap: goDetail),
-                  DataCell(_nw(_s(data['phone1'])), onTap: goDetail),
-
-                  // ✅ 수정7차: 담당자 표기 공통화
-                  DataCell(_nw(WebListUtils.assignedText(data)), onTap: goDetail),
-
-                  // ===== 관리 컬럼: 수정 버튼만 goEdit =====
-                  DataCell(
-                    WebCommonButton.pill(
-                      text: '수정',
-                      onPressed: goEdit,
-                      minWidth: 60,
-                      height: 30,
-                      type: WebButtonType.edit,
-                    ),
-                  ),
-                ],
-              );
-            }),
-          );
+          return ReceptionGrid(
+              selected: _selectedDocs,
+              onSelect: _toggleSelection,
+              onEdit: widget.onEditTap,
+              onDetail: widget.onDetailTap,
+              entries: List.generate(
+                  assigned.length,
+                  (i) => receptionEntry(assigned[i].id,
+                      assigned[i].data() as Map<String, dynamic>, total - i)));
         },
       ),
     );
@@ -372,47 +251,6 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
 // ===================================================================
 // ✅ 수정9차: 상담 필터 UI 컴포넌트(견적과 동일 계열)
 // ===================================================================
-class _MiniToggleGroup extends StatelessWidget {
-  final List<String> labels;
-  final int selectedIndex;
-  final ValueChanged<int> onChanged;
-
-  const _MiniToggleGroup({
-    required this.labels,
-    required this.selectedIndex,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isSelected = List<bool>.generate(labels.length, (i) => i == selectedIndex);
-
-    return SingleChildScrollView(scrollDirection:Axis.horizontal, primary:false, child:ToggleButtons(
-      isSelected: isSelected,
-      onPressed: onChanged,
-      borderRadius: BorderRadius.circular(6),
-      constraints: const BoxConstraints(minHeight: 28),
-      borderWidth: 1,
-      borderColor: const Color(0xFFDCEEFF),
-      selectedBorderColor: const Color(0xFF000000),
-      fillColor: Colors.white,
-      selectedColor: Colors.black,
-      color: const Color(0xFF000000),
-      children: labels
-          .map(
-            (t) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Text(
-            t,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-        ),
-      )
-          .toList(),)
-    );
-  }
-}
-
 class _MiniBoxButton extends StatelessWidget {
   final String text;
   final bool enabled;

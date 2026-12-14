@@ -25,6 +25,7 @@ class WebListScaffold extends StatelessWidget {
   /// - 기존 구조 유지: 화면별로 "강제 최소폭"이 필요할 때만 사용
   /// - 0이면: 강제 최소폭 없음(콘텐츠가 화면을 넘을 때만 자연 발생)
   final double minContentWidth;
+  final bool fitColumns;
 
   const WebListScaffold({
     super.key,
@@ -39,6 +40,7 @@ class WebListScaffold extends StatelessWidget {
     this.filters,
     required this.childTable,
     this.minContentWidth = 0,
+    this.fitColumns = false,
   });
 
   @override
@@ -119,7 +121,11 @@ class WebListScaffold extends StatelessWidget {
                         SingleChildScrollView(primary: false, child: topBar)),
                 const Divider(height: 1),
                 Expanded(
-                    child: _TableScroll(minWidth: minW, child: childTable)),
+                    child: fitColumns
+                        ? SingleChildScrollView(
+                            primary: false,
+                            child: SizedBox(width: safeW, child: childTable))
+                        : _TableScroll(minWidth: minW, child: childTable)),
               ],
             ));
       },
@@ -217,4 +223,46 @@ class _TableScrollState extends State<_TableScroll> {
                           constraints:
                               BoxConstraints(minWidth: widget.minWidth),
                           child: widget.child))))));
+}
+
+class ListFilterGroup extends StatelessWidget {
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+
+  const ListFilterGroup({
+    required this.labels,
+    required this.selectedIndex,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isSelected =
+        List<bool>.generate(labels.length, (i) => i == selectedIndex);
+
+    return Wrap(
+        spacing: 1,
+        runSpacing: 3,
+        children: List.generate(
+            labels.length,
+            (i) => OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(44, 30),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5)),
+                    side: BorderSide(
+                        color: isSelected[i]
+                            ? Colors.black
+                            : const Color(0xffdceeff)),
+                    backgroundColor:
+                        isSelected[i] ? const Color(0xffdceeff) : Colors.white),
+                onPressed: () => onChanged(i),
+                child: Text(labels[i],
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w700)))));
+  }
 }

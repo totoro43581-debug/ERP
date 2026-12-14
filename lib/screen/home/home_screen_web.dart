@@ -62,6 +62,7 @@ import 'package:hoho/screen/schedule/schedule_screen_web.dart';
 import 'package:hoho/service/holiday_sync_service.dart';
 
 // 견적
+import 'package:hoho/screen/project/project_list_screen_web.dart';
 import 'package:hoho/screen/estimate/estimate_list_screen_web.dart';
 import 'package:hoho/screen/estimate/estimate_register_screen_web.dart'; // ✅ 수정16차: 견적 등록 폼
 
@@ -484,6 +485,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       case 2: // ✅ 견적
         return _buildEstimateContent(); // ✅ 수정16차: 견적 서브 라우팅
 
+      case 3: return const ProjectListScreenWeb();
       case 4:
         if (_scheduleSubScreen == 'detail') {
           final data = _selectedScheduleReceptionData;
