@@ -46,7 +46,9 @@ class _ReceptionGridState extends State<ReceptionGrid> {
   @override
   Widget build(BuildContext context) {
     final w = widget.width.clamp(280.0, double.infinity);
-    double remaining = w - 156;
+    const controls = 42.0 + 72.0; // 선택, 수정
+    final hasHidden = w < controls + widths.values.reduce((a, b) => a + b);
+    double remaining = w - controls - (hasHidden ? 42 : 0);
     final visible = <String>{};
     for (final name in [
       '고객명',
@@ -70,7 +72,7 @@ class _ReceptionGridState extends State<ReceptionGrid> {
     }
     final columns = widths.keys.where(visible.contains).toList();
     Widget line(ReceptionEntry? item) {
-      final expanded = item != null && open == item.id;
+      final expanded = hasHidden && item != null && open == item.id;
       final checked = item != null && widget.selected.contains(item.id);
       return Container(
           height: 46,
@@ -83,20 +85,21 @@ class _ReceptionGridState extends State<ReceptionGrid> {
               border:
                   const Border(bottom: BorderSide(color: Color(0xffdceeff)))),
           child: Row(children: [
-            SizedBox(
-                width: 42,
-                child: item == null
-                    ? null
-                    : IconButton(
-                        tooltip: expanded ? '상세 접기' : '상세 펼치기',
-                        icon: Icon(
-                            expanded
-                                ? Icons.remove_circle_outline
-                                : Icons.add_circle_outline,
-                            size: 19,
-                            color: Colors.black),
-                        onPressed: () =>
-                            setState(() => open = expanded ? null : item.id))),
+            if (hasHidden)
+              SizedBox(
+                  width: 42,
+                  child: item == null
+                      ? null
+                      : IconButton(
+                          tooltip: expanded ? '숨은 열 접기' : '숨은 열 펼치기',
+                          icon: Icon(
+                              expanded
+                                  ? Icons.remove_circle_outline
+                                  : Icons.add_circle_outline,
+                              size: 19,
+                              color: Colors.black),
+                          onPressed: () => setState(
+                              () => open = expanded ? null : item.id))),
             SizedBox(
                 width: 42,
                 child: item == null
@@ -152,7 +155,7 @@ class _ReceptionGridState extends State<ReceptionGrid> {
           line(null),
           for (final item in widget.entries) ...[
             line(item),
-            if (open == item.id)
+            if (hasHidden && open == item.id)
               Container(
                   width: w,
                   padding: const EdgeInsets.all(16),
@@ -160,11 +163,10 @@ class _ReceptionGridState extends State<ReceptionGrid> {
                   child: SelectionArea(
                       child: Wrap(runSpacing: 10, children: [
                     for (final field in item.values.entries)
-                      if (!visible.contains(field.key) ||
-                          field.key == '프로젝트명' ||
-                          field.value.length > 12)
+                      if (widths.containsKey(field.key) &&
+                          !visible.contains(field.key))
                         SizedBox(
-                            width: field.key == '메모' || field.key == '프로젝트명'
+                            width: field.key == '프로젝트명'
                                 ? w - 32
                                 : (w - 32) / ((w - 32) ~/ 265).clamp(1, 4),
                             child: Padding(

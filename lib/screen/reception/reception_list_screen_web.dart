@@ -151,7 +151,6 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
                   '고객명': _s(data['customerName']),
                   '연락처': _s(data['phone1']),
                   '상담/계약': WebListUtils.assignedText(data),
-                  '메모': _s(data['memo']),
                 }
               );
             }));
