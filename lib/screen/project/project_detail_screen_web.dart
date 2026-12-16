@@ -450,38 +450,61 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
   }
 
   Future<void> _showCompanySearchDialog(DateTime day) async {
+    String selectedCategory = '전체';
     await showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('${day.year}-${day.month}-${day.day} 일정/업체 검색'),
-        content: SizedBox(
-          width: 440,
-          height: 340,
-          child: Column(
-            children: [
-              const TextField(
-                decoration: InputDecoration(
-                  labelText: '업체명 검색',
-                  prefixIcon: Icon(Icons.search),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Expanded(
-                child: Center(
-                  child: Text(
-                    '※ 업체 정보 검색 및 연동은\n[관리] 페이지에서 연결될 예정입니다.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey, fontSize: 13),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setStateDialog) => AlertDialog(
+          title: Text('${day.year}-${day.month}-${day.day} 일정 / 공정 검색'),
+          content: SizedBox(
+            width: 480,
+            height: 400,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('공정명 / 업체명 검색', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                const SizedBox(height: 6),
+                const TextField(
+                  decoration: InputDecoration(
+                    hintText: '공정명 또는 업체명을 입력하세요',
+                    prefixIcon: Icon(Icons.search),
+                    border: OutlineInputBorder(),
+                    isDense: true,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 16),
+                const Text('카테고리(공정) 필터', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: ['전체', '철거', '목공', '도배', '바닥시공', '타일', '설비', '전기', '필름', '가구', '기타'].map((cat) {
+                    final sel = selectedCategory == cat;
+                    return ChoiceChip(
+                      label: Text(cat),
+                      selected: sel,
+                      selectedColor: const Color(0xFFDCEEFF),
+                      onSelected: (_) => setStateDialog(() => selectedCategory = cat),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+                const Expanded(
+                  child: Center(
+                    child: Text(
+                      '※ 선택한 날짜에 연결할 공정 및 업체를 검색합니다.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기')),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기')),
-        ],
       ),
     );
   }
