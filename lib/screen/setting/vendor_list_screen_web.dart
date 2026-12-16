@@ -56,6 +56,7 @@ class _VendorListScreenWebState extends State<VendorListScreenWeb> {
       s(data['category']),
       s(data['name']),
       s(data['phone']),
+      s(data['managerName']),
       s(data['status']),
     ].any((v) => v.toLowerCase().contains(q));
   }
@@ -75,7 +76,7 @@ class _VendorListScreenWebState extends State<VendorListScreenWeb> {
     return WebListScaffold(
       limit: _limit,
       onLimitChanged: (v) => setState(() => _limit = v),
-      searchHint: '업체명/담당자/카테고리 검색',
+      searchHint: '업체명/담당자/카테고리/매니저 검색',
       onSearchChanged: (v) => setState(() => _query = v),
       onDeleteTap: null,
       showRegisterButton: true,
@@ -118,6 +119,7 @@ class _VendorListScreenWebState extends State<VendorListScreenWeb> {
               DataColumn(label: Text('업체명')),
               DataColumn(label: Text('담당자')),
               DataColumn(label: Text('전화번호')),
+              DataColumn(label: Text('요청 매니저')),
               DataColumn(label: Text('승인구분')),
               DataColumn(label: Text('평가')),
               DataColumn(label: Text('등록일')),
@@ -134,6 +136,7 @@ class _VendorListScreenWebState extends State<VendorListScreenWeb> {
                   DataCell(Text(s(data['vendorName']))),
                   DataCell(Text(s(data['name']))),
                   DataCell(Text(s(data['phone']))),
+                  DataCell(Text(s(data['managerName']))),
                   DataCell(Text(s(data['status']))),
                   DataCell(Text('${data['rating'] ?? 0}점')),
                   DataCell(Text(formatDate(data['createdAt']))),

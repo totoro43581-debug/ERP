@@ -196,6 +196,12 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
 
     setState(() => _loading = true);
     try {
+      final selectedUser = _users.firstWhere(
+        (u) => u['id']?.toString() == _requestingManager,
+        orElse: () => {},
+      );
+      final managerName = (selectedUser['name'] ?? '').toString();
+
       final data = {
         'category': _selectedCategory,
         'vendorName': _vendorNameController.text.trim(),
@@ -210,6 +216,7 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
         'rating': _rating,
         'status': _approvalStatus,
         'managerUid': _requestingManager,
+        'managerName': managerName,
         'isVendor': true,
         'updatedAt': ErpStore.serverTime,
       };
