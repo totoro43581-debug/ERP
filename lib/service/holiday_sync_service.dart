@@ -1,15 +1,28 @@
 // lib/service/holiday_sync_service.dart
 // ============================================================
-// HolidaySyncService (Supabase 버전)
+// HolidaySyncService
+//
+// ✅ 수정1차 (무료 A안)
+// - 공휴일 API 401(인증 실패) 해결
+// - "키 필요 없는" Nager.Date API 사용 (KR 공휴일)
+//   https://date.nager.at/api/v3/PublicHolidays/{year}/KR
+// - Supabase holidays 컬렉션에 upsert 저장
+//   docId: yyyy-MM-dd
+//   fields: { date: Timestamp, name: String, source: 'nager' }
+//
+// 반환값: 저장(업서트) 시도한 건수
 // ============================================================
 
 import 'dart:convert';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:http/http.dart' as http;
 
 class HolidaySyncService {
   static const String _countryCode = 'KR';
 
+  /// ✅ 올해/내년 등 연도 Note:
+  /// - docId를 yyyy-MM-dd로 고정하여 중복 저장 방지(업서트)
+  /// - set(merge:true)로 기존값이 있어도 업데이트 가능
   static Future<int> syncYear(int year) async {
     final uri = Uri.parse('https://date.nager.at/api/v3/PublicHolidays/$year/$_countryCode');
 
@@ -26,6 +39,7 @@ class HolidaySyncService {
       throw Exception('공휴일 API 응답 형식이 올바르지 않습니다.');
     }
 
+    final batch = ErpStore.instance.batch();
     int count = 0;
 
     for (final row in decoded) {
@@ -33,34 +47,37 @@ class HolidaySyncService {
 
       final map = Map<String, dynamic>.from(row as Map);
 
+      // date: "2025-01-01" 형태
       final dateStr = (map['date'] ?? '').toString().trim();
       if (dateStr.isEmpty) continue;
 
       DateTime? dt;
       try {
-        dt = DateTime.parse(dateStr);
+        dt = DateTime.parse(dateStr); // yyyy-MM-dd
       } catch (_) {
         continue;
       }
 
+      // name: localName(한국어) 우선, 없으면 name(영문)
       final localName = (map['localName'] ?? '').toString().trim();
       final name = localName.isNotEmpty ? localName : (map['name'] ?? '').toString().trim();
       if (name.isEmpty) continue;
 
       final docId = _docId(dt);
+      final ref = ErpStore.instance.collection('holidays').doc(docId);
 
-      await Supabase.instance.client.from('holidays').upsert({
-        'id': docId,
-        'date': DateTime(dt.year, dt.month, dt.day).toIso8601String(),
+      batch.set(ref, {
+        'date': Timestamp.fromDate(DateTime(dt.year, dt.month, dt.day)),
         'name': name,
         'source': 'nager',
         'year': year,
-        'updatedAt': DateTime.now().toIso8601String(),
-      });
+        'updatedAt': ErpStore.serverTime,
+      }, SetOptions(merge: true));
 
       count++;
     }
 
+    await batch.commit();
     return count;
   }
 

@@ -43,3 +43,7 @@ ios/Flutter/Generated.xcconfig
 # --------------------
 *.log
 .DS_Store
+
+*.local.cmd
+*.local.json
+.env*

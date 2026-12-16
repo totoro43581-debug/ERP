@@ -8,16 +8,16 @@ import 'package:flutter/material.dart';
 
 class UiTokens {
   // Color
-  static const Color bg = Color(0xFFF6F7FB);
+  static const Color bg = Color(0xFFFFFFFF);
   static const Color surface = Colors.white;
-  static const Color line = Color(0xFFE5E7EB);
-  static const Color text = Color(0xFF111827);
-  static const Color subText = Color(0xFF6B7280);
-  static const Color disabled = Color(0xFF9CA3AF);
+  static const Color line = Color(0xFFDCEEFF);
+  static const Color text = Color(0xFF000000);
+  static const Color subText = Color(0xFF000000);
+  static const Color disabled = Color(0xFF000000);
 
   // Accent (필요시 프로젝트 컬러로 변경)
-  static const Color primary = Color(0xFF4F46E5); // indigo-ish
-  static const Color danger = Color(0xFFDC2626);
+  static const Color primary = Color(0xFF000000); // indigo-ish
+  static const Color danger = Color(0xFF000000);
 
   // Radius
   static const double r12 = 12.0;

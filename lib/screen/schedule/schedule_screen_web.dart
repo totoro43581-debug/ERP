@@ -36,7 +36,7 @@
 // - "전체화면 상세"를 금지하고, 일정 클릭 시 "중앙 팝업(showDialog)"로 상세 표시
 // - 휴일 표시 추가
 //   1) 주말(일/토) 색 표시
-//   2) Firestore holidays 컬렉션(date Timestamp, name String) 있으면 휴일 칩 표시
+//   2) Supabase holidays 컬렉션(date Timestamp, name String) 있으면 휴일 칩 표시
 //
 // ✅ 수정12차 (경량화1차)
 // - receptions StreamBuilder: includeMetadataChanges 제거(불필요 리빌드 감소)
@@ -50,7 +50,7 @@
 //   2) 팝업에서 수정 클릭 시: onOpenEdit 있으면 호출 + 팝업 닫기
 // ===================================================================
 
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -92,15 +92,15 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   DateTime _focusDay =
   DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
 
-  static const Color _bg = Color(0xFFF5F7FA);
+  static const Color _bg = Color(0xFFFFFFFF);
   static const Color _panel = Colors.white;
-  static const Color _line = Color(0xFFE5E7EB);
-  static const Color _text = Color(0xFF111827);
-  static const Color _muted = Color(0xFF6B7280);
-  static const Color _accent = Color(0xFF7C4DFF);
-  static const Color _chip = Color(0xFFF3F4F6);
+  static const Color _line = Color(0xFFDCEEFF);
+  static const Color _text = Color(0xFF000000);
+  static const Color _muted = Color(0xFF000000);
+  static const Color _accent = Color(0xFF000000);
+  static const Color _chip = Color(0xFFDCEEFF);
   static const Color _cellBg = Colors.white;
-  static const Color _cellOtherMonthBg = Color(0xFFF9FAFB);
+  static const Color _cellOtherMonthBg = Color(0xFFFFFFFF);
 
   String s(dynamic v) => (v ?? '').toString();
 
@@ -124,6 +124,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
 
   DateTime? _parseAnyDate(dynamic v) {
     if (v == null) return null;
+    if (v is Timestamp) return v.toDate();
     if (v is DateTime) return v;
 
     if (v is String) {
@@ -357,20 +358,22 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   // ===========================
   // ✅ 수정11차: 휴일 스트림/적용
   // ===========================
-  Stream<List<Map<String, dynamic>>> _holidayStreamForRange(DateTime start, DateTime end) {
-    return Supabase.instance.client
-        .from('holidays')
-        .stream(primaryKey: ['id']);
+  Stream<QuerySnapshot> _holidayStreamForRange(DateTime start, DateTime end) {
+    return ErpStore.instance
+        .collection('holidays')
+        .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .where('date', isLessThanOrEqualTo: Timestamp.fromDate(end))
+        .snapshots();
   }
 
-  void _applyHolidaySnapshot(AsyncSnapshot<List<Map<String, dynamic>>> snap, DateTime start, DateTime end) {
+  void _applyHolidaySnapshot(AsyncSnapshot<QuerySnapshot> snap) {
     _holidayMap.clear();
     if (!snap.hasData) return;
 
-    for (final d in snap.data!) {
+    for (final doc in snap.data!.docs) {
+      final d = (doc.data() as Map<String, dynamic>);
       final dt = _parseAnyDate(d['date']);
       if (dt == null) continue;
-      if (dt.isBefore(start) || dt.isAfter(end)) continue;
       final key = DateFormat('yyyy-MM-dd').format(DateTime(dt.year, dt.month, dt.day));
       final name = s(d['name']).trim();
       if (name.isNotEmpty) _holidayMap[key] = name;
@@ -402,12 +405,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           child: SizedBox(
             width: 560,
-            child: FutureBuilder<Map<String, dynamic>?>(
-              future: Supabase.instance.client
-                  .from('receptions')
-                  .select()
-                  .eq('id', receptionId)
-                  .maybeSingle(),
+            child: FutureBuilder<DocumentSnapshot>(
+              future: ErpStore.instance.collection('receptions').doc(receptionId).get(),
               builder: (context, snap) {
                 if (snap.hasError) {
                   return _popupFrame(
@@ -436,8 +435,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                   );
                 }
 
-                final data = snap.data;
-                if (data == null) {
+                final doc = snap.data!;
+                if (!doc.exists) {
                   return _popupFrame(
                     title: '데이터 없음',
                     body: const Padding(
@@ -450,6 +449,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                     onDelete: null,
                   );
                 }
+
+                final data = (doc.data() as Map<String, dynamic>);
 
                 final title = s(data['projectName'] ??
                     data['project'] ??
@@ -482,10 +483,10 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                 final siteSub = s(data['siteManagerSub'] ?? data['siteSub'] ?? '').trim();
 
                 Future<void> doDelete() async {
-                  await Supabase.instance.client.from('receptions').update({
+                  await ErpStore.instance.collection('receptions').doc(receptionId).update({
                     'isDeleted': true,
-                    'deletedAt': DateTime.now().toIso8601String(),
-                  }).eq('id', receptionId);
+                    'deletedAt': ErpStore.serverTime,
+                  });
                 }
 
                 return _popupFrame(
@@ -607,7 +608,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
               ElevatedButton(
                 onPressed: onEdit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF16A34A),
+                  backgroundColor: const Color(0xFF000000),
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -618,7 +619,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
               ElevatedButton(
                 onPressed: (onDelete == null) ? null : () async => await onDelete!(),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFDC2626),
+                  backgroundColor: const Color(0xFF000000),
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -693,7 +694,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   // ===========================
   // ✅ 수정13-1차: 좌측 "오늘상담" = _focusDay 기준 상담(미팅) 목록
   // ===========================
-  List<_ScheduleItem> _todayConsultItems(AsyncSnapshot<List<Map<String, dynamic>>> snap) {
+  List<_ScheduleItem> _todayConsultItems(AsyncSnapshot<QuerySnapshot> snap) {
     final ds = _dayStart(_focusDay);
     final de = _dayEnd(_focusDay);
 
@@ -706,7 +707,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     return onlyMeeting;
   }
 
-  Widget _todayConsultListBox(AsyncSnapshot<List<Map<String, dynamic>>> snap) {
+  Widget _todayConsultListBox(AsyncSnapshot<QuerySnapshot> snap) {
     final list = _todayConsultItems(snap);
 
     final header = DateFormat('M/d').format(_focusDay);
@@ -849,7 +850,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   }
 
   // ✅ 수정13-1차: 좌측 패널은 receptions snap을 받아야 "오늘상담"이 동작합니다.
-  Widget _leftPanelWithSnap(AsyncSnapshot<List<Map<String, dynamic>>> receptionsSnap) {
+  Widget _leftPanelWithSnap(AsyncSnapshot<QuerySnapshot> receptionsSnap) {
     return Container(
       width: 280,
       decoration: const BoxDecoration(
@@ -1055,19 +1056,19 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
             const Text('※ 시공항목 체크여부 확인:',
                 style: TextStyle(color: _muted, fontWeight: FontWeight.w800, fontSize: 12)),
             const SizedBox(width: 12),
-            _legendItem(const Color(0xFF6B7280), '아직 체크 안함'),
+            _legendItem(const Color(0xFF000000), '아직 체크 안함'),
             const SizedBox(width: 10),
-            _legendItem(const Color(0xFF22C55E), '시공전 체크완료'),
+            _legendItem(const Color(0xFF000000), '시공전 체크완료'),
             const SizedBox(width: 10),
-            _legendItem(const Color(0xFF10B981), '시공후 체크완료'),
+            _legendItem(const Color(0xFF000000), '시공후 체크완료'),
             const SizedBox(width: 10),
-            _legendItem(const Color(0xFF059669), '모두 체크 완료'),
+            _legendItem(const Color(0xFF000000), '모두 체크 완료'),
             const SizedBox(width: 14),
-            _legendItem(const Color(0xFFEF4444), '시공전 확인요망'),
+            _legendItem(const Color(0xFF000000), '시공전 확인요망'),
             const SizedBox(width: 10),
-            _legendItem(const Color(0xFFDC2626), '시공후 확인요망'),
+            _legendItem(const Color(0xFF000000), '시공후 확인요망'),
             const SizedBox(width: 10),
-            _legendItem(const Color(0xFFB91C1C), '시공진행 모두 확인요망'),
+            _legendItem(const Color(0xFF000000), '시공진행 모두 확인요망'),
           ],
         ),
       ),
@@ -1078,16 +1079,16 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
   // 공통: 스냅샷 → 이벤트 리스트(범위)
   // ===========================
   List<_ScheduleItem> _buildItemsFromSnapshotRange(
-      AsyncSnapshot<List<Map<String, dynamic>>> snap, {
+      AsyncSnapshot<QuerySnapshot> snap, {
         required DateTime start,
         required DateTime end,
       }) {
     if (!snap.hasData) return const [];
-    final docs = snap.data!;
+    final docs = snap.data!.docs;
 
     final items = <_ScheduleItem>[];
     for (final doc in docs) {
-      final d = doc;
+      final d = (doc.data() as Map<String, dynamic>);
       if (d['isDeleted'] == true) continue;
 
       // ✅ 수정15차: 역할탭(전체/미팅/시공/디자이너/지원) 필터 고정
@@ -1135,7 +1136,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
         if (branch.isNotEmpty && !branch.contains(_branchTab)) continue;
       }
 
-      final extracted = _extractEventsFromDoc(s(d['id']), d);
+      final extracted = _extractEventsFromDoc(doc.id, d);
       for (final it in extracted) {
         if (it.when.isBefore(start) || it.when.isAfter(end)) continue;
         items.add(it);
@@ -1173,7 +1174,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
             final isSun = i == 0;
             final isSat = i == 6;
             final color =
-            isSun ? const Color(0xFFEF4444) : (isSat ? const Color(0xFF2563EB) : _muted);
+            isSun ? const Color(0xFF000000) : (isSat ? const Color(0xFF000000) : _muted);
 
             return Expanded(
               child: Container(
@@ -1220,7 +1221,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     );
   }
 
-  Widget _calendarGrid(AsyncSnapshot<List<Map<String, dynamic>>> snap) {
+  Widget _calendarGrid(AsyncSnapshot<QuerySnapshot> snap) {
     final cells = _buildMonthCells(_month);
 
     final start = DateTime(cells.first.year, cells.first.month, cells.first.day);
@@ -1257,8 +1258,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                         final holName = _holidayName(day);
 
                         Color dayColor = inMonth ? _text : _muted;
-                        if (isSun || isHol) dayColor = const Color(0xFFEF4444);
-                        if (isSat) dayColor = const Color(0xFF2563EB);
+                        if (isSun || isHol) dayColor = const Color(0xFF000000);
+                        if (isSat) dayColor = const Color(0xFF000000);
 
                         return Expanded(
                           child: InkWell(
@@ -1308,9 +1309,9 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: const Color(0xFFFFF1F2),
+                                                color: const Color(0xFFDCEEFF),
                                                 borderRadius: BorderRadius.circular(999),
-                                                border: Border.all(color: const Color(0xFFFECACA)),
+                                                border: Border.all(color: const Color(0xFFDCEEFF)),
                                               ),
                                               child: Text(
                                                 holName ?? '휴일',
@@ -1318,7 +1319,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                                                 overflow: TextOverflow.ellipsis,
                                                 softWrap: false,
                                                 style: const TextStyle(
-                                                  color: Color(0xFFEF4444),
+                                                  color: Color(0xFF000000),
                                                   fontSize: 10.5,
                                                   fontWeight: FontWeight.w900,
                                                 ),
@@ -1367,7 +1368,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
             final isSun = i == 0;
             final isSat = i == 6;
             final color =
-            isSun ? const Color(0xFFEF4444) : (isSat ? const Color(0xFF2563EB) : _muted);
+            isSun ? const Color(0xFF000000) : (isSat ? const Color(0xFF000000) : _muted);
 
             return Expanded(
               child: Container(
@@ -1383,7 +1384,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     );
   }
 
-  Widget _weekBoard(AsyncSnapshot<List<Map<String, dynamic>>> snap) {
+  Widget _weekBoard(AsyncSnapshot<QuerySnapshot> snap) {
     final ws = _weekStart(_focusDay);
     final we = _weekEnd(_focusDay);
 
@@ -1413,8 +1414,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                   final holName = _holidayName(day);
 
                   Color headColor = isToday ? _accent : _text;
-                  if (day.weekday == DateTime.sunday || isHol) headColor = const Color(0xFFEF4444);
-                  if (day.weekday == DateTime.saturday) headColor = const Color(0xFF2563EB);
+                  if (day.weekday == DateTime.sunday || isHol) headColor = const Color(0xFF000000);
+                  if (day.weekday == DateTime.saturday) headColor = const Color(0xFF000000);
 
                   return Expanded(
                     child: Container(
@@ -1447,7 +1448,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                        color: Color(0xFFEF4444), fontSize: 10.5, fontWeight: FontWeight.w900),
+                                        color: Color(0xFF000000), fontSize: 10.5, fontWeight: FontWeight.w900),
                                   ),
                                 const SizedBox(width: 8),
                                 InkWell(
@@ -1483,7 +1484,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     return '${DateFormat('yyyy.MM.dd').format(d)} ($dow)';
   }
 
-  Widget _dayList(AsyncSnapshot<List<Map<String, dynamic>>> snap) {
+  Widget _dayList(AsyncSnapshot<QuerySnapshot> snap) {
     final ds = _dayStart(_focusDay);
     final de = _dayEnd(_focusDay);
 
@@ -1603,7 +1604,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
     );
   }
 
-  Widget _scheduleListView(AsyncSnapshot<List<Map<String, dynamic>>> snap) {
+  Widget _scheduleListView(AsyncSnapshot<QuerySnapshot> snap) {
     final items = _buildItemsFromSnapshotRange(snap, start: _monthStart, end: _monthEnd);
     if (items.isEmpty) {
       return const Center(
@@ -1646,10 +1647,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
 
     // ✅ 핵심 수정(에러 방지): receptions StreamBuilder를 Row 전체로 올려서
     // 좌측 패널도 동일 snap으로 "오늘상담"을 렌더링 가능하게 함
-    return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: Supabase.instance.client
-          .from('receptions')
-          .stream(primaryKey: ['id']),
+    return StreamBuilder<QuerySnapshot>(
+      stream: ErpStore.instance.collection('receptions').limit(limit).snapshots(),
       builder: (context, receptionsSnap) {
         if (receptionsSnap.hasError) {
           return Center(
@@ -1680,19 +1679,18 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                             border: Border.all(color: _line),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: StreamBuilder<List<Map<String, dynamic>>>(
+                          child: StreamBuilder<QuerySnapshot>(
                             stream: _holidayStreamForRange(hr.start, hr.end),
                             builder: (context, holidaySnap) {
-                              _applyHolidaySnapshot(holidaySnap, hr.start, hr.end);
+                              _applyHolidaySnapshot(holidaySnap);
 
-                              return StreamBuilder<List<Map<String, dynamic>>>(
-                                stream: Supabase.instance.client
-                                    .from('users')
-                                    .stream(primaryKey: ['id']),
+                              return StreamBuilder<QuerySnapshot>(
+                                stream: ErpStore.instance.collection('users').snapshots(),
                                 builder: (context, userSnap) {
                                   _consultColorMap.clear();
                                   if (userSnap.hasData) {
-                                    for (final d in userSnap.data!) {
+                                    for (final doc in userSnap.data!.docs) {
+                                      final d = (doc.data() as Map<String, dynamic>);
                                       final name = s(d['displayName'] ?? d['name']).trim();
                                       final hex = s(d['managerColor'] ?? d['color']).trim();
                                       if (name.isEmpty || hex.isEmpty) continue;
@@ -1775,12 +1773,8 @@ class _ReceptionDetailLoaderWeb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: Supabase.instance.client
-          .from('receptions')
-          .select()
-          .eq('id', receptionId)
-          .maybeSingle(),
+    return FutureBuilder<DocumentSnapshot>(
+      future: ErpStore.instance.collection('receptions').doc(receptionId).get(),
       builder: (context, snap) {
         if (snap.hasError) {
           return Scaffold(
@@ -1793,17 +1787,18 @@ class _ReceptionDetailLoaderWeb extends StatelessWidget {
           );
         }
 
-        final data = snap.data;
-        if (data == null) {
+        final doc = snap.data!;
+        if (!doc.exists) {
           return Scaffold(
             body: Center(child: Text('문서를 찾을 수 없습니다. id=$receptionId')),
           );
         }
 
+        final data = (doc.data() as Map<String, dynamic>);
         data['id'] = receptionId;
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF5F7FA),
+          backgroundColor: const Color(0xFFFFFFFF),
           body: SafeArea(
             child: ReceptionDetailScreenWeb(
               data: data,

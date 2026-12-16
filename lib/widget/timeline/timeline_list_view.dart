@@ -45,7 +45,7 @@ class TimelineListView extends StatelessWidget {
                     width: 10,
                     height: 10,
                     decoration: BoxDecoration(
-                      color: isLast ? const Color(0xFF6366F1) : Colors.grey,
+                      color: isLast ? const Color(0xFF000000) : Colors.black,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -53,7 +53,7 @@ class TimelineListView extends StatelessWidget {
                     Container(
                       width: 2,
                       height: 40,
-                      color: const Color(0xFFE5E7EB),
+                      color: const Color(0xFFDCEEFF),
                     ),
                 ],
               ),
@@ -68,7 +68,7 @@ class TimelineListView extends StatelessWidget {
                       DateFormat('yyyy-MM-dd HH:mm').format(e.date),
                       style: const TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF9CA3AF),
+                        color: Color(0xFF000000),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -86,7 +86,7 @@ class TimelineListView extends StatelessWidget {
                           e.description!,
                           style: const TextStyle(
                             fontSize: 13,
-                            color: Color(0xFF4B5563),
+                            color: Color(0xFF000000),
                           ),
                         ),
                       ),

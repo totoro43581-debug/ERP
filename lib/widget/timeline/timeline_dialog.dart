@@ -67,7 +67,7 @@ class _TimelineBody extends StatelessWidget {
 
     if (items.isEmpty) {
       return const Center(
-        child: Text('타임라인 정보가 없습니다.', style: TextStyle(color: Colors.grey)),
+        child: Text('타임라인 정보가 없습니다.', style: TextStyle(color: Colors.black)),
       );
     }
 
@@ -92,7 +92,7 @@ class _TimelineBody extends StatelessWidget {
                         width: 10,
                         height: 10,
                         decoration: BoxDecoration(
-                          color: last ? Colors.indigo : Colors.grey,
+                          color: last ? Colors.black : Colors.black,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -100,7 +100,7 @@ class _TimelineBody extends StatelessWidget {
                         Container(
                           width: 2,
                           height: 40,
-                          color: Colors.grey.shade300,
+                          color: const Color(0xFFDCEEFF),
                         ),
                     ],
                   ),
@@ -113,7 +113,7 @@ class _TimelineBody extends StatelessWidget {
                       children: [
                         Text(
                           TimelineUtils.fmtDateTime(e.date),
-                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                          style: const TextStyle(fontSize: 12, color: Colors.black),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -125,7 +125,7 @@ class _TimelineBody extends StatelessWidget {
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
                               e.description!,
-                              style: const TextStyle(fontSize: 13, color: Color(0xFF4B5563)),
+                              style: const TextStyle(fontSize: 13, color: Color(0xFF000000)),
                             ),
                           ),
                       ],

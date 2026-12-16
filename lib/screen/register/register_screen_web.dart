@@ -1,11 +1,10 @@
 // lib/screen/register/register_screen_web.dart
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import 'package:hoho/service/auth/register_service.dart';
 import 'package:hoho/widget/auth/auth_form_card_web.dart';
 import 'package:hoho/widget/auth/auth_text_field_web.dart';
-import 'package:hoho/service/auth/auth_service.dart';
 import 'package:hoho/widget/common/snack_utils.dart';
 
 class RegisterScreenWeb extends StatefulWidget {
@@ -16,11 +15,13 @@ class RegisterScreenWeb extends StatefulWidget {
 }
 
 class _RegisterScreenWebState extends State<RegisterScreenWeb> {
+  // ✅ 수정1차: 입력 컨트롤러 유지(로직만 서비스로 분리)
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
 
+  // ✅ 수정1차: 서비스 주입
   final RegisterService _service = RegisterService();
 
   bool _isLoading = false;
@@ -70,12 +71,16 @@ class _RegisterScreenWebState extends State<RegisterScreenWeb> {
       );
 
       if (!mounted) return;
-      SnackUtils.show(context, '회원가입이 완료되었습니다.');
+      SnackUtils.show(context, '가입 신청이 접수되었습니다. 이메일 확인 및 직원 승인 후 로그인하세요.');
       Navigator.pop(context);
     } on AuthException catch (e) {
       if (!mounted) return;
-      final msg = AuthService.instance.mapRegisterError(e);
-      SnackUtils.show(context, msg);
+      SnackUtils.show(context, switch (e.code) {
+        'user_already_exists' || 'email_exists' => '이미 가입된 이메일입니다. 로그인해 주세요.',
+        'weak_password' => '더 안전한 비밀번호를 입력해 주세요.',
+        'over_email_send_rate_limit' => '이메일 발송 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.',
+        _ => '회원가입 실패: ${e.message}',
+      });
     } catch (e) {
       if (!mounted) return;
       SnackUtils.show(context, '오류 발생: $e');
@@ -87,7 +92,7 @@ class _RegisterScreenWebState extends State<RegisterScreenWeb> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEFF3F6),
+      backgroundColor: const Color(0xFFFFFFFF),
       body: AuthFormCardWeb(
         title: '회원가입',
         width: 450,
@@ -124,8 +129,8 @@ class _RegisterScreenWebState extends State<RegisterScreenWeb> {
             ElevatedButton(
               onPressed: _isLoading ? null : _register,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF29A168),
-                foregroundColor: Colors.white,
+                backgroundColor: const Color(0xFF000000),
+                      foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(48),
               ),
               child: _isLoading

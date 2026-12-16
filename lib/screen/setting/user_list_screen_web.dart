@@ -1,7 +1,10 @@
+import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hoho/widget/web_list_scaffold.dart';
+
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+
 
 class UserListScreenWeb extends StatefulWidget {
   final VoidCallback onBack;
@@ -18,25 +21,47 @@ class UserListScreenWeb extends StatefulWidget {
 }
 
 class _UserListScreenWebState extends State<UserListScreenWeb> {
+  // ============================================================
+  // 수정1차
+  // - WebListScaffold 공통 리스트 UI 적용
+  // - 사용자 리스트 컬럼 표준화
+  // - 가로 반응형 스크롤 기본
+  // ============================================================
+  // ============================================================
+  // 수정2차
+  // - 권한/역할 옆에 매니저 색상 표시
+  // ============================================================
+  // ============================================================
+  // 수정3차
+  // - "사용자 리스트 안나옴" 원인 제거:
+  //   1) orderBy('createdAt') 제거(문서 타입 혼재 시 쿼리 에러 방지)
+  //   2) 클라이언트 정렬로 대체(타입 섞여도 안전)
+  //   3) snapshot.hasError 시 에러 메시지 화면에 출력(원인 즉시 확인)
+  //   4) 색상 필드 폴백: managerColor 없으면 color 사용
+  // ============================================================
+
   Color _parseManagerColor(String? hex) {
-    if (hex == null || hex.isEmpty) return Colors.grey;
+    if (hex == null || hex.isEmpty) return Colors.black;
     try {
       final v = hex.startsWith('#') ? hex.replaceFirst('#', '0xff') : '0xff$hex';
       return Color(int.parse(v));
     } catch (_) {
-      return Colors.grey;
+      return Colors.black;
     }
   }
 
   String s(dynamic v) => (v ?? '').toString();
 
+  // ✅ 수정3차: createdAt 정렬용 (Timestamp/String 모두 대응)
   DateTime _pickCreatedAt(Map<String, dynamic> data) {
     final v = data['createdAt'];
 
-    if (v is DateTime) return v;
+    if (v is Timestamp) return v.toDate();
     if (v is String && v.trim().isNotEmpty) {
-      final dt = DateTime.tryParse(v);
-      if (dt != null) return dt;
+      try {
+        return DateTime.parse(v);
+      } catch (_) {}
+      // 혹시 "yyyy-MM-dd HH:mm" 형태면 파싱 시도
       try {
         return DateFormat('yyyy-MM-dd HH:mm').parseStrict(v);
       } catch (_) {}
@@ -47,6 +72,7 @@ class _UserListScreenWebState extends State<UserListScreenWeb> {
 
   Widget _roleWithColorChip(Map<String, dynamic> data) {
     final role = s(data['role']);
+    // ✅ 수정3차: managerColor 없으면 color 폴백
     final colorHex = (data['managerColor'] ?? data['color'])?.toString();
 
     return Row(
@@ -70,14 +96,13 @@ class _UserListScreenWebState extends State<UserListScreenWeb> {
 
   String formatDate(dynamic v) {
     if (v == null) return '-';
-    if (v is DateTime) {
-      return DateFormat('yyyy-MM-dd HH:mm').format(v);
+    if (v is Timestamp) {
+      return DateFormat('yyyy-MM-dd HH:mm').format(v.toDate());
     }
     if (v is String && v.isNotEmpty) {
-      final dt = DateTime.tryParse(v);
-      if (dt != null) {
-        return DateFormat('yyyy-MM-dd HH:mm').format(dt);
-      }
+      try {
+        return DateFormat('yyyy-MM-dd HH:mm').format(DateTime.parse(v));
+      } catch (_) {}
     }
     return '-';
   }
@@ -101,18 +126,24 @@ class _UserListScreenWebState extends State<UserListScreenWeb> {
       onLimitChanged: (v) => setState(() => _limit = v),
       searchHint: '이름/이메일 검색',
       onSearchChanged: (v) => setState(() => _query = v),
+
+      // 사용자 리스트는 삭제 없음
       onDeleteTap: null,
       showRegisterButton: false,
-      childTable: StreamBuilder<List<Map<String, dynamic>>>(
-        stream: Supabase.instance.client
-            .from('users')
-            .stream(primaryKey: ['id']),
+
+      childTable: StreamBuilder<QuerySnapshot>(
+        // ✅ 수정3차: orderBy 제거(타입 혼재/결측으로 인한 쿼리 에러 방지)
+        stream: ErpStore.instance
+            .collection('users')
+            .limit(_limit)
+            .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
+            final pid = Supabase.instance.client.rest.url;
             final uid = Supabase.instance.client.auth.currentUser?.id;
             return Center(
               child: Text(
-                '오류 발생: ${snapshot.error}\nuid: $uid',
+                '오류 발생: ${snapshot.error}\nprojectId: $pid\nuid: $uid',
                 textAlign: TextAlign.center,
               ),
             );
@@ -122,26 +153,25 @@ class _UserListScreenWebState extends State<UserListScreenWeb> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final rawDocs = List<Map<String, dynamic>>.from(snapshot.data!);
+          final rawDocs = snapshot.data!.docs.toList();
 
+          // ✅ 수정3차: createdAt 기반 클라이언트 정렬(내림차순)
           rawDocs.sort((a, b) {
-            final A = _pickCreatedAt(a);
-            final B = _pickCreatedAt(b);
+            final A = _pickCreatedAt(a.data() as Map<String, dynamic>);
+            final B = _pickCreatedAt(b.data() as Map<String, dynamic>);
             return B.compareTo(A);
           });
 
           final docs = rawDocs
-              .where((data) => _matchQuery(data))
+              .where((d) => _matchQuery(d.data() as Map<String, dynamic>))
               .toList();
 
-          final limitedDocs = docs.take(_limit).toList();
-
-          if (limitedDocs.isEmpty) {
+          if (docs.isEmpty) {
             return const Center(child: Text('표시할 사용자 데이터가 없습니다.'));
           }
 
           return DataTable(
-            headingRowColor: WidgetStateColor.resolveWith((_) => Colors.grey[200]!),
+            headingRowColor: MaterialStateColor.resolveWith((_) => const Color(0xFFDCEEFF)),
             columns: const [
               DataColumn(label: Text('이름')),
               DataColumn(label: Text('이메일')),
@@ -151,9 +181,9 @@ class _UserListScreenWebState extends State<UserListScreenWeb> {
               DataColumn(label: Text('등록일')),
               DataColumn(label: Text('수정')),
             ],
-            rows: List.generate(limitedDocs.length, (index) {
-              final data = limitedDocs[index];
-              final docId = s(data['id']);
+            rows: List.generate(docs.length, (index) {
+              final doc = docs[index];
+              final data = doc.data() as Map<String, dynamic>;
 
               return DataRow(
                 cells: [
@@ -165,7 +195,7 @@ class _UserListScreenWebState extends State<UserListScreenWeb> {
                   DataCell(Text(formatDate(data['createdAt']))),
                   DataCell(
                     TextButton(
-                      onPressed: () => widget.onEditTap?.call(docId),
+                      onPressed: () => widget.onEditTap?.call(doc.id),
                       child: const Text('수정'),
                     ),
                   ),

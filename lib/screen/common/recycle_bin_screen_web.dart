@@ -1,15 +1,22 @@
 // lib/screen/common/recycle_bin_screen_web.dart
 // ===================================================================
 // RecycleBinScreenWeb (휴지통)
+// - 수정1차: 접수/상담 소프트삭제 데이터 조회 + 복원 UI
+// - 수정2차: WebListScaffold + WebCommonButton 스타일 통일
+// - 수정3차(정합):
+//   1) 버튼 타입 지정(목록으로=edit, 복원=register) → 색상 규칙 고정
+//   2) DataTable 헤더 스타일 WebTableStyle 적용 유지
+//   3) 검색은 WebListUtils.matchQuery로 유지(클라이언트 필터)
 // ===================================================================
 
+import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:hoho/widget/web_list_scaffold.dart';
 import 'package:hoho/widget/web_common_button.dart';
 import 'package:hoho/service/soft_delete_service.dart';
 
+// ✅ 사용자님 현재 경로 유지(단, 경로 통일은 별도 단계에서 정리 권장)
 import 'package:hoho/widget/list/web_list_utils.dart';
 import 'package:hoho/widget/web_table_style.dart';
 
@@ -52,6 +59,9 @@ class _RecycleBinScreenWebState extends State<RecycleBinScreenWeb> {
   Widget build(BuildContext context) {
     return Column(
       children: [
+        // ============================================================
+        // 상단 타이틀 + 탭 + 뒤로
+        // ============================================================
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
           child: Row(
@@ -80,6 +90,7 @@ class _RecycleBinScreenWebState extends State<RecycleBinScreenWeb> {
 
               const Spacer(),
 
+              // ✅ 수정3차: 목록으로 = edit 타입(흰/검/테두리)
               WebCommonButton.pill(
                 text: '목록으로',
                 onPressed: widget.onBack,
@@ -92,35 +103,36 @@ class _RecycleBinScreenWebState extends State<RecycleBinScreenWeb> {
         ),
         const Divider(height: 1),
 
+        // ============================================================
+        // 리스트 프레임
+        // ============================================================
         Expanded(
           child: WebListScaffold(
             limit: _limit,
             onLimitChanged: (v) => setState(() => _limit = v),
             searchHint: '검색',
             onSearchChanged: (v) => setState(() => _query = v),
+
+            // 휴지통: 삭제/등록 없음(복원만 제공)
             showDeleteButton: false,
             showRegisterButton: false,
 
-            childTable: StreamBuilder<List<Map<String, dynamic>>>(
-              stream: Supabase.instance.client
-                  .from(_collection())
-                  .stream(primaryKey: ['id']),
+            childTable: StreamBuilder<QuerySnapshot>(
+              stream: ErpStore.instance
+                  .collection(_collection())
+                  .where('isDeleted', isEqualTo: true)
+                  .orderBy('deletedAt', descending: true)
+                  .limit(_limit)
+                  .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) return const Center(child: Text('오류 발생'));
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
 
-                final raw = snapshot.data!;
-                final deletedDocs = raw.where((data) => data['isDeleted'] == true).toList();
+                final docs = snapshot.data!.docs.toList();
 
-                deletedDocs.sort((a, b) {
-                  final A = WebListUtils.pickCreatedAt(a);
-                  final B = WebListUtils.pickCreatedAt(b);
-                  return B.compareTo(A);
-                });
-
-                final filtered = deletedDocs
-                    .where((data) => _matchQuery(data))
-                    .take(_limit)
+                // ✅ 검색은 클라이언트 처리
+                final filtered = docs
+                    .where((d) => _matchQuery(d.data() as Map<String, dynamic>))
                     .toList();
 
                 return SingleChildScrollView(
@@ -128,6 +140,11 @@ class _RecycleBinScreenWebState extends State<RecycleBinScreenWeb> {
                     headingRowColor: WebTableStyle.headingRowColor(),
                     headingTextStyle: WebTableStyle.headingTextStyle(),
                     dataTextStyle: WebTableStyle.dataTextStyle(),
+                    // 가능한 Flutter 버전이면 아래도 적용(행 높이 축소)
+                    // headingRowHeight: 38,
+                    // dataRowMinHeight: 38,
+                    // dataRowMaxHeight: 40,
+
                     columns: const [
                       DataColumn(label: Text('삭제일')),
                       DataColumn(label: Text('프로젝트명')),
@@ -136,8 +153,8 @@ class _RecycleBinScreenWebState extends State<RecycleBinScreenWeb> {
                       DataColumn(label: Text('담당자')),
                       DataColumn(label: Text('복원')),
                     ],
-                    rows: filtered.map((data) {
-                      final docId = _s(data['id']);
+                    rows: filtered.map((doc) {
+                      final data = doc.data() as Map<String, dynamic>;
 
                       return DataRow(
                         cells: [
@@ -147,12 +164,13 @@ class _RecycleBinScreenWebState extends State<RecycleBinScreenWeb> {
                           DataCell(Text(_s(data['phone1']))),
                           DataCell(Text(_s(data['managerName'] ?? data['manager'] ?? '—'))),
                           DataCell(
+                            // ✅ 수정3차: 복원 = register 타입(초록/흰)
                             WebCommonButton.pill(
                               text: '복원',
                               onPressed: () async {
                                 await SoftDeleteService.restore(
                                   collection: _collection(),
-                                  docId: docId,
+                                  docId: doc.id,
                                 );
                               },
                               type: WebButtonType.register,

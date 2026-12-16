@@ -1,3 +1,4 @@
+import 'package:hoho/widget/backspace_region.dart';
 // lib/screen/home/home_screen_web.dart
 // ============================================================
 // HomeScreenWeb — 수정1차(복구)
@@ -34,8 +35,9 @@
 // ============================================================
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, SignOutScope;
+import 'package:hoho/service/erp_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 // 접수, 수정
 import 'package:hoho/screen/reception/reception_list_screen_web.dart';
@@ -60,6 +62,10 @@ import 'package:hoho/screen/schedule/schedule_screen_web.dart';
 import 'package:hoho/service/holiday_sync_service.dart';
 
 // 견적
+import 'package:hoho/screen/project/project_list_screen_web.dart';
+import 'package:hoho/screen/project/project_detail_screen_web.dart';
+import 'package:hoho/screen/estimate/consultation_estimate.dart';
+import 'package:hoho/screen/estimate/estimate_form_screen_web.dart';
 import 'package:hoho/screen/estimate/estimate_list_screen_web.dart';
 import 'package:hoho/screen/estimate/estimate_register_screen_web.dart'; // ✅ 수정16차: 견적 등록 폼
 
@@ -117,8 +123,22 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   bool _editFromSchedule = false;
 
   // ✅ 수정16차: 견적 서브상태
+  final _estimateKey = GlobalKey<EstimateFormState>();
+  void _leaveEstimate(VoidCallback action) {
+    final editor = _estimateKey.currentState;
+    if (editor == null) {
+      action();
+    } else {
+      editor.requestLeave(action);
+    }
+  }
+
   String _estimateSubScreen = 'list'; // list | register | edit
   String? _selectedEstimateId;
+
+  String _projectSubScreen = 'list'; // list | detail
+  Map<String, dynamic>? _selectedProjectData;
+  String? _selectedProjectId;
 
   @override
   void initState() {
@@ -132,11 +152,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     if (user == null) return;
 
     try {
-      final data = await Supabase.instance.client
-          .from('users')
-          .select()
-          .eq('uid', user.id)
-          .maybeSingle();
+      final snap = await ErpStore.instance.collection('users').doc(user.id).get();
+      final data = snap.data();
       if (!mounted) return;
 
       final name = (data?['name'] ?? '').toString();
@@ -150,21 +167,14 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     }
   }
 
-  // ✅ 경량화1차: 관리자 여부 로드
+  // ✅ 경량화1차: 관리자 여부 로드 (요금 없이 config/main/admins/{uid} 존재 여부)
   Future<void> _loadIsAdmin() async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
 
     try {
-      final data = await Supabase.instance.client
-          .from('users')
-          .select()
-          .eq('uid', user.id)
-          .maybeSingle();
-
-      if (!mounted) return;
-      final role = (data?['role'] ?? data?['accountStatus'] ?? '').toString();
-      setState(() => _isAdmin = role == '최고관리자' || role == '부관리자' || role == 'admin' || data?['isAdmin'] == true);
+      final me = await ErpStore.instance.collection('users').doc(user.id).get();
+      if(mounted) setState(() => _isAdmin = me.data()?['isAdmin'] == true);
     } catch (_) {
       // 실패 시 false 유지
       if (!mounted) return;
@@ -183,29 +193,120 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       userName: _displayUserName(_userName),
       isAdmin: _isAdmin, // ✅ 경량화1차
       onHolidaySync: _runHolidaySync, // ✅ 경량화1차
-      onOpenUsers: () => _onPopupTap(98),
-      onOpenRecycleBin: () => _onPopupTap(97),
+      onOpenUsers: () => _leaveEstimate(() => _onPopupTap(98)),
+      onOpenRecycleBin: () => _leaveEstimate(() => _onPopupTap(97)),
       onLogout: _logout,
     );
   }
 
-  Widget _buildMenuBar() {
-    return _WebMenuBar(
-      items: _menuItems,
-      selectedIndex: (_popupIndex == null) ? _selectedIndex : -1,
-      onTap: _onMenuTap,
+  Widget _buildSidebar(bool isNarrow) {
+    return Container(
+      width: isNarrow ? 120 : 180,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(right: BorderSide(color: Color(0xFFDCEEFF))),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        children: [
+          for (int i = 0; i < _menuItems.length; i++) ...[
+            _buildSidebarItem(_menuItems[i], i, isNarrow),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSidebarItem(String title, int index, bool isNarrow) {
+    final isSelected = (_popupIndex == null) && _selectedIndex == index;
+    return InkWell(
+      onTap: () => _leaveEstimate(() => _onMenuTap(index)),
+      child: Container(
+        height: isNarrow ? 40 : 46,
+        padding: EdgeInsets.symmetric(horizontal: isNarrow ? 10 : 16),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFFDCEEFF) : Colors.transparent,
+          border: isSelected
+              ? const Border(left: BorderSide(color: Colors.black, width: 3))
+              : null,
+        ),
+        alignment: Alignment.centerLeft,
+        child: Text(
+          title,
+          style: TextStyle(
+            fontSize: isNarrow ? 13 : 14,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            color: isSelected ? Colors.black : Colors.black87,
+          ),
+        ),
+      ),
     );
   }
 
   Future<void> _logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('last_route');
-    await Supabase.instance.client.auth.signOut();
+    await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
     if (!mounted) return;
     Navigator.pushReplacementNamed(context, '/');
   }
 
-  void _onMenuTap(int index) {
+  final _previousMenus = <int>[];
+  int _beforePopup = 0;
+  bool get _editing => _popupIndex == 98 && _userSubScreen == 'edit' ||
+      _selectedIndex == 0 && {'register','edit'}.contains(_receptionSubScreen) ||
+      _selectedIndex == 1 && _consultationSubScreen == 'edit' ||
+      _selectedIndex == 2 && _estimateSubScreen != 'list';
+
+  void _back() {
+    setState(() {
+      if (_popupIndex != null) {
+        if (_popupIndex == 98 && _userSubScreen == 'edit') {
+          _userSubScreen = 'list';
+          _selectedUserId = null;
+        } else {
+          _popupIndex = null;
+          _selectedIndex = _beforePopup;
+        }
+      } else if (_selectedIndex == 0 && _receptionSubScreen != 'list') {
+        if (_editFromSchedule) {
+          _editFromSchedule = false;
+          _selectedIndex = 4;
+          _receptionSubScreen = 'list';
+        } else if (_receptionSubScreen == 'timeline' ||
+            (_receptionSubScreen == 'edit' && _selectedReceptionData != null)) {
+          _receptionSubScreen = 'detail';
+        } else {
+          _receptionSubScreen = 'list';
+          _selectedReceptionId = null;
+          _selectedReceptionData = null;
+        }
+      } else if (_selectedIndex == 1 && _consultationSubScreen != 'list') {
+        _consultationSubScreen = _consultationSubScreen == 'edit' && _selectedConsultationData != null
+            ? 'detail' : 'list';
+        if (_consultationSubScreen == 'list') {
+          _selectedConsultationData = null;
+          _selectedConsultationId = null;
+        }
+      } else if (_selectedIndex == 2 && _estimateSubScreen != 'list') {
+        if (_estimateSubScreen == 'fromConsultation') _selectedIndex = 1;
+        _estimateSubScreen = 'list';
+        _selectedEstimateId = null;
+      } else if (_selectedIndex == 4 && _scheduleSubScreen == 'detail') {
+        _scheduleSubScreen = 'calendar';
+        _selectedScheduleReceptionData = null;
+      } else if (_previousMenus.isNotEmpty) {
+        _onMenuTap(_previousMenus.removeLast(),remember:false);
+      }
+    });
+  }
+
+  void _onMenuTap(int index, {bool remember = true}) {
+    if (remember && _selectedIndex >= 0 && _selectedIndex != index) {
+      _previousMenus.add(_selectedIndex);
+      if (_previousMenus.length > 64) _previousMenus.removeAt(0);
+    }
+    _editFromSchedule = false;
     setState(() {
       _selectedIndex = index;
       _popupIndex = null;
@@ -235,6 +336,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
   void _onPopupTap(int index) {
     setState(() {
+      if (_selectedIndex >= 0) _beforePopup = _selectedIndex;
       _popupIndex = index;
       _selectedIndex = -1;
     });
@@ -243,14 +345,11 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   // ✅ 수정2차: 통합일정에서 클릭된 receptionId → doc 조회 → 상세(data) 렌더링
   Future<void> _openScheduleReceptionDetail(String receptionId) async {
     try {
-      final data = await Supabase.instance.client
-          .from('receptions')
-          .select()
-          .eq('id', receptionId)
-          .maybeSingle();
-      if (data == null) return;
+      final doc = await ErpStore.instance.collection('receptions').doc(receptionId).get();
+      if (!doc.exists) return;
 
-      data['id'] = receptionId; // ✅ 상세/리스트 공통 패턴
+      final data = doc.data() ?? <String, dynamic>{};
+      data['id'] = doc.id; // ✅ 상세/리스트 공통 패턴
 
       if (!mounted) return;
       setState(() {
@@ -271,7 +370,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('공휴일 동기화'),
-        content: Text('${years[0]}년 + ${years[1]}년 공휴일을 Firestore(holidays)에 저장합니다.\n\n진행하시겠습니까?'),
+        content: Text('${years[0]}년 + ${years[1]}년 공휴일을 Supabase(holidays)에 저장합니다.\n\n진행하시겠습니까?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
           ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('진행')),
@@ -329,15 +428,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   // 메인 컨텐츠 라우팅
   // =========================
   Widget _buildContent() {
-    // ✅ 수정15차(디버그): 콘솔 로그 유지
-    // ignore: avoid_print
-    print('✅ _buildContent() called: selected=$_selectedIndex, popup=$_popupIndex, reception=$_receptionSubScreen');
-
-    // ✅ 접수 탭 라우팅 (_buildReceptionContent 호출)
-    if (_selectedIndex == 0 && _popupIndex == null) {
-      return _buildReceptionContent();
-    }
-
     // ===== 팝업: 사용자 =====
     if (_popupIndex == 98) {
       if (_userSubScreen == 'edit' && _selectedUserId != null) {
@@ -405,6 +495,23 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
           return ReceptionRegisterScreenWeb(
             editingDocId: _selectedConsultationId!,
+            onSubmit: (data) async {
+              final status = data['status']?.toString();
+              if (status == 'contract' || status == 'construct' || status == 'done') {
+                setState(() {
+                  _selectedIndex = 3; // Project List (프로젝트 목록)
+                  _consultationSubScreen = 'list';
+                  _selectedConsultationId = null;
+                  _selectedConsultationData = null;
+                });
+              } else {
+                setState(() {
+                  _consultationSubScreen = 'list';
+                  _selectedConsultationId = null;
+                  _selectedConsultationData = null;
+                });
+              }
+            },
             onCancel: () {
               setState(() {
                 _consultationSubScreen = 'list';
@@ -422,6 +529,11 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
           return ReceptionDetailScreenWeb(
             data: _selectedConsultationData!,
+            onCreateEstimate: () => setState(() {
+              _selectedIndex = 2;
+              _selectedEstimateId = null;
+              _estimateSubScreen = 'fromConsultation';
+            }),
             onBack: () {
               setState(() {
                 _consultationSubScreen = 'list';
@@ -449,6 +561,45 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       case 2: // ✅ 견적
         return _buildEstimateContent(); // ✅ 수정16차: 견적 서브 라우팅
 
+      case 3:
+        if (_projectSubScreen == 'detail') {
+          final data = _selectedProjectData;
+          if (data == null) {
+            setState(() => _projectSubScreen = 'list');
+            return const SizedBox.shrink();
+          }
+          return ProjectDetailScreenWeb(
+            projectData: data,
+            onBack: () => setState(() => _projectSubScreen = 'list'),
+            onEdit: () {
+              final id = _selectedProjectId;
+              if (id != null) {
+                setState(() {
+                  _selectedReceptionId = id;
+                  _receptionSubScreen = 'edit';
+                  _selectedIndex = 0;
+                  _projectSubScreen = 'list';
+                });
+              }
+            },
+          );
+        }
+        return ProjectListScreenWeb(
+          onProjectTap: (id, rowData) {
+            setState(() {
+              _selectedProjectId = id;
+              _selectedProjectData = rowData;
+              _projectSubScreen = 'detail';
+            });
+          },
+          onEditTap: (id, rowData) {
+            setState(() {
+              _selectedProjectId = id;
+              _selectedProjectData = rowData;
+              _projectSubScreen = 'detail';
+            });
+          },
+        );
       case 4:
         if (_scheduleSubScreen == 'detail') {
           final data = _selectedScheduleReceptionData;
@@ -467,6 +618,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
             },
             onEdit: (id) {
               setState(() {
+                _editFromSchedule = true;
                 _selectedReceptionId = id;
                 _receptionSubScreen = 'edit';
                 _selectedIndex = 0;
@@ -474,6 +626,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
             },
             onTimeline: (detailData) {
               setState(() {
+                _editFromSchedule = true;
                 _selectedReceptionData = detailData;
                 _receptionSubScreen = 'timeline';
                 _selectedIndex = 0;
@@ -610,35 +763,33 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   // ===== ✅ 수정16차: 견적 컨텐츠 =====
   Widget _buildEstimateContent() {
     switch (_estimateSubScreen) {
+      case 'fromConsultation':
       case 'register':
+        final fromConsultation = _estimateSubScreen == 'fromConsultation';
         return EstimateRegisterScreenWeb(
+          key: ValueKey(_estimateSubScreen),
+          source: fromConsultation ? ConsultationEstimate(_selectedConsultationData!) : null,
           onCancel: () {
             setState(() {
+              if (fromConsultation) _selectedIndex = 1;
               _estimateSubScreen = 'list';
               _selectedEstimateId = null;
             });
           },
-          onSaved: () {
-            setState(() {
-              _estimateSubScreen = 'list';
-              _selectedEstimateId = null;
-            });
-          },
+          onCreated: (id) => setState(() {
+            _selectedEstimateId = id;
+            _estimateSubScreen = 'edit';
+          }),
         );
-
       case 'edit':
-      // 아직 견적 수정 화면 미구현: 우선 리스트로 복귀 + 안내
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('다음 단계: 견적 수정 화면 연결 예정')),
-          );
-        });
-        setState(() {
-          _estimateSubScreen = 'list';
-          _selectedEstimateId = null;
-        });
-        return const SizedBox.shrink();
-
+        return EstimateFormScreenWeb(
+          key: _estimateKey,
+          estimateId: _selectedEstimateId!,
+          onBack: () => setState(() {
+            _estimateSubScreen = 'list';
+            _selectedEstimateId = null;
+          }),
+        );
       case 'list':
       default:
         return EstimateListScreenWeb(
@@ -654,54 +805,122 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               _estimateSubScreen = 'edit';
             });
           },
+          onContract: (estimateId, estimateData) async {
+            final total = (estimateData['estimateTotal'] as num?)?.toInt() ?? 0;
+            final deposit = (total * 0.10).round();
+            final start = (total * 0.30).round();
+            final mid1 = (total * 0.40).round();
+            final mid2 = 0;
+            final finalPay = total - (deposit + start + mid1 + mid2);
+
+            final receptionData = {
+              'customerName': estimateData['customerName'] ?? '',
+              'phone1': estimateData['phone1'] ?? estimateData['phone'] ?? '',
+              'project': estimateData['estimateTitle'] ?? estimateData['estimateName'] ?? '견적 계약',
+              'address1': estimateData['address1'] ?? estimateData['address'] ?? '',
+              'address2': estimateData['address2'] ?? '',
+              'status': 'contract', // 계약
+              'contractEstimate': estimateId,
+              'payTotalSupply': total,
+              'payTotalVat': (total * 0.1).round(),
+              'payTotalSum': total + (total * 0.1).round(),
+              'payDepositSupply': deposit,
+              'payDepositVat': (deposit * 0.1).round(),
+              'payDepositSum': deposit + (deposit * 0.1).round(),
+              'payStartSupply': start,
+              'payStartVat': (start * 0.1).round(),
+              'payStartSum': start + (start * 0.1).round(),
+              'payMid1Supply': mid1,
+              'payMid1Vat': (mid1 * 0.1).round(),
+              'payMid1Sum': mid1 + (mid1 * 0.1).round(),
+              'payMid2Supply': mid2,
+              'payMid2Vat': 0,
+              'payMid2Sum': 0,
+              'payFinalSupply': finalPay,
+              'payFinalVat': (finalPay * 0.1).round(),
+              'payFinalSum': finalPay + (finalPay * 0.1).round(),
+              'isDeleted': false,
+              'createdAt': ErpStore.serverTime,
+              'createdAtTs': ErpStore.serverTime,
+            };
+
+            final docRef = await ErpStore.instance.collection('receptions').add(receptionData);
+            await docRef.update({'id': docRef.id});
+
+            if (!mounted) return;
+            setState(() {
+              _selectedIndex = 0; // 접수 탭
+              _selectedReceptionId = docRef.id;
+              _receptionSubScreen = 'edit';
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('견적을 기반으로 프로젝트 최초 계약서가 생성되었습니다!')),
+            );
+          },
         );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    return BackspaceRegion(onBack: _back, confirm: _editing, child: _frame());
+  }
+
+  Widget _frame() {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: const Color(0xFFFFFFFF),
       body: Column(
         children: [
           _buildTopBar(),
-          _buildMenuBar(),
           Expanded(
-            child: Container(
-              color: const Color(0xFFF5F7FA),
-              padding: const EdgeInsets.all(16),
-              child: ClipRRect( // ✅ 수정15차: Clip 적용
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  width: double.infinity,
-                  height: double.infinity,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: const [
-                      BoxShadow(
-                        blurRadius: 12,
-                        spreadRadius: 0,
-                        offset: Offset(0, 4),
-                        color: Color(0x14000000),
-                      ),
-                    ],
-                    border: const Border.fromBorderSide(BorderSide(color: Color(0xFFE5E7EB))),
-                  ),
-                  child: Stack(
-                    children: [
-                      const SizedBox.expand(
-                        child: ColoredBox(color: Colors.transparent),
-                      ),
-                      Positioned.fill(
-                        child: SizedBox.expand(
-                          child: _buildContent(),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isNarrow = constraints.maxWidth < 900;
+                final contentPadding = isNarrow ? 4.0 : 12.0;
+                return Row(
+                  children: [
+                    _buildSidebar(isNarrow),
+                    Expanded(
+                      child: Container(
+                        color: const Color(0xFFFFFFFF),
+                        padding: EdgeInsets.all(contentPadding),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: double.infinity,
+                            height: double.infinity,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: const [
+                                BoxShadow(
+                                  blurRadius: 8,
+                                  spreadRadius: 0,
+                                  offset: Offset(0, 2),
+                                  color: Color(0x10000000),
+                                ),
+                              ],
+                              border: const Border.fromBorderSide(BorderSide(color: Color(0xFFDCEEFF))),
+                            ),
+                            child: Stack(
+                              children: [
+                                const SizedBox.expand(
+                                  child: ColoredBox(color: Colors.transparent),
+                                ),
+                                Positioned.fill(
+                                  child: SizedBox.expand(
+                                    child: _buildContent(),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -770,7 +989,7 @@ class _WebTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 64,
-      color: const Color(0xFF2D2B31),
+      color: const Color(0xFF000000),
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Stack(
         alignment: Alignment.center,
@@ -787,7 +1006,7 @@ class _WebTopBar extends StatelessWidget {
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: Colors.grey[700], borderRadius: BorderRadius.circular(20)),
+                  decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(20)),
                   child: Text(userName, style: const TextStyle(color: Colors.white)),
                 ),
                 const SizedBox(width: 8),
@@ -825,67 +1044,4 @@ class _WebTopBar extends StatelessWidget {
   }
 }
 
-class _WebMenuBar extends StatelessWidget {
-  final List<String> items;
-  final int selectedIndex;
-  final void Function(int index) onTap;
 
-  const _WebMenuBar({
-    required this.items,
-    required this.selectedIndex,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 52,
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.black12)),
-      ),
-      child: LayoutBuilder(
-        builder: (ctx, c) {
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: c.maxWidth),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(items.length, (index) {
-                  final isSelected = selectedIndex == index;
-                  return GestureDetector(
-                    onTap: () => onTap(index),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            items[index],
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: isSelected ? Colors.black : Colors.black45,
-                            ),
-                          ),
-                          if (isSelected)
-                            Container(
-                              margin: const EdgeInsets.only(top: 4),
-                              height: 2,
-                              width: 20,
-                              color: Colors.black,
-                            ),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}

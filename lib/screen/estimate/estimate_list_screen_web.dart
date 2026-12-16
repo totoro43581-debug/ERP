@@ -1,10 +1,8 @@
-// lib/screen/estimate/estimate_list_screen_web.dart
-// ===================================================================
-// 견적 리스트 (Web) — 화이트 테마 + "풀스크린 유동폭" 구현
-// ===================================================================
-
+import 'package:hoho/widget/list/responsive_grid.dart';
+import 'estimate_amount.dart';
+import 'estimate_pdf_export.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:hoho/widget/web_list_scaffold.dart';
 import 'package:hoho/widget/web_common_button.dart';
@@ -14,11 +12,13 @@ import 'package:hoho/service/soft_delete_service.dart';
 class EstimateListScreenWeb extends StatefulWidget {
   final VoidCallback? onRegisterTap;
   final void Function(String estimateId)? onEditTap;
+  final void Function(String estimateId, Map<String, dynamic> estimateData)? onContract;
 
   const EstimateListScreenWeb({
     super.key,
     this.onRegisterTap,
     this.onEditTap,
+    this.onContract,
   });
 
   @override
@@ -33,22 +33,17 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
   int _limit = 25;
   String _query = '';
 
-  int _spaceGroupIndex = 0;
-  int _datePresetIndex = 0;
+  int _spaceGroupIndex = 0; // 전체/주거/상업 (UI만)
+  int _datePresetIndex = 0; // 전체/오늘/7일/30일/이번달/직접입력 (UI만)
   DateTime? _fromDate;
   DateTime? _toDate;
 
   String _s(dynamic v) => (v ?? '').toString();
 
-  Text _nw(String text, {TextAlign align = TextAlign.left}) {
-    return Text(
-      text,
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.ellipsis,
-      textAlign: align,
-      style: const TextStyle(fontSize: 13),
-    );
+  String _dateOnly(dynamic value) {
+    if (value is Timestamp)
+      return value.toDate().toLocal().toIso8601String().split('T').first;
+    return _s(value).split('T').first;
   }
 
   void _toggleSelection(String docId, bool selected) {
@@ -69,7 +64,12 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
     setState(() => _selectedDocs.clear());
   }
 
-  bool _notDeleted(Map<String, dynamic> data) => (data['isDeleted'] == true) ? false : true;
+  Future<void> _openEstimatePreview(String id, Map<String, dynamic> rowData, {required bool customerMode}) async {
+    await openEstimatePdfWindow(estimateId: id, customerMode: customerMode);
+  }
+
+  bool _notDeleted(Map<String, dynamic> data) =>
+      (data['isDeleted'] == true) ? false : true;
 
   bool _matchQuery(Map<String, dynamic> data) {
     return WebListUtils.matchQuery(
@@ -108,16 +108,17 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
   }
 
   Widget _filters() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: 10,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        _MiniToggleGroup(
+        ListFilterGroup(
           labels: const ['전체', '주거', '상업'],
           selectedIndex: _spaceGroupIndex,
           onChanged: (i) => setState(() => _spaceGroupIndex = i),
         ),
-        const SizedBox(width: 10),
-        _MiniToggleGroup(
+        ListFilterGroup(
           labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
           selectedIndex: _datePresetIndex,
           onChanged: (i) {
@@ -131,7 +132,6 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
           },
         ),
         if (_datePresetIndex == 5) ...[
-          const SizedBox(width: 10),
           _MiniBoxButton(
             text: _fmtDate(_fromDate),
             enabled: true,
@@ -140,7 +140,6 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
               if (d != null) setState(() => _fromDate = d);
             },
           ),
-          const SizedBox(width: 8),
           _MiniBoxButton(
             text: _fmtDate(_toDate),
             enabled: true,
@@ -149,7 +148,6 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
               if (d != null) setState(() => _toDate = d);
             },
           ),
-          const SizedBox(width: 8),
           WebCommonButton.pill(
             text: '조회',
             onPressed: () {},
@@ -162,76 +160,34 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
     );
   }
 
-  static const double _minWidth = 1630;
-
-  Map<int, TableColumnWidth> _colWidths() {
-    return const <int, TableColumnWidth>{
-      0: FixedColumnWidth(42),
-      1: FixedColumnWidth(60),
-      2: FixedColumnWidth(110),
-      3: FixedColumnWidth(140),
-      4: FlexColumnWidth(2),
-      5: FixedColumnWidth(180),
-      6: FlexColumnWidth(3),
-      7: FixedColumnWidth(70),
-      8: FixedColumnWidth(100),
-      9: FixedColumnWidth(120),
-      10: FixedColumnWidth(120),
-      11: FixedColumnWidth(130),
-      12: FixedColumnWidth(140),
-    };
-  }
-
-  Widget _th(String text, {TextAlign align = TextAlign.left}) {
-    return Container(
-      height: 44,
-      alignment: align == TextAlign.center ? Alignment.center : Alignment.centerLeft,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-        textAlign: align,
-      ),
-    );
-  }
-
-  Widget _td(Widget child, {TextAlign align = TextAlign.left}) {
-    return Container(
-      height: 44,
-      alignment: align == TextAlign.center ? Alignment.center : Alignment.centerLeft,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: child,
-    );
-  }
-
-  TableRow _dividerRow() {
-    return const TableRow(children: [
-      _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(),
-      _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(), _RowDivider(),
-    ]);
-  }
-
   Widget _buildTable() {
-    return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: Supabase.instance.client
-          .from(kCollection)
-          .stream(primaryKey: ['id']),
+    return StreamBuilder<QuerySnapshot>(
+      stream: ErpStore.instance
+          .collection(kCollection)
+          .snapshots(includeMetadataChanges: true),
       builder: (context, snapshot) {
-        if (snapshot.hasError) return Center(child: Text('오류 발생: ${snapshot.error}'));
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError)
+          return Center(child: Text('오류 발생: ${snapshot.error}'));
+        if (!snapshot.hasData)
+          return const Center(child: CircularProgressIndicator());
 
-        final raw = snapshot.data!;
-        final visible = raw.where((data) => _notDeleted(data)).toList();
+        final raw = snapshot.data!.docs.toList();
+        final visible = raw
+            .where((d) => _notDeleted(d.data() as Map<String, dynamic>))
+            .toList();
 
+        // createdAt desc
         visible.sort((a, b) {
-          final A = WebListUtils.pickCreatedAt(a);
-          final B = WebListUtils.pickCreatedAt(b);
+          final A =
+              WebListUtils.pickCreatedAt(a.data() as Map<String, dynamic>);
+          final B =
+              WebListUtils.pickCreatedAt(b.data() as Map<String, dynamic>);
           return B.compareTo(A);
         });
 
-        final filteredAll = visible.where((data) => _matchQuery(data)).toList();
+        final filteredAll = visible
+            .where((d) => _matchQuery(d.data() as Map<String, dynamic>))
+            .toList();
         final filtered = filteredAll.take(_limit).toList();
         final total = filteredAll.length;
 
@@ -239,123 +195,149 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
           return const Center(child: Text('표시할 견적 데이터가 없습니다.'));
         }
 
-        final rows = <TableRow>[];
-
-        rows.add(
-          TableRow(
-            decoration: const BoxDecoration(color: Color(0xFFF5F6F8)),
-            children: [
-              _th('', align: TextAlign.center),
-              _th('번호', align: TextAlign.center),
-              _th('고객명'),
-              _th('연락처'),
-              _th('견적서'),
-              _th('이메일'),
-              _th('주소'),
-              _th('면적', align: TextAlign.center),
-              _th('매니저'),
-              _th('공사시작일'),
-              _th('공사마감일'),
-              _th('등록일'),
-              _th('관리', align: TextAlign.center),
+        return ResponsiveGrid(
+            onDetail: (row) => widget.onEditTap?.call(row['id'] as String),
+            selected: _selectedDocs,
+            onSelect: _toggleSelection,
+            customCell: (key, entry) {
+              if (key == '견적서') {
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      onTap: () => _openEstimatePreview(entry.id, entry.data, customerMode: true),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xff22c55e),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text('고객용', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    InkWell(
+                      onTap: () => _openEstimatePreview(entry.id, entry.data, customerMode: false),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xff0e7490),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text('매니저용', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(entry.values[key] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
+              );
+            },
+            columnWidths: const {
+              '번호': 52,
+              '고객명': 84,
+              '연락처': 132,
+              '견적서': 148,
+              '견적금액': 144,
+              '이메일': 172,
+              '주소': 192,
+              '면적': 80,
+              '매니저': 94,
+              '공사시작일': 112,
+              '공사마감일': 112,
+              '등록일': 138
+            },
+            priority: const [
+              '고객명',
+              '견적금액',
+              '견적서',
+              '연락처',
+              '등록일',
+              '매니저',
+              '번호',
+              '면적',
+              '주소',
+              '공사시작일',
+              '공사마감일',
+              '이메일'
             ],
-          ),
-        );
+            actionWidth: 144,
+            actions: (id) {
+              final doc = filtered.where((d) => d.id == id).isNotEmpty
+                  ? filtered.firstWhere((d) => d.id == id)
+                  : (filtered.isNotEmpty ? filtered.first : null);
+              final data = doc != null ? (doc.data() as Map<String, dynamic>) : <String, dynamic>{};
+              return Row(mainAxisSize: MainAxisSize.min, children: [
+                WebCommonButton.pill(
+                    text: '계약',
+                    onPressed: () => widget.onContract?.call(id, data),
+                    type: WebButtonType.neutral,
+                    minWidth: 52,
+                    height: 28),
+                const SizedBox(width: 6),
+                WebCommonButton.pill(
+                    text: '수정',
+                    onPressed: () => widget.onEditTap?.call(id),
+                    type: WebButtonType.edit,
+                    minWidth: 52,
+                    height: 28)
+              ]);
+            },
+            entries: List.generate(filtered.length, (i) {
+              final doc = filtered[i];
+              final data = doc.data() as Map<String, dynamic>;
 
-        rows.add(_dividerRow());
+              final customerName = _s(data['customerName']);
+              final phone =
+                  _s(data['phone1'] ?? data['phoneFormatted'] ?? data['phone']);
+              final estimateTitle = _s(data['estimateTitle'] ??
+                  data['estimateNo'] ??
+                  data['estimateName']);
+              final email = _s(data['email']);
 
-        for (int i = 0; i < filtered.length; i++) {
-          final data = filtered[i];
-          final docId = _s(data['id']);
-          final isSelected = _selectedDocs.contains(docId);
+              final address = _s(data['address1']).isNotEmpty
+                  ? '${_s(data['address1'])} ${_s(data['address2'])}'.trim()
+                  : _s(data['address']);
 
-          final customerName = _s(data['customerName']);
-          final phone = _s(data['phone1'] ?? data['phone']);
-          final estimateTitle = _s(data['estimateTitle'] ?? data['estimateNo'] ?? data['estimateName']);
-          final email = _s(data['email']);
+              // 면적: area(기존) or areaSupply/areaExclusive
+              final area = _s(data['area']).isNotEmpty
+                  ? _s(data['area'])
+                  : (() {
+                      final s = _s(data['areaSupply'] ?? data['area1']);
+                      final e = _s(data['areaExclusive'] ?? data['area2']);
+                      if (s.isEmpty && e.isEmpty) return '';
+                      if (s.isNotEmpty && e.isNotEmpty) return '$s/$e';
+                      return s.isNotEmpty ? s : e;
+                    })();
 
-          final address = _s(data['address1']).isNotEmpty
-              ? '${_s(data['address1'])} ${_s(data['address2'])}'.trim()
-              : _s(data['address']);
+              final managerName = _s(data['managerName'] ?? data['manager']);
+              final startDate =
+                  _dateOnly(data['constructionStart'] ?? data['startDate']);
+              final endDate =
+                  _dateOnly(data['constructionEnd'] ?? data['endDate']);
+              final createdAtText = WebListUtils.formatCreatedAt(data);
 
-          final area = _s(data['area']).isNotEmpty
-              ? _s(data['area'])
-              : (() {
-            final s = _s(data['areaSupply']);
-            final e = _s(data['areaExclusive']);
-            if (s.isEmpty && e.isEmpty) return '';
-            if (s.isNotEmpty && e.isNotEmpty) return '$s/$e';
-            return s.isNotEmpty ? s : e;
-          })();
-
-          final managerName = _s(data['managerName'] ?? data['manager']);
-          final startDate = _s(data['constructionStart'] ?? data['startDate']);
-          final endDate = _s(data['constructionEnd'] ?? data['endDate']);
-          final createdAtText = WebListUtils.formatCreatedAt(data);
-
-          void goEdit() => widget.onEditTap?.call(docId);
-
-          rows.add(
-            TableRow(
-              decoration: BoxDecoration(color: isSelected ? const Color(0xFFF3F4FF) : Colors.white),
-              children: [
-                _td(
-                  Checkbox(
-                    value: isSelected,
-                    onChanged: (v) => _toggleSelection(docId, v ?? false),
-                  ),
-                  align: TextAlign.center,
-                ),
-                _td(_nw('${total - i}', align: TextAlign.center), align: TextAlign.center),
-                _td(_nw(customerName)),
-                _td(_nw(phone)),
-                _td(_nw(estimateTitle)),
-                _td(_nw(email)),
-                _td(_nw(address)),
-                _td(_nw(area, align: TextAlign.center), align: TextAlign.center),
-                _td(_nw(managerName)),
-                _td(_nw(startDate)),
-                _td(_nw(endDate)),
-                _td(_nw(createdAtText)),
-                _td(
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      WebCommonButton.pill(
-                        text: '계약',
-                        onPressed: () {},
-                        type: WebButtonType.neutral,
-                        minWidth: 52,
-                        height: 28,
-                      ),
-                      const SizedBox(width: 6),
-                      WebCommonButton.pill(
-                        text: '수정',
-                        onPressed: goEdit,
-                        type: WebButtonType.edit,
-                        minWidth: 52,
-                        height: 28,
-                      ),
-                    ],
-                  ),
-                  align: TextAlign.center,
-                ),
-              ],
-            ),
-          );
-
-          rows.add(_dividerRow());
-        }
-
-        return ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: _minWidth),
-          child: Table(
-            columnWidths: _colWidths(),
-            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-            children: rows,
-          ),
-        );
+              return (
+                id: doc.id,
+                data: {...data, 'id': doc.id},
+                values: <String, String>{
+                  '번호': (total - i).toString(),
+                  '고객명': customerName,
+                  '연락처': phone,
+                  '견적서': estimateTitle.isEmpty ? '인테리어 견적서' : estimateTitle,
+                  '견적금액': won((data['estimateTotal'] as num?)?.toInt() ?? 0),
+                  '이메일': email,
+                  '주소': address,
+                  '면적': area,
+                  '매니저': managerName,
+                  '공사시작일': startDate,
+                  '공사마감일': endDate,
+                  '등록일': createdAtText
+                }
+              );
+            }));
       },
     );
   }
@@ -363,7 +345,7 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
   @override
   Widget build(BuildContext context) {
     return WebListScaffold(
-      minContentWidth: _minWidth,
+      fitColumns: true,
       limit: _limit,
       onLimitChanged: (v) => setState(() => _limit = v),
       searchHint: '검색',
@@ -377,55 +359,9 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
   }
 }
 
-class _RowDivider extends StatelessWidget {
-  const _RowDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(height: 1, color: const Color(0xFFE5E7EB));
-  }
-}
-
-class _MiniToggleGroup extends StatelessWidget {
-  final List<String> labels;
-  final int selectedIndex;
-  final ValueChanged<int> onChanged;
-
-  const _MiniToggleGroup({
-    required this.labels,
-    required this.selectedIndex,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isSelected = List<bool>.generate(labels.length, (i) => i == selectedIndex);
-
-    return ToggleButtons(
-      isSelected: isSelected,
-      onPressed: onChanged,
-      borderRadius: BorderRadius.circular(6),
-      constraints: const BoxConstraints(minHeight: 28),
-      borderWidth: 1,
-      borderColor: const Color(0xFFCBD5E1),
-      selectedBorderColor: const Color(0xFF111827),
-      fillColor: Colors.white,
-      selectedColor: Colors.black,
-      color: const Color(0xFF111827),
-      children: labels
-          .map(
-            (t) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Text(
-            t,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-        ),
-      )
-          .toList(),
-    );
-  }
-}
+// ===================================================================
+// UI 컴포넌트
+// ===================================================================
 
 class _MiniBoxButton extends StatelessWidget {
   final String text;
@@ -446,9 +382,9 @@ class _MiniBoxButton extends StatelessWidget {
         height: 28,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: enabled ? Colors.white : const Color(0xFFF3F4F6),
+          color: enabled ? Colors.white : const Color(0xFFDCEEFF),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: const Color(0xFFCBD5E1), width: 1),
+          border: Border.all(color: const Color(0xFFDCEEFF), width: 1),
         ),
         alignment: Alignment.center,
         child: Row(
@@ -459,14 +395,14 @@ class _MiniBoxButton extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: enabled ? Colors.black87 : const Color(0xFF9CA3AF),
+                color: enabled ? Colors.black87 : const Color(0xFF000000),
               ),
             ),
             const SizedBox(width: 8),
             Icon(
               Icons.calendar_today,
               size: 16,
-              color: enabled ? Colors.black54 : const Color(0xFF9CA3AF),
+              color: enabled ? Colors.black54 : const Color(0xFF000000),
             ),
           ],
         ),

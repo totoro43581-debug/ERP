@@ -92,7 +92,7 @@ class _MenuFieldState<T> extends State<MenuField<T>> {
                 color: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(color: Color(0xFFE6E6EA)),
+                  side: const BorderSide(color: Color(0xFFDCEEFF)),
                 ),
                 child: ListView.builder(
                   padding: EdgeInsets.zero,

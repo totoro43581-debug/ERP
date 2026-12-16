@@ -1,25 +1,33 @@
 // lib/widget/list/web_list_utils.dart
 // ===================================================================
-// WebListUtils (Supabase 버전)
+// WebListUtils
+// ✅ 수정1차: 리스트 화면 공통 유틸(날짜/정렬/검색)
+// - Screen 파일에서 유틸 제거 → 코드 가독성/재사용성 향상
+//
+// ✅ 수정2차(경량화):
+// - 상담/접수 공통 배정 판정 로직 통합
+// - 담당자 표기 로직 통합
+// - createdAt 포맷 출력까지 utils로 흡수(DateFormat 중복 제거)
 // ===================================================================
 
+import 'package:hoho/service/erp_store.dart';
 import 'package:intl/intl.dart';
 
 class WebListUtils {
   static final DateFormat _df = DateFormat('yy-MM-dd HH:mm');
 
   // -------------------------------------------------------------------
-  // 날짜 포맷 (ISO String / DateTime 대응)
+  // 날짜 포맷 (Timestamp / String 혼합 대응)
   // -------------------------------------------------------------------
   static String formatTimestamp(dynamic value) {
     if (value == null) return '-';
     try {
+      if (value is Timestamp) {
+        return _df.format(value.toDate());
+      }
       if (value is String && value.trim().isNotEmpty) {
         final dt = DateTime.tryParse(value);
         if (dt != null) return _df.format(dt);
-      }
-      if (value is DateTime) {
-        return _df.format(value);
       }
     } catch (_) {}
     return '-';
@@ -29,12 +37,21 @@ class WebListUtils {
   // createdAt 후보키 여러 개에서 안전하게 DateTime 추출
   // -------------------------------------------------------------------
   static DateTime pickCreatedAt(Map<String, dynamic> data) {
-    final strCandidates = [
+    final tsCandidates = [
+      data['createdAtTs'],
       data['createdAt'],
-      data['createdAtIso'],
       data['reservationDate'],
-      data['reservationDateTime'],
       data['updatedAt'],
+    ];
+
+    for (final v in tsCandidates) {
+      if (v is Timestamp) return v.toDate();
+    }
+
+    final strCandidates = [
+      data['createdAtIso'],
+      data['createdAt'],
+      data['reservationDateTime'],
     ];
 
     for (final v in strCandidates) {
@@ -42,7 +59,6 @@ class WebListUtils {
         final dt = DateTime.tryParse(v);
         if (dt != null) return dt;
       }
-      if (v is DateTime) return v;
     }
 
     return DateTime.fromMillisecondsSinceEpoch(0);

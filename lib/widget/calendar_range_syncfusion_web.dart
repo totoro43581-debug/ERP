@@ -14,7 +14,7 @@ class CalendarRangeSyncfusionWeb extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: const Color(0xFFDCEEFF)),
         boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black26)],
       ),
       child: SfDateRangePicker(

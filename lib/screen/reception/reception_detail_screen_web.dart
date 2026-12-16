@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-// ✅ 수정1차: 타임라인/날жды 공통 위젯으로 이동
+// ✅ 수정1차: 타임라인/날짜 공통 위젯으로 이동
 import 'package:hoho/widget/timeline/timeline_dialog.dart';
 import 'package:hoho/widget/timeline/timeline_utils.dart';
 
@@ -13,6 +13,7 @@ import 'package:hoho/widget/timeline/timeline_utils.dart';
 class ReceptionDetailScreenWeb extends StatelessWidget {
   final Map<String, dynamic> data;
   final VoidCallback onBack;
+  final VoidCallback? onCreateEstimate;
   final void Function(String id)? onEdit;
   final void Function(Map<String, dynamic> data)? onTimeline; // 현재는 호출 안 함(유지)
 
@@ -21,6 +22,7 @@ class ReceptionDetailScreenWeb extends StatelessWidget {
     required this.data,
     required this.onBack,
     this.onEdit,
+    this.onCreateEstimate,
     this.onTimeline,
   });
 
@@ -33,7 +35,7 @@ class ReceptionDetailScreenWeb extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
       margin: const EdgeInsets.only(top: 16, bottom: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F6F9),
+        color: const Color(0xFFFFFFFF),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -41,7 +43,7 @@ class ReceptionDetailScreenWeb extends StatelessWidget {
         style: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF374151),
+          color: Color(0xFF000000),
         ),
       ),
     );
@@ -51,7 +53,7 @@ class ReceptionDetailScreenWeb extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+        border: Border(bottom: BorderSide(color: Color(0xFFDCEEFF))),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,7 +86,7 @@ class ReceptionDetailScreenWeb extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+        border: Border(bottom: BorderSide(color: Color(0xFFDCEEFF))),
       ),
       child: Row(
         children: [
@@ -98,7 +100,7 @@ class ReceptionDetailScreenWeb extends StatelessWidget {
               ),
             ),
           ),
-          const Icon(Icons.calendar_month, size: 18, color: Colors.grey),
+          const Icon(Icons.calendar_month, size: 18, color: Colors.black),
           const SizedBox(width: 6),
           Expanded(child: Text(value)),
         ],
@@ -111,55 +113,61 @@ class ReceptionDetailScreenWeb extends StatelessWidget {
   Widget build(BuildContext context) {
     final id = _s(data['id']);
 
-    return SelectionArea( // ✅ 주소 및 모든 텍스트 드래그 복사 가능
-      child: LayoutBuilder(
-        builder: (context, cons) {
-          final wide = cons.maxWidth > 950;
+    return LayoutBuilder(
+      builder: (context, cons) {
+        final wide = cons.maxWidth > 950;
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 16),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 16),
 
-              // 상세 내용: 내부 카드 없음
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: SingleChildScrollView(
-                    child: wide ? _twoColumn() : _oneColumn(),
-                  ),
+            // 상세 내용: 내부 카드 없음
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: SingleChildScrollView(
+                  child: wide ? _twoColumn() : _oneColumn(),
                 ),
               ),
+            ),
 
-              const SizedBox(height: 20),
+            const SizedBox(height: 20),
 
-              // 하단 버튼 (타임라인 / 목록 / 수정)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  OutlinedButton(
-                    onPressed: () => TimelineDialog.showReceptionTimeline(
-                      context: context,
-                      data: data,
-                    ),
-                    child: const Text('타임라인 보기'),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: onBack,
-                    child: const Text('목록으로'),
-                  ),
-                  const SizedBox(width: 8),
+            // 하단 버튼 (타임라인 / 목록 / 수정)
+            SizedBox(width: double.infinity, child: Wrap(
+              alignment: WrapAlignment.end, spacing: 8, runSpacing: 6,
+              children: [
+                if (onCreateEstimate != null)
                   FilledButton(
-                    onPressed: onEdit != null ? () => onEdit!(id) : null,
-                    child: const Text('수정하기'),
+                    onPressed: onCreateEstimate,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFDCEEFF),
+                      foregroundColor: Colors.black,
+                    ),
+                    child: const Text('텍스트 견적 생성'),
                   ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
+                OutlinedButton(
+                  // ✅ 수정1차: 공통 TimelineDialog로 이동
+                  onPressed: () => TimelineDialog.showReceptionTimeline(
+                    context: context,
+                    data: data,
+                  ),
+                  child: const Text('타임라인 보기'),
+                ),
+                OutlinedButton(
+                  onPressed: onBack,
+                  child: const Text('목록으로'),
+                ),
+                FilledButton(
+                  onPressed: onEdit != null ? () => onEdit!(id) : null,
+                  child: const Text('수정하기'),
+                ),
+              ],
+            )),
+          ],
+        );
+      },
     );
   }
 
