@@ -1,5 +1,6 @@
 // lib/screen/setting/vendor_register_screen_web.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/widget/common/snack_utils.dart';
 
@@ -15,6 +16,58 @@ class VendorRegisterScreenWeb extends StatefulWidget {
 
   @override
   State<VendorRegisterScreenWeb> createState() => _VendorRegisterScreenWebState();
+}
+
+class _PhoneAutoDashFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) {
+      return newValue.copyWith(text: '');
+    }
+
+    String formatted;
+    if (digits.length <= 3) {
+      formatted = digits;
+    } else if (digits.length <= 7) {
+      formatted = '${digits.substring(0, 3)}-${digits.substring(3)}';
+    } else if (digits.length <= 11) {
+      formatted = '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
+    } else {
+      final cut = digits.substring(0, 11);
+      formatted = '${cut.substring(0, 3)}-${cut.substring(3, 7)}-${cut.substring(7)}';
+    }
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+class _ResidentNoAutoDashFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) {
+      return newValue.copyWith(text: '');
+    }
+
+    String formatted;
+    if (digits.length <= 6) {
+      formatted = digits;
+    } else if (digits.length <= 13) {
+      formatted = '${digits.substring(0, 6)}-${digits.substring(6)}';
+    } else {
+      final cut = digits.substring(0, 13);
+      formatted = '${cut.substring(0, 6)}-${cut.substring(6)}';
+    }
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
 }
 
 class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
@@ -243,7 +296,7 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
                 const Divider(height: 1),
                 const SizedBox(height: 20),
 
-                // 카테고리 + 추가 버튼
+                // 카테고리 + 추가 버튼 + 삭제 기능
                 _sectionRow(
                   '카테고리',
                   Wrap(
@@ -252,11 +305,19 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
                     children: [
                       ..._categories.map((cat) {
                         final selected = _selectedCategory == cat;
-                        return ChoiceChip(
+                        return InputChip(
                           label: Text(cat),
                           selected: selected,
                           selectedColor: const Color(0xFFDCEEFF),
                           onSelected: (_) => setState(() => _selectedCategory = cat),
+                          onDeleted: () {
+                            setState(() {
+                              _categories.remove(cat);
+                              if (_selectedCategory == cat) {
+                                _selectedCategory = _categories.isNotEmpty ? _categories.first : '';
+                              }
+                            });
+                          },
                         );
                       }),
                       ActionChip(
@@ -347,13 +408,17 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
                 ),
                 const Divider(height: 1),
 
-                // 주민등록번호
+                // 주민등록번호 (000000-0000000 형식)
                 _sectionRow(
                   '주민등록번호',
                   TextField(
                     controller: _residentNoController,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      _ResidentNoAutoDashFormatter(),
+                    ],
                     decoration: const InputDecoration(
-                      hintText: '주민등록번호',
+                      hintText: '000000-0000000',
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
@@ -361,13 +426,17 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
                 ),
                 const Divider(height: 1),
 
-                // 전화번호
+                // 전화번호 (010-XXXX-XXXX 형식)
                 _sectionRow(
                   '전화번호',
                   TextField(
                     controller: _phoneController,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      _PhoneAutoDashFormatter(),
+                    ],
                     decoration: const InputDecoration(
-                      hintText: '전화번호',
+                      hintText: '010-0000-0000',
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
