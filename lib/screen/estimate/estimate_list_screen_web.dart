@@ -33,8 +33,8 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
   int _limit = 25;
   String _query = '';
 
-  int _spaceGroupIndex = 0; // 전체/주거/상업 (UI만)
-  int _datePresetIndex = 0; // 전체/오늘/7일/30일/이번달/직접입력 (UI만)
+  int _spaceGroupIndex = 0;
+  int _datePresetIndex = 0;
   DateTime? _fromDate;
   DateTime? _toDate;
 
@@ -84,7 +84,6 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
         _s(data['projectName']),
         _s(data['managerName']),
         _s(data['estimateNo']),
-        _s(data['email']),
       ],
     );
   }
@@ -179,7 +178,6 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
             .where((d) => _notDeleted(d.data() as Map<String, dynamic>))
             .toList();
 
-        // createdAt desc
         visible.sort((a, b) {
           final A =
               WebListUtils.pickCreatedAt(a.data() as Map<String, dynamic>);
@@ -243,9 +241,8 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
               '고객명': 84,
               '연락처': 132,
               '견적서': 148,
-              '견적금액': 144,
-              '이메일': 172,
               '주소': 192,
+              '견적금액': 144,
               '면적': 80,
               '매니저': 94,
               '공사시작일': 112,
@@ -254,17 +251,16 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
             },
             priority: const [
               '고객명',
-              '견적금액',
+              '주소',
               '견적서',
               '연락처',
               '등록일',
               '매니저',
               '번호',
               '면적',
-              '주소',
+              '견적금액',
               '공사시작일',
-              '공사마감일',
-              '이메일'
+              '공사마감일'
             ],
             actionWidth: 144,
             actions: (id) {
@@ -298,7 +294,6 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
               final estimateTitle = _s(data['estimateTitle'] ??
                   data['estimateNo'] ??
                   data['estimateName']);
-              final email = _s(data['email']);
 
               final address = _s(data['address1']).isNotEmpty
                   ? '${_s(data['address1'])} ${_s(data['address2'])}'.trim()
@@ -330,9 +325,8 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
                   '고객명': customerName,
                   '연락처': phone,
                   '견적서': estimateTitle.isEmpty ? '인테리어 견적서' : estimateTitle,
-                  '견적금액': won((data['estimateTotal'] as num?)?.toInt() ?? 0),
-                  '이메일': email,
                   '주소': address,
+                  '견적금액': won((data['estimateTotal'] as num?)?.toInt() ?? 0),
                   '면적': area,
                   '매니저': managerName,
                   '공사시작일': startDate,
@@ -361,10 +355,6 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
     );
   }
 }
-
-// ===================================================================
-// UI 컴포넌트
-// ===================================================================
 
 class _MiniBoxButton extends StatelessWidget {
   final String text;

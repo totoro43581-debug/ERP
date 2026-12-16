@@ -21,6 +21,7 @@ import 'package:hoho/screen/consultation/consultation_list_screen_web.dart';
 // 사용자
 import 'package:hoho/screen/setting/user_list_screen_web.dart';
 import 'package:hoho/screen/setting/user_edit_screen_web.dart';
+import 'package:hoho/screen/setting/management_screen_web.dart';
 
 // 휴지통
 import 'package:hoho/screen/common/recycle_bin_screen_web.dart';
@@ -651,6 +652,13 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               _selectedScheduleReceptionData = null;
             });
           },
+        );
+
+      case 7:
+        return ManagementScreenWeb(
+          onOpenUsers: () => _leaveEstimate(() => _onPopupTap(98)),
+          onOpenRecycleBin: () => _leaveEstimate(() => _onPopupTap(97)),
+          onHolidaySync: _runHolidaySync,
         );
 
       default:
