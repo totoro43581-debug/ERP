@@ -1,7 +1,8 @@
 // lib/screen/setting/management_screen_web.dart
 import 'package:flutter/material.dart';
+import 'vendor_list_screen_web.dart';
 
-class ManagementScreenWeb extends StatelessWidget {
+class ManagementScreenWeb extends StatefulWidget {
   final VoidCallback onOpenUsers;
   final VoidCallback onOpenRecycleBin;
   final Future<void> Function() onHolidaySync;
@@ -14,7 +15,20 @@ class ManagementScreenWeb extends StatelessWidget {
   });
 
   @override
+  State<ManagementScreenWeb> createState() => _ManagementScreenWebState();
+}
+
+class _ManagementScreenWebState extends State<ManagementScreenWeb> {
+  bool _showVendors = false;
+
+  @override
   Widget build(BuildContext context) {
+    if (_showVendors) {
+      return VendorListScreenWeb(
+        onBack: () => setState(() => _showVendors = false),
+      );
+    }
+
     Widget cardSection({
       required String title,
       required String subtitle,
@@ -109,9 +123,7 @@ class ManagementScreenWeb extends StatelessWidget {
                   icon: Icons.business_outlined,
                   color: const Color(0xFF2563EB),
                   onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('업체 관리 기능은 차후 연동됩니다.')),
-                    );
+                    setState(() => _showVendors = true);
                   },
                 ),
                 cardSection(
@@ -119,7 +131,7 @@ class ManagementScreenWeb extends StatelessWidget {
                   subtitle: '직원 등록, 권한(최고관리자/매니저), 지점 및 공간 권한 설정',
                   icon: Icons.people_outline,
                   color: const Color(0xFF0E7490),
-                  onTap: onOpenUsers,
+                  onTap: widget.onOpenUsers,
                 ),
                 cardSection(
                   title: '공휴일 동기화',
@@ -127,7 +139,7 @@ class ManagementScreenWeb extends StatelessWidget {
                   icon: Icons.event_available_outlined,
                   color: const Color(0xFF16A34A),
                   onTap: () async {
-                    await onHolidaySync();
+                    await widget.onHolidaySync();
                   },
                 ),
                 cardSection(
@@ -135,7 +147,7 @@ class ManagementScreenWeb extends StatelessWidget {
                   subtitle: '삭제된 접수 및 상담 데이터 복원 및 영구 삭제 처리',
                   icon: Icons.delete_outline,
                   color: const Color(0xFFDC2626),
-                  onTap: onOpenRecycleBin,
+                  onTap: widget.onOpenRecycleBin,
                 ),
               ],
             ),
