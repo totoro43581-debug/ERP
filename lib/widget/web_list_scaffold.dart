@@ -49,11 +49,11 @@ class WebListScaffold extends StatelessWidget {
       builder: (context, c) {
         final double rawW = c.maxWidth;
         final double safeW =
-            (rawW.isFinite && rawW > 0) ? rawW : 1200.0; // ✅ 수정26차
+            (rawW.isFinite && rawW > 0) ? rawW : 1200.0;
 
         final double rawH = c.maxHeight;
         final double safeH =
-            (rawH.isFinite && rawH > 0) ? rawH : 700.0; // ✅ 수정26차
+            (rawH.isFinite && rawH > 0) ? rawH : 700.0;
 
         final minW = math.max(minContentWidth, safeW);
         final topBar = Padding(
@@ -95,7 +95,7 @@ class WebListScaffold extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    width: 200,
+                    width: 240,
                     height: 30,
                     child: TextField(
                       onChanged: onSearchChanged,

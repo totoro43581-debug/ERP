@@ -81,7 +81,7 @@ class _VendorListScreenWebState extends State<VendorListScreenWeb> {
       showRegisterButton: true,
       onRegisterTap: () => setState(() => _isRegistering = true),
       childTable: StreamBuilder<QuerySnapshot>(
-        stream: ErpStore.instance.collection('vendors').snapshots(),
+        stream: ErpStore.instance.collection('receptions').snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(child: Text('오류 발생: ${snapshot.error}'));
@@ -91,13 +91,18 @@ class _VendorListScreenWebState extends State<VendorListScreenWeb> {
           }
 
           final rawDocs = snapshot.data!.docs.toList();
-          rawDocs.sort((a, b) {
+          final validDocs = rawDocs.where((d) {
+            final data = d.data() as Map<String, dynamic>;
+            return data['isVendor'] == true && (data['isDeleted'] != true);
+          }).toList();
+
+          validDocs.sort((a, b) {
             final A = _pickCreatedAt(a.data() as Map<String, dynamic>);
             final B = _pickCreatedAt(b.data() as Map<String, dynamic>);
             return B.compareTo(A);
           });
 
-          final docs = rawDocs
+          final docs = validDocs
               .where((d) => _matchQuery(d.data() as Map<String, dynamic>))
               .toList();
 

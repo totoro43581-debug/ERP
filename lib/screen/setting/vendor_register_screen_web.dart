@@ -133,7 +133,7 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
   Future<void> _loadVendor() async {
     setState(() => _loadingEdit = true);
     try {
-      final doc = await ErpStore.instance.collection('vendors').doc(widget.editingVendorId!).get();
+      final doc = await ErpStore.instance.collection('receptions').doc(widget.editingVendorId!).get();
       if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
         setState(() {
@@ -210,13 +210,14 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
         'rating': _rating,
         'status': _approvalStatus,
         'managerUid': _requestingManager,
+        'isVendor': true,
         'updatedAt': ErpStore.serverTime,
       };
 
       if (_isEdit) {
-        await ErpStore.instance.collection('vendors').doc(widget.editingVendorId!).update(data);
+        await ErpStore.instance.collection('receptions').doc(widget.editingVendorId!).update(data);
       } else {
-        final docRef = await ErpStore.instance.collection('vendors').add({
+        final docRef = await ErpStore.instance.collection('receptions').add({
           ...data,
           'createdAt': ErpStore.serverTime,
           'isDeleted': false,
