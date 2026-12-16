@@ -123,8 +123,9 @@ class ErpQuery {
   }
 
   ErpQuery orderBy(String key, {required bool descending}) {
-    if (!descending || !['createdAt', 'deletedAt'].contains(key))
+    if (!descending || !['createdAt', 'deletedAt'].contains(key)) {
       throw ArgumentError(key);
+    }
     sort = key;
     return this;
   }

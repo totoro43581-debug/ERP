@@ -59,8 +59,9 @@ class EstimateDraft {
   String? get error {
     for (final group in groups.entries) {
       for (final line in group.value) {
-        if (line.custom && line.name.trim().isEmpty)
+        if (line.custom && line.name.trim().isEmpty) {
           return '${group.key}에서 추가한 품목의 이름을 입력하거나 빈 행을 삭제해 주세요.';
+        }
       }
     }
     if (total > 9007199254740991) return '금액이 너무 큽니다. 단가와 수량을 확인해 주세요.';

@@ -14,8 +14,8 @@ class WebTableStyle {
   // ---------------------------------------------------------------
   // 헤더 배경색
   // ---------------------------------------------------------------
-  static MaterialStateProperty<Color?> headingRowColor() {
-    return MaterialStateProperty.all(const Color(0xFFDCEEFF));
+  static WidgetStateProperty<Color?> headingRowColor() {
+    return WidgetStateProperty.all(const Color(0xFFDCEEFF));
   }
 
   // ---------------------------------------------------------------

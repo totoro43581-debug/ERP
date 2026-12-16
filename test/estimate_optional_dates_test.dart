@@ -20,8 +20,9 @@ void main() {
             autoRefreshToken: false,
             detectSessionInUri: false),
         httpClient: MockClient((r) async {
-          if (r.url.path.endsWith('hoho_write'))
+          if (r.url.path.endsWith('hoho_write')) {
             saved = jsonDecode(r.body)['actions'][0]['data'];
+          }
           return http.Response('["id"]', 200,
               request: r, headers: {'content-type': 'application/json'});
         }));

@@ -41,8 +41,9 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
   String _s(dynamic v) => (v ?? '').toString();
 
   String _dateOnly(dynamic value) {
-    if (value is Timestamp)
+    if (value is Timestamp) {
       return value.toDate().toLocal().toIso8601String().split('T').first;
+    }
     return _s(value).split('T').first;
   }
 
@@ -166,10 +167,12 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
           .collection(kCollection)
           .snapshots(includeMetadataChanges: true),
       builder: (context, snapshot) {
-        if (snapshot.hasError)
+        if (snapshot.hasError) {
           return Center(child: Text('오류 발생: ${snapshot.error}'));
-        if (!snapshot.hasData)
+        }
+        if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
+        }
 
         final raw = snapshot.data!.docs.toList();
         final visible = raw

@@ -98,7 +98,7 @@ class WebCommonDialog {
         double width = 560,
         double maxHeight = 420,
       }) async {
-    String _normalizeHex(String raw) {
+    String normalizeHex(String raw) {
       final t = raw.trim();
       if (t.isEmpty) return '';
       final v = t.startsWith('#') ? t.substring(1) : t;
@@ -106,7 +106,7 @@ class WebCommonDialog {
       return '#${v.toUpperCase()}';
     }
 
-    Color _parseHexToColor(String? hex) {
+    Color parseHexToColor(String? hex) {
       if (hex == null) return const Color(0xFF000000);
       final h = hex.trim();
       if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(h)) return const Color(0xFF000000);
@@ -114,8 +114,8 @@ class WebCommonDialog {
       return Color(0xFF000000 | v);
     }
 
-    final startHex = _normalizeHex(initialHex);
-    Color picked = _parseHexToColor(startHex.isEmpty ? '#7C4DFF' : startHex);
+    final startHex = normalizeHex(initialHex);
+    Color picked = parseHexToColor(startHex.isEmpty ? '#7C4DFF' : startHex);
 
     String? resultHex;
 

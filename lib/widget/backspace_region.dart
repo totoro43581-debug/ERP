@@ -38,7 +38,9 @@ class _BackspaceRegionState extends State<BackspaceRegion> {
         keys.isAltPressed ||
         keys.isMetaPressed ||
         keys.isShiftPressed ||
-        !mounted) return KeyEventResult.ignored;
+        !mounted) {
+      return KeyEventResult.ignored;
+    }
     final focus = FocusManager.instance.primaryFocus?.context;
     if (focus?.widget is EditableText ||
         focus?.findAncestorWidgetOfExactType<EditableText>() != null) {

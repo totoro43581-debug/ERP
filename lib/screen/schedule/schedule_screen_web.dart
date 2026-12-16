@@ -200,8 +200,8 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
       if (dt == null) continue;
 
       final m = RegExp(r'(\d+)$').firstMatch(k);
-      final round = m != null ? m.group(1) : null;
-      final label = round != null ? '${round}차' : null;
+      final round = m?.group(1);
+      final label = round != null ? '$round차' : null;
 
       items.add(_ScheduleItem(
         when: dt,
@@ -217,7 +217,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
 
       for (final e in v) {
         if (e is! Map) continue;
-        final em = Map<String, dynamic>.from(e as Map);
+        final em = Map<String, dynamic>.from(e);
 
         final dt = _parseAnyDate(
           em['dateTime'] ??
@@ -617,7 +617,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
               ),
               const SizedBox(width: 10),
               ElevatedButton(
-                onPressed: (onDelete == null) ? null : () async => await onDelete!(),
+                onPressed: (onDelete == null) ? null : () async => await onDelete(),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF000000),
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),

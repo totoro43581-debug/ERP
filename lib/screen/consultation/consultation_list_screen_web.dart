@@ -227,10 +227,12 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
             .collection(kCollection)
             .snapshots(includeMetadataChanges: true),
         builder: (context, snapshot) {
-          if (snapshot.hasError)
+          if (snapshot.hasError) {
             return Center(child: Text('오류 발생: ${snapshot.error}'));
-          if (!snapshot.hasData)
+          }
+          if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
+          }
 
           final raw = snapshot.data!.docs.toList();
 

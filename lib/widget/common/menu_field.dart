@@ -126,7 +126,7 @@ class _MenuFieldState<T> extends State<MenuField<T>> {
       },
     );
 
-    Overlay.of(context, rootOverlay: true)!.insert(_entry!);
+    Overlay.of(context, rootOverlay: true).insert(_entry!);
     OverlayRegistry.register(_close);
   }
 

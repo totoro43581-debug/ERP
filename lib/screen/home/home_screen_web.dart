@@ -1,43 +1,13 @@
 import 'package:hoho/widget/backspace_region.dart';
 // lib/screen/home/home_screen_web.dart
 // ============================================================
-// HomeScreenWeb — 수정1차(복구)
-// - HomeScreenWeb 클래스 누락 문제 복구(빌드 에러 해결)
-// - 통합일정 메뉴 연결(case 4) 포함
-// - 기존 상담 강제 경로(_ForceConsultation) 유지
-//
-// ✅ 수정2차(통합일정 상세 연결)
-// - 통합일정(ScheduleScreenWeb)에서 일정 클릭 시 receptionId(docId) 전달
-// - HomeScreenWeb이 receptions/docId를 조회하여 data 생성
-// - ReceptionDetailScreenWeb(data, onBack...)를 메인 컨텐츠 영역에 렌더링
-// - "호출부 시그니처 불일치" 에러 근본 해결
-//
-// ✅ 경량화1차(이번 수정)
-// - 톱니(설정) 메뉴에 "공휴일 동기화" 추가(관리자만 노출)
-// - users/{uid}에서 role=='admin' 또는 isAdmin==true로 관리자 판정
-// - 클릭 시 HolidaySyncService.syncYear(올해) 실행(로딩+스낵바)
-//
-// ✅ 수정14차(이번, 접수 탭 본문 흰 화면 해결):
-// - _buildReceptionContent() list에서 ReceptionListScreen(구/모바일 클래스) 호출 중
-// - Web 전용 UI(WebListScaffold TopBar/테이블)가 렌더링되지 않거나 런타임에서 깨져 본문이 비는 현상 발생
-// - 해결: ReceptionListScreenWeb로 고정 호출
-//
-// ✅ 수정15차(이번, "무조건 보이게" 강제 + 원인 분리):
-// - 메인 컨텐츠 카드에서 child 크기를 SizedBox.expand로 강제
-// - 카드 내부에 DEBUG 오버레이 라벨을 Stack으로 상시 표시(선택 상태/서브상태 확인)
-// - ClipRRect 적용(웹 레이어/오버레이 꼬임 방지)
-//
-// ✅ 수정16차(이번, 견적 등록 연결):
-// - 견적 탭(case 2)에서 onRegisterTap 시 스낵바만 띄우던 흐름 제거
-// - HomeScreenWeb 내부에 견적 서브상태(_estimateSubScreen) 추가
-// - 견적 리스트(등록 클릭) → EstimateRegisterScreenWeb 폼을 메인 컨텐츠 영역에 렌더링
-// - 저장/취소 시 견적 리스트로 복귀
+// HomeScreenWeb — 왼쪽 사이드바 및 모던 UI 적용 버전
 // ============================================================
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, SignOutScope;
-import 'package:hoho/service/erp_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:hoho/service/erp_store.dart';
 
 // 접수, 수정
 import 'package:hoho/screen/reception/reception_list_screen_web.dart';
@@ -58,16 +28,16 @@ import 'package:hoho/screen/common/recycle_bin_screen_web.dart';
 // 통합일정
 import 'package:hoho/screen/schedule/schedule_screen_web.dart';
 
-// ✅ 공휴일 동기화(무료 플랜용)
+// 공휴일 동기화
 import 'package:hoho/service/holiday_sync_service.dart';
 
-// 견적
+// 견적 & 프로젝트
 import 'package:hoho/screen/project/project_list_screen_web.dart';
 import 'package:hoho/screen/project/project_detail_screen_web.dart';
 import 'package:hoho/screen/estimate/consultation_estimate.dart';
 import 'package:hoho/screen/estimate/estimate_form_screen_web.dart';
 import 'package:hoho/screen/estimate/estimate_list_screen_web.dart';
-import 'package:hoho/screen/estimate/estimate_register_screen_web.dart'; // ✅ 수정16차: 견적 등록 폼
+import 'package:hoho/screen/estimate/estimate_register_screen_web.dart';
 
 class HomeScreenWeb extends StatefulWidget {
   const HomeScreenWeb({super.key});
@@ -77,13 +47,6 @@ class HomeScreenWeb extends StatefulWidget {
 }
 
 class _HomeScreenWebState extends State<HomeScreenWeb> {
-  // =========================
-  // 수정1차/2차 기능 유지 + 코드 경량화
-  // - UI/상태 흐름 동일
-  // - 중복 setState/중복 분기 최소화
-  // =========================
-
-  // 메뉴
   static const List<String> _menuItems = [
     '접수',
     '상담',
@@ -95,34 +58,26 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     '관리',
   ];
 
-  int _selectedIndex = 0; // 0=접수, 1=상담, 2=견적, 4=통합일정 ...
-  int? _popupIndex; // 98=사용자, 97=휴지통
+  int _selectedIndex = 0;
+  int? _popupIndex;
   String _userName = '사용자';
-
-  // ✅ 경량화1차: 관리자 여부(톱니 메뉴 노출용)
   bool _isAdmin = false;
 
-  // 접수 서브상태
-  String _receptionSubScreen = 'list'; // list | register | edit | detail | timeline
+  String _receptionSubScreen = 'list';
   String? _selectedReceptionId;
   Map<String, dynamic>? _selectedReceptionData;
 
-  // 상담 서브상태
-  String _consultationSubScreen = 'list'; // list | detail | edit
+  String _consultationSubScreen = 'list';
   String? _selectedConsultationId;
   Map<String, dynamic>? _selectedConsultationData;
 
-  // 사용자 서브상태
-  String _userSubScreen = 'list'; // list | edit
+  String _userSubScreen = 'list';
   String? _selectedUserId;
 
-  // ✅ 수정2차: 통합일정 서브상태
-  String _scheduleSubScreen = 'calendar'; // calendar | detail
+  String _scheduleSubScreen = 'calendar';
   Map<String, dynamic>? _selectedScheduleReceptionData;
-  // ✅ 수정3차: 통합일정에서 수정 진입했는지 플래그
   bool _editFromSchedule = false;
 
-  // ✅ 수정16차: 견적 서브상태
   final _estimateKey = GlobalKey<EstimateFormState>();
   void _leaveEstimate(VoidCallback action) {
     final editor = _estimateKey.currentState;
@@ -133,10 +88,10 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     }
   }
 
-  String _estimateSubScreen = 'list'; // list | register | edit
+  String _estimateSubScreen = 'list';
   String? _selectedEstimateId;
 
-  String _projectSubScreen = 'list'; // list | detail
+  String _projectSubScreen = 'list';
   Map<String, dynamic>? _selectedProjectData;
   String? _selectedProjectId;
 
@@ -144,7 +99,64 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   void initState() {
     super.initState();
     _loadUserName();
-    _loadIsAdmin(); // ✅ 경량화1차
+    _loadIsAdmin();
+    _loadWorkingState();
+  }
+
+  Future<void> _saveWorkingState() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('home_selectedIndex', _selectedIndex);
+      if (_popupIndex != null) {
+        await prefs.setInt('home_popupIndex', _popupIndex!);
+      } else {
+        await prefs.remove('home_popupIndex');
+      }
+      await prefs.setString('home_projectSubScreen', _projectSubScreen);
+      if (_selectedProjectId != null) {
+        await prefs.setString('home_selectedProjectId', _selectedProjectId!);
+      } else {
+        await prefs.remove('home_selectedProjectId');
+      }
+      await prefs.setString('home_receptionSubScreen', _receptionSubScreen);
+      if (_selectedReceptionId != null) {
+        await prefs.setString('home_selectedReceptionId', _selectedReceptionId!);
+      } else {
+        await prefs.remove('home_selectedReceptionId');
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadWorkingState() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final idx = prefs.getInt('home_selectedIndex');
+      final pop = prefs.getInt('home_popupIndex');
+      final projSub = prefs.getString('home_projectSubScreen');
+      final projId = prefs.getString('home_selectedProjectId');
+      final recSub = prefs.getString('home_receptionSubScreen');
+      final recId = prefs.getString('home_selectedReceptionId');
+
+      if (idx != null || pop != null || projSub != null || recSub != null) {
+        setState(() {
+          if (idx != null) _selectedIndex = idx;
+          if (pop != null) _popupIndex = pop;
+          if (projSub != null) _projectSubScreen = projSub;
+          if (projId != null) _selectedProjectId = projId;
+          if (recSub != null) _receptionSubScreen = recSub;
+          if (recId != null) _selectedReceptionId = recId;
+        });
+
+        if (projSub == 'detail' && projId != null) {
+          final doc = await ErpStore.instance.collection('receptions').doc(projId).get();
+          if (doc.exists && doc.data() != null) {
+            setState(() {
+              _selectedProjectData = {...doc.data()!, 'id': doc.id};
+            });
+          }
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadUserName() async {
@@ -162,83 +174,101 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       } else {
         setState(() => _userName = (user.email ?? '사용자').split('@').first);
       }
-    } catch (_) {
-      // 실패해도 기본값 유지
-    }
+    } catch (_) {}
   }
 
-  // ✅ 경량화1차: 관리자 여부 로드 (요금 없이 config/main/admins/{uid} 존재 여부)
   Future<void> _loadIsAdmin() async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
 
     try {
       final me = await ErpStore.instance.collection('users').doc(user.id).get();
-      if(mounted) setState(() => _isAdmin = me.data()?['isAdmin'] == true);
+      if (mounted) setState(() => _isAdmin = me.data()?['isAdmin'] == true);
     } catch (_) {
-      // 실패 시 false 유지
       if (!mounted) return;
       setState(() => _isAdmin = false);
     }
   }
 
-  String _displayUserName(String v) => v.endsWith('님') ? v : '${v}님';
+  String _displayUserName(String v) => v.endsWith('님') ? v : '$v님';
 
-  // =========================
-  // 상단바/메뉴바
-  // =========================
   Widget _buildTopBar() {
     return _WebTopBar(
-      title: '호호',
+      title: '호호 ERP',
       userName: _displayUserName(_userName),
-      isAdmin: _isAdmin, // ✅ 경량화1차
-      onHolidaySync: _runHolidaySync, // ✅ 경량화1차
+      isAdmin: _isAdmin,
+      onHolidaySync: _runHolidaySync,
       onOpenUsers: () => _leaveEstimate(() => _onPopupTap(98)),
       onOpenRecycleBin: () => _leaveEstimate(() => _onPopupTap(97)),
       onLogout: _logout,
     );
   }
 
-  Widget _buildSidebar(bool isNarrow) {
+  Widget _buildSidebar() {
+    const icons = [
+      Icons.inbox_outlined,
+      Icons.chat_bubble_outline,
+      Icons.request_quote_outlined,
+      Icons.folder_open_outlined,
+      Icons.calendar_month_outlined,
+      Icons.edit_note_outlined,
+      Icons.bar_chart_outlined,
+      Icons.admin_panel_settings_outlined,
+    ];
+
     return Container(
-      width: isNarrow ? 120 : 180,
+      width: 200,
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(right: BorderSide(color: Color(0xFFDCEEFF))),
       ),
       child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         children: [
           for (int i = 0; i < _menuItems.length; i++) ...[
-            _buildSidebarItem(_menuItems[i], i, isNarrow),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: InkWell(
+                onTap: () => _leaveEstimate(() => _onMenuTap(i)),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: (_popupIndex == null) && _selectedIndex == i
+                        ? const Color(0xFFDCEEFF)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        icons[i],
+                        size: 18,
+                        color: (_popupIndex == null) && _selectedIndex == i
+                            ? Colors.black
+                            : Colors.black54,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        _menuItems[i],
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: (_popupIndex == null) && _selectedIndex == i
+                              ? FontWeight.bold
+                              : FontWeight.w500,
+                          color: (_popupIndex == null) && _selectedIndex == i
+                              ? Colors.black
+                              : Colors.black87,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ],
         ],
-      ),
-    );
-  }
-
-  Widget _buildSidebarItem(String title, int index, bool isNarrow) {
-    final isSelected = (_popupIndex == null) && _selectedIndex == index;
-    return InkWell(
-      onTap: () => _leaveEstimate(() => _onMenuTap(index)),
-      child: Container(
-        height: isNarrow ? 40 : 46,
-        padding: EdgeInsets.symmetric(horizontal: isNarrow ? 10 : 16),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFDCEEFF) : Colors.transparent,
-          border: isSelected
-              ? const Border(left: BorderSide(color: Colors.black, width: 3))
-              : null,
-        ),
-        alignment: Alignment.centerLeft,
-        child: Text(
-          title,
-          style: TextStyle(
-            fontSize: isNarrow ? 13 : 14,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            color: isSelected ? Colors.black : Colors.black87,
-          ),
-        ),
       ),
     );
   }
@@ -296,9 +326,10 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         _scheduleSubScreen = 'calendar';
         _selectedScheduleReceptionData = null;
       } else if (_previousMenus.isNotEmpty) {
-        _onMenuTap(_previousMenus.removeLast(),remember:false);
+        _onMenuTap(_previousMenus.removeLast(), remember: false);
       }
     });
+    _saveWorkingState();
   }
 
   void _onMenuTap(int index, {bool remember = true}) {
@@ -311,27 +342,27 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       _selectedIndex = index;
       _popupIndex = null;
 
-      // 탭 진입 시 초기화(필요한 것만)
       if (index == 0) {
-        // 접수
         _receptionSubScreen = 'list';
         _selectedReceptionId = null;
         _selectedReceptionData = null;
       } else if (index == 1) {
-        // 상담
         _consultationSubScreen = 'list';
         _selectedConsultationId = null;
         _selectedConsultationData = null;
       } else if (index == 2) {
-        // ✅ 수정16차: 견적
         _estimateSubScreen = 'list';
         _selectedEstimateId = null;
       } else if (index == 4) {
-        // ✅ 수정2차: 통합일정
         _scheduleSubScreen = 'calendar';
         _selectedScheduleReceptionData = null;
+      } else if (index == 3) {
+        _projectSubScreen = 'list';
+        _selectedProjectId = null;
+        _selectedProjectData = null;
       }
     });
+    _saveWorkingState();
   }
 
   void _onPopupTap(int index) {
@@ -340,31 +371,27 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       _popupIndex = index;
       _selectedIndex = -1;
     });
+    _saveWorkingState();
   }
 
-  // ✅ 수정2차: 통합일정에서 클릭된 receptionId → doc 조회 → 상세(data) 렌더링
   Future<void> _openScheduleReceptionDetail(String receptionId) async {
     try {
       final doc = await ErpStore.instance.collection('receptions').doc(receptionId).get();
       if (!doc.exists) return;
-
-      final data = doc.data() ?? <String, dynamic>{};
-      data['id'] = doc.id; // ✅ 상세/리스트 공통 패턴
+      final data = doc.data()!;
+      data['id'] = receptionId;
 
       if (!mounted) return;
       setState(() {
         _selectedScheduleReceptionData = data;
         _scheduleSubScreen = 'detail';
       });
-    } catch (_) {
-      // 조용히 무시(현재 단계)
-    }
+    } catch (_) {}
   }
 
-  // ✅ 경량화1차: 공휴일 동기화 실행(톱니 메뉴에서 호출)
   Future<void> _runHolidaySync() async {
     final now = DateTime.now();
-    final years = [now.year, now.year + 1]; // ✅ A안: 올해 + 내년
+    final years = [now.year, now.year + 1];
 
     final ok = await showDialog<bool>(
       context: context,
@@ -379,7 +406,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     );
     if (ok != true) return;
 
-    // 로딩
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -401,21 +427,20 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     );
 
     try {
-      int totalInserted = 0; // ✅ A안: 합산
-
+      int totalInserted = 0;
       for (final y in years) {
         final inserted = await HolidaySyncService.syncYear(y);
         totalInserted += inserted;
       }
 
-      if (mounted) Navigator.pop(context); // 로딩 닫기
+      if (mounted) Navigator.pop(context);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('완료: ${years[0]}년+${years[1]}년 공휴일 $totalInserted건 저장됨')),
         );
       }
     } catch (e) {
-      if (mounted) Navigator.pop(context); // 로딩 닫기
+      if (mounted) Navigator.pop(context);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('동기화 실패: $e')),
@@ -424,11 +449,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     }
   }
 
-  // =========================
-  // 메인 컨텐츠 라우팅
-  // =========================
   Widget _buildContent() {
-    // ===== 팝업: 사용자 =====
     if (_popupIndex == 98) {
       if (_userSubScreen == 'edit' && _selectedUserId != null) {
         return UserEditScreenWeb(
@@ -458,7 +479,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       );
     }
 
-    // ===== 팝업: 휴지통 =====
     if (_popupIndex == 97) {
       return RecycleBinScreenWeb(
         onBack: () {
@@ -470,7 +490,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       );
     }
 
-    // ===== 상담 탭(강제 라우팅 유지) =====
     if (_selectedIndex == 1) {
       return _ForceConsultation(
         mode: _consultationSubScreen,
@@ -495,23 +514,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
           return ReceptionRegisterScreenWeb(
             editingDocId: _selectedConsultationId!,
-            onSubmit: (data) async {
-              final status = data['status']?.toString();
-              if (status == 'contract' || status == 'construct' || status == 'done') {
-                setState(() {
-                  _selectedIndex = 3; // Project List (프로젝트 목록)
-                  _consultationSubScreen = 'list';
-                  _selectedConsultationId = null;
-                  _selectedConsultationData = null;
-                });
-              } else {
-                setState(() {
-                  _consultationSubScreen = 'list';
-                  _selectedConsultationId = null;
-                  _selectedConsultationData = null;
-                });
-              }
-            },
             onCancel: () {
               setState(() {
                 _consultationSubScreen = 'list';
@@ -553,13 +555,12 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       );
     }
 
-    // ===== 메인 메뉴 =====
     switch (_selectedIndex) {
       case 0:
         return _buildReceptionContent();
 
-      case 2: // ✅ 견적
-        return _buildEstimateContent(); // ✅ 수정16차: 견적 서브 라우팅
+      case 2:
+        return _buildEstimateContent();
 
       case 3:
         if (_projectSubScreen == 'detail') {
@@ -570,7 +571,14 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
           }
           return ProjectDetailScreenWeb(
             projectData: data,
-            onBack: () => setState(() => _projectSubScreen = 'list'),
+            onBack: () {
+              setState(() {
+                _projectSubScreen = 'list';
+                _selectedProjectId = null;
+                _selectedProjectData = null;
+              });
+              _saveWorkingState();
+            },
             onEdit: () {
               final id = _selectedProjectId;
               if (id != null) {
@@ -580,6 +588,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
                   _selectedIndex = 0;
                   _projectSubScreen = 'list';
                 });
+                _saveWorkingState();
               }
             },
           );
@@ -591,20 +600,14 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               _selectedProjectData = rowData;
               _projectSubScreen = 'detail';
             });
-          },
-          onEditTap: (id, rowData) {
-            setState(() {
-              _selectedProjectId = id;
-              _selectedProjectData = rowData;
-              _projectSubScreen = 'detail';
-            });
+            _saveWorkingState();
           },
         );
       case 4:
         if (_scheduleSubScreen == 'detail') {
           final data = _selectedScheduleReceptionData;
           if (data == null) {
-            setState(() => _scheduleSubScreen = 'calendar'); // 방어
+            setState(() => _scheduleSubScreen = 'calendar');
             return const SizedBox.shrink();
           }
 
@@ -639,14 +642,11 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
           onOpenDetail: (receptionId) => _openScheduleReceptionDetail(receptionId),
           onOpenEdit: (receptionId) {
             setState(() {
-              _editFromSchedule = true; // ✅ 수정2차: 통합일정에서 수정 진입
-
-              _selectedIndex = 0; // 접수 탭
+              _editFromSchedule = true;
+              _selectedIndex = 0;
               _popupIndex = null;
-
               _selectedReceptionId = receptionId;
               _receptionSubScreen = 'edit';
-
               _scheduleSubScreen = 'calendar';
               _selectedScheduleReceptionData = null;
             });
@@ -659,7 +659,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     }
   }
 
-  // ===== 접수 컨텐츠 =====
   Widget _buildReceptionContent() {
     switch (_receptionSubScreen) {
       case 'register':
@@ -677,8 +676,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         void goBackAfterEdit() {
           if (_editFromSchedule) {
             setState(() {
-              _editFromSchedule = false; // 플래그 OFF
-              _selectedIndex = 4; // 통합일정 탭으로
+              _editFromSchedule = false;
+              _selectedIndex = 4;
               _scheduleSubScreen = 'calendar';
               _selectedReceptionId = null;
               _selectedReceptionData = null;
@@ -760,7 +759,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     }
   }
 
-  // ===== ✅ 수정16차: 견적 컨텐츠 =====
   Widget _buildEstimateContent() {
     switch (_estimateSubScreen) {
       case 'fromConsultation':
@@ -813,13 +811,14 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
             final mid2 = 0;
             final finalPay = total - (deposit + start + mid1 + mid2);
 
+            final nowIso = DateTime.now().toIso8601String();
             final receptionData = {
               'customerName': estimateData['customerName'] ?? '',
               'phone1': estimateData['phone1'] ?? estimateData['phone'] ?? '',
               'project': estimateData['estimateTitle'] ?? estimateData['estimateName'] ?? '견적 계약',
               'address1': estimateData['address1'] ?? estimateData['address'] ?? '',
               'address2': estimateData['address2'] ?? '',
-              'status': 'contract', // 계약
+              'status': 'contract',
               'contractEstimate': estimateId,
               'payTotalSupply': total,
               'payTotalVat': (total * 0.1).round(),
@@ -840,17 +839,21 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               'payFinalVat': (finalPay * 0.1).round(),
               'payFinalSum': finalPay + (finalPay * 0.1).round(),
               'isDeleted': false,
-              'createdAt': ErpStore.serverTime,
-              'createdAtTs': ErpStore.serverTime,
+              'createdAt': nowIso,
+              'createdAtTs': nowIso,
             };
 
-            final docRef = await ErpStore.instance.collection('receptions').add(receptionData);
-            await docRef.update({'id': docRef.id});
+            final record = await Supabase.instance.client
+                .from('receptions')
+                .insert(receptionData)
+                .select()
+                .single();
+            final newId = record['id']?.toString() ?? '';
 
             if (!mounted) return;
             setState(() {
-              _selectedIndex = 0; // 접수 탭
-              _selectedReceptionId = docRef.id;
+              _selectedIndex = 0;
+              _selectedReceptionId = newId;
               _receptionSubScreen = 'edit';
             });
             ScaffoldMessenger.of(context).showSnackBar(
@@ -868,59 +871,53 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
   Widget _frame() {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFFFF),
+      backgroundColor: const Color(0xFFF8FAFC),
       body: Column(
         children: [
           _buildTopBar(),
           Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final isNarrow = constraints.maxWidth < 900;
-                final contentPadding = isNarrow ? 4.0 : 12.0;
-                return Row(
-                  children: [
-                    _buildSidebar(isNarrow),
-                    Expanded(
+            child: Row(
+              children: [
+                _buildSidebar(),
+                Expanded(
+                  child: Container(
+                    color: const Color(0xFFF8FAFC),
+                    padding: const EdgeInsets.all(16),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
                       child: Container(
-                        color: const Color(0xFFFFFFFF),
-                        padding: EdgeInsets.all(contentPadding),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            width: double.infinity,
-                            height: double.infinity,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: const [
-                                BoxShadow(
-                                  blurRadius: 8,
-                                  spreadRadius: 0,
-                                  offset: Offset(0, 2),
-                                  color: Color(0x10000000),
-                                ),
-                              ],
-                              border: const Border.fromBorderSide(BorderSide(color: Color(0xFFDCEEFF))),
+                        width: double.infinity,
+                        height: double.infinity,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: const [
+                            BoxShadow(
+                              blurRadius: 12,
+                              spreadRadius: 0,
+                              offset: Offset(0, 4),
+                              color: Color(0x14000000),
                             ),
-                            child: Stack(
-                              children: [
-                                const SizedBox.expand(
-                                  child: ColoredBox(color: Colors.transparent),
-                                ),
-                                Positioned.fill(
-                                  child: SizedBox.expand(
-                                    child: _buildContent(),
-                                  ),
-                                ),
-                              ],
+                          ],
+                          border: const Border.fromBorderSide(BorderSide(color: Color(0xFFDCEEFF))),
+                        ),
+                        child: Stack(
+                          children: [
+                            const SizedBox.expand(
+                              child: ColoredBox(color: Colors.transparent),
                             ),
-                          ),
+                            Positioned.fill(
+                              child: SizedBox.expand(
+                                child: _buildContent(),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  ],
-                );
-              },
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -929,11 +926,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   }
 }
 
-// ============================================================
-// 상담 강제 경로 위젯
-// ============================================================
 class _ForceConsultation extends StatelessWidget {
-  final String mode; // 'list' | 'detail' | 'edit'
+  final String mode;
   final VoidCallback? onRegisterTap;
   final void Function(String id)? onEditTap;
   final void Function(Map<String, dynamic> rowData)? onDetailTap;
@@ -963,14 +957,11 @@ class _ForceConsultation extends StatelessWidget {
   }
 }
 
-// ============================================================
-// 파일 분리 없이(최소 분리), HomeScreenWeb 안에서만 쓰는 내부 위젯
-// ============================================================
 class _WebTopBar extends StatelessWidget {
   final String title;
   final String userName;
-  final bool isAdmin; // ✅ 경량화1차
-  final Future<void> Function() onHolidaySync; // ✅ 경량화1차
+  final bool isAdmin;
+  final Future<void> Function() onHolidaySync;
   final VoidCallback onOpenUsers;
   final VoidCallback onOpenRecycleBin;
   final Future<void> Function() onLogout;
@@ -1043,5 +1034,3 @@ class _WebTopBar extends StatelessWidget {
     );
   }
 }
-
-

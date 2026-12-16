@@ -289,7 +289,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       final deposit = (total * 0.10).round();
       final start = (total * 0.30).round();
       final mid1 = (total * 0.40).round();
-      final mid2 = 0;
+      const mid2 = 0;
       final finalPay = total - (deposit + start + mid1 + mid2);
 
       _setMoney(_depositSupply, (deposit / 1.1).round());
@@ -824,7 +824,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       _customerName.text = (d['customerName'] ?? '').toString();
       _contractNoController.text = (d['contractNo'] ?? '').toString();
 
-      DateTime? _parseIso(dynamic v) {
+      DateTime? parseIso(dynamic v) {
         if (v == null) return null;
         try {
           return DateTime.parse(v.toString());
@@ -834,8 +834,8 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       }
 
       // ===== 일정 =====
-      final cs = _parseIso(d['constructStart']);
-      final ce = _parseIso(d['constructEnd']);
+      final cs = parseIso(d['constructStart']);
+      final ce = parseIso(d['constructEnd']);
       if (cs != null && ce != null) {
         _constructRange = DateTimeRange(
           start: DateTime(cs.year, cs.month, cs.day),
@@ -843,12 +843,12 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
         );
       }
 
-      final md = _parseIso(d['moveInDate']);
+      final md = parseIso(d['moveInDate']);
       if (md != null) {
         _moveInDate = DateTime(md.year, md.month, md.day);
       }
 
-      final rdt = _parseIso(d['reservationDateTime']);
+      final rdt = parseIso(d['reservationDateTime']);
       if (rdt != null) {
         _reservationDate = DateTime(rdt.year, rdt.month, rdt.day);
         _reservationHour = rdt.hour;
@@ -862,12 +862,12 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       _designerId = d['designerId']?.toString();
 
       // ✅ 수정4차(계약상세) 로드
-      DateTime? _parseIso2(dynamic v) {
+      DateTime? parseIso2(dynamic v) {
         if (v == null) return null;
         try { return DateTime.parse(v.toString()); } catch (_) { return null; }
       }
 
-      _contractDate = _parseIso2(d['contractDate']);
+      _contractDate = parseIso2(d['contractDate']);
       _contractEstimate = d['contractEstimate']?.toString();
 
       _siteFinalEstimatePublic = (d['siteFinalEstimatePublic'] ?? '불가능').toString();
@@ -881,31 +881,31 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
       _setMoney(_depositSupply, (d['payDepositSupply'] ?? 0) as int);
       _setMoney(_depositVat, (d['payDepositVat'] ?? 0) as int);
       _setMoney(_depositSum, (d['payDepositSum'] ?? 0) as int);
-      _depositDate = _parseIso2(d['payDepositDate']);
+      _depositDate = parseIso2(d['payDepositDate']);
       _depositChecked = (d['payDepositChecked'] ?? false) == true;
 
       _setMoney(_startSupply, (d['payStartSupply'] ?? 0) as int);
       _setMoney(_startVat, (d['payStartVat'] ?? 0) as int);
       _setMoney(_startSum, (d['payStartSum'] ?? 0) as int);
-      _startDate = _parseIso2(d['payStartDate']);
+      _startDate = parseIso2(d['payStartDate']);
       _startChecked = (d['payStartChecked'] ?? false) == true;
 
       _setMoney(_mid1Supply, (d['payMid1Supply'] ?? 0) as int);
       _setMoney(_mid1Vat, (d['payMid1Vat'] ?? 0) as int);
       _setMoney(_mid1Sum, (d['payMid1Sum'] ?? 0) as int);
-      _mid1Date = _parseIso2(d['payMid1Date']);
+      _mid1Date = parseIso2(d['payMid1Date']);
       _mid1Checked = (d['payMid1Checked'] ?? false) == true;
 
       _setMoney(_mid2Supply, (d['payMid2Supply'] ?? 0) as int);
       _setMoney(_mid2Vat, (d['payMid2Vat'] ?? 0) as int);
       _setMoney(_mid2Sum, (d['payMid2Sum'] ?? 0) as int);
-      _mid2Date = _parseIso2(d['payMid2Date']);
+      _mid2Date = parseIso2(d['payMid2Date']);
       _mid2Checked = (d['payMid2Checked'] ?? false) == true;
 
       _setMoney(_finalSupply, (d['payFinalSupply'] ?? 0) as int);
       _setMoney(_finalVat, (d['payFinalVat'] ?? 0) as int);
       _setMoney(_finalSum, (d['payFinalSum'] ?? 0) as int);
-      _finalDate = _parseIso2(d['payFinalDate']);
+      _finalDate = parseIso2(d['payFinalDate']);
       _finalChecked = (d['payFinalChecked'] ?? false) == true;
 
       // 자동계산 켜져 있으면 한번 정합
@@ -983,7 +983,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
 
   Widget _form(TextStyle labelStyle) {
     // ✅ 수정1차: 계약/시공중/완료에서는 "접수유형/상담차수" 숨김
-    final bool _hideMeetingSection =
+    final bool hideMeetingSection =
         _isEdit && (_statusLabel == '계약' || _statusLabel == '시공중' || _statusLabel == '완료');
 
     return Column(
@@ -1034,7 +1034,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
         ],
 
         // ✅ 수정1차: 접수유형은 계약/시공중/완료에서는 미노출
-        if (!_hideMeetingSection) ...[
+        if (!hideMeetingSection) ...[
           _row(
             '접수유형',
             labelStyle,
@@ -1412,7 +1412,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
+              const Text(
                 '- 아파트 동/호수 및 번지 정보를 입력하지 마세요!!',
                 style: TextStyle(color: Colors.black, fontSize: 12),
               ),
@@ -1459,7 +1459,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
                 hint: '주소2 (상세주소: 동/호, 번지 등 직접 입력)',
               ),
               const SizedBox(height: 6),
-              Text(
+              const Text(
                 '- 상세주소에 동/호수 및 번지를 입력하세요.',
                 style: TextStyle(color: Colors.black, fontSize: 12),
               ),
@@ -2049,10 +2049,10 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 10),
           child: Row(
-            children: const [
+            children: [
               Expanded(child: _DowText('일')),
               Expanded(child: _DowText('월')),
               Expanded(child: _DowText('화')),
@@ -2099,16 +2099,16 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     for (int day = 1; day <= days; day++) {
       final date = d(month.year, month.month, day);
       final isStart = (start != null &&
-          start!.year == date.year &&
-          start!.month == date.month &&
-          start!.day == day);
+          start.year == date.year &&
+          start.month == date.month &&
+          start.day == day);
       final isEnd =
-      (end != null && end!.year == date.year && end!.month == date.month && end!.day == day);
+      (end != null && end.year == date.year && end.month == date.month && end.day == day);
 
       bool inRange = false;
       if (start != null && end != null) {
-        final a = DateTime(start!.year, start!.month, start!.day);
-        final b = DateTime(end!.year, end!.month, end!.day);
+        final a = DateTime(start.year, start.month, start.day);
+        final b = DateTime(end.year, end.month, end.day);
         inRange = !isStart && !isEnd && (date.isAfter(a) && date.isBefore(b));
       }
 
@@ -2241,7 +2241,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
           '계약 견적서',
           labelStyle,
           child: DropdownButtonFormField<String>(
-            value: _estimateOptions.any((e) => e.id == _contractEstimate) ? _contractEstimate : null,
+            initialValue: _estimateOptions.any((e) => e.id == _contractEstimate) ? _contractEstimate : null,
             isExpanded: true,
             decoration: const InputDecoration(
               isDense: true,

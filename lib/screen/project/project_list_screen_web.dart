@@ -4,12 +4,10 @@ import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/widget/list/responsive_grid.dart';
 import 'package:hoho/widget/list/web_list_utils.dart';
 import 'package:hoho/widget/web_list_scaffold.dart';
-import 'package:hoho/widget/web_common_button.dart';
 
 class ProjectListScreenWeb extends StatefulWidget {
-  final void Function(String docId, Map<String, dynamic> rowData)? onEditTap;
   final void Function(String docId, Map<String, dynamic> rowData)? onProjectTap;
-  const ProjectListScreenWeb({super.key, this.onEditTap, this.onProjectTap});
+  const ProjectListScreenWeb({super.key, this.onProjectTap});
   @override
   State<ProjectListScreenWeb> createState() => _ProjectListScreenWebState();
 }
@@ -135,13 +133,7 @@ class _ProjectListScreenWebState extends State<ProjectListScreenWeb> {
               if (d != null) setState(() => _toDate = d);
             },
           ),
-          WebCommonButton.pill(
-            text: '조회',
-            onPressed: () {},
-            type: WebButtonType.neutral,
-            minWidth: 56,
-            height: 28,
-          ),
+          // 조회 버튼 등
         ],
       ],
     );
@@ -159,13 +151,15 @@ class _ProjectListScreenWebState extends State<ProjectListScreenWeb> {
       childTable: StreamBuilder(
           stream: records,
           builder: (context, snapshot) {
-            if (snapshot.hasError)
+            if (snapshot.hasError) {
               return const Center(child: Text('프로젝트 조회 실패'));
-            if (!snapshot.hasData)
+            }
+            if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
+            }
             final entries = <GridEntry>[];
             for (final doc in snapshot.data!.docs) {
-              final d = doc.data() as Map<String, dynamic>;
+              final d = doc.data();
               final stage = stages[d['status']];
               if (stage == null || d['isDeleted'] == true) continue;
               if (!_matchFilters(d)) continue;
@@ -189,29 +183,21 @@ class _ProjectListScreenWebState extends State<ProjectListScreenWeb> {
                 '계약일자': value('contractDate').split('T').first,
                 '시공완료': value('constructEnd').split('T').first,
               };
-              entries.add((id: doc.id, data: d, values: values));
+              final dataWithId = {...d, 'id': doc.id};
+              entries.add((id: doc.id, data: dataWithId, values: values));
             }
-            if (entries.isEmpty)
+            if (entries.isEmpty) {
               return const Center(child: Text('표시할 프로젝트가 없습니다.'));
+            }
             entries.sort((a, b) => WebListUtils.pickCreatedAt(b.data)
                 .compareTo(WebListUtils.pickCreatedAt(a.data)));
             return ResponsiveGrid(
                 entries: entries.take(limit).toList(),
                 selectable: false,
-                onDetail: (row) => widget.onProjectTap?.call(row['id'] as String, row['data'] as Map<String, dynamic>),
-                actionWidth: 72,
-                actions: (id) {
-                  final match = entries.where((e) => e.id == id).firstOrNull;
-                  return WebCommonButton.pill(
-                      text: '수정',
-                      onPressed: () {
-                        if (match != null) {
-                          widget.onEditTap?.call(id, match.data);
-                        }
-                      },
-                      type: WebButtonType.edit,
-                      minWidth: 56,
-                      height: 28);
+                actionWidth: 0,
+                onDetail: (data) {
+                  final id = data['id']?.toString() ?? '';
+                  widget.onProjectTap?.call(id, data);
                 },
                 selected: const {},
                 onSelect: (_, __) {},

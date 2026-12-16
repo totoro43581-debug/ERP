@@ -83,7 +83,7 @@ class MyApp extends StatelessWidget {
         // DropdownMenu(Material3) 계열
         dropdownMenuTheme: const DropdownMenuThemeData(
           menuStyle: MenuStyle(
-            backgroundColor: MaterialStatePropertyAll(Colors.white),
+            backgroundColor: WidgetStatePropertyAll(Colors.white),
           ),
         ),
       ),

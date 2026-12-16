@@ -24,8 +24,9 @@ class _HeaderState extends State<EstimateHeader> {
 
   String date(String key) {
     final v = widget.data[key];
-    if (v is Timestamp)
+    if (v is Timestamp) {
       return v.toDate().toLocal().toIso8601String().split('T').first;
+    }
     return value(key, '미정').split('T').first;
   }
 
@@ -51,11 +52,12 @@ class _HeaderState extends State<EstimateHeader> {
   Widget managers() => FutureBuilder<List<EstimateManager>>(
       future: staff,
       builder: (_, s) {
-        if (s.hasError)
+        if (s.hasError) {
           return TextButton(
               onPressed: () =>
                   setState(() => staff = EstimateDatabase.managers()),
               child: const Text('직원 목록 다시 불러오기'));
+        }
         final users = s.data ?? const <EstimateManager>[];
         return Container(
             height: 34,
@@ -81,9 +83,10 @@ class _HeaderState extends State<EstimateHeader> {
                     onChanged: users.isEmpty
                         ? null
                         : (id) {
-                            if (id != null)
+                            if (id != null) {
                               widget.onManager(
                                   users.firstWhere((u) => u.id == id));
+                            }
                           })));
       });
   Widget band(List<Widget> items, List<int> weights) => IntrinsicHeight(

@@ -248,7 +248,7 @@ class ListFilterGroup extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onChanged;
 
-  const ListFilterGroup({
+  const ListFilterGroup({super.key, 
     required this.labels,
     required this.selectedIndex,
     required this.onChanged,

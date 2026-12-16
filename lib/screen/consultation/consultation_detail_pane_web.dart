@@ -193,10 +193,10 @@ class _ConsultationDetailPaneWebState extends State<ConsultationDetailPaneWeb> {
               ),
               const SizedBox(height: 16),
 
-              WebDetailCard(
+              const WebDetailCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
+                  children: [
                     WebDetailTitleRow(title: '기본 정보'),
                     SizedBox(height: 8),
                   ],

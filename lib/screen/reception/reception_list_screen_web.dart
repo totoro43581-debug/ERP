@@ -125,8 +125,9 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
           .snapshots(includeMetadataChanges: true),
       builder: (context, snapshot) {
         if (snapshot.hasError) return const Center(child: Text('오류 발생'));
-        if (!snapshot.hasData)
+        if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
+        }
 
         final raw = snapshot.data!.docs;
         final visible = raw

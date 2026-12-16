@@ -81,7 +81,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
   Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
       future: loading,
       builder: (context, snap) {
-        if (snap.hasError)
+        if (snap.hasError) {
           return Center(
               child: Wrap(children: [
             TextButton(onPressed: widget.onBack, child: const Text('목록')),
@@ -90,8 +90,10 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
                     () => loading = EstimateDatabase.read(widget.estimateId)),
                 child: const Text('견적 다시 불러오기'))
           ]));
-        if (!snap.hasData)
+        }
+        if (!snap.hasData) {
           return const Center(child: CircularProgressIndicator());
+        }
         snapData = snap.data!;
         final doc =
             draft ??= EstimateDraft(snapData!['estimateLines'] ?? const []);

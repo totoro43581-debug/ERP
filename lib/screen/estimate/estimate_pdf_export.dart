@@ -119,7 +119,7 @@ Future<void> openEstimatePdfWindow({
 <html>
 <head>
 <meta charset="utf-8">
-<title>${customerName}님 인테리어 견적서 (${customerMode ? '고객용' : '매니저용'})</title>
+<title>$customerName님 인테리어 견적서 (${customerMode ? '고객용' : '매니저용'})</title>
 <style>
   @page { size: A4; margin: 15mm; }
   body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; margin: 0; padding: 0; color: #111; background: #e9ecef; font-size: 13px; line-height: 1.4; }
@@ -198,7 +198,7 @@ Future<void> openEstimatePdfWindow({
     <div class="sheet">
       <!-- Upper Header -->
       <div class="header-top">
-        <div class="header-title">${customerName}님 인테리어 견적서</div>
+        <div class="header-title">$customerName님 인테리어 견적서</div>
         <div class="header-subtitle">대구/경북 아파트 시공 No.1 동그라미하우스</div>
       </div>
       <hr class="divider">
@@ -246,7 +246,7 @@ Future<void> openEstimatePdfWindow({
         <div class="total-banner-left"><b>TOTAL</b> (VAT포함)</div>
         <div class="total-banner-right">
           <div class="total-num">${won(draft.total)}</div>
-          <div class="total-kor">일금 ${totalKor} 원정</div>
+          <div class="total-kor">일금 $totalKor 원정</div>
         </div>
       </div>
       <hr class="divider">

@@ -10,8 +10,9 @@ class EstimateDatabase {
     for (final doc in result.docs) {
       final u = doc.data();
       final name = (u['displayName'] ?? u['name'] ?? '').toString().trim();
-      if (u['isActive'] == true && name.isNotEmpty)
+      if (u['isActive'] == true && name.isNotEmpty) {
         users.add((id: doc.id, name: name));
+      }
     }
     return users..sort((a, b) => a.name.compareTo(b.name));
   }
@@ -19,8 +20,9 @@ class EstimateDatabase {
   static final _records = ErpStore.instance.collection('estimates');
   static Future<Map<String, dynamic>> read(String id) async {
     final data = (await _records.doc(id).get()).data();
-    if (data == null || data['isDeleted'] == true)
+    if (data == null || data['isDeleted'] == true) {
       throw StateError('견적을 찾을 수 없습니다.');
+    }
     return data;
   }
 

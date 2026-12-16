@@ -171,7 +171,7 @@ class _UserListScreenWebState extends State<UserListScreenWeb> {
           }
 
           return DataTable(
-            headingRowColor: MaterialStateColor.resolveWith((_) => const Color(0xFFDCEEFF)),
+            headingRowColor: WidgetStateColor.resolveWith((_) => const Color(0xFFDCEEFF)),
             columns: const [
               DataColumn(label: Text('이름')),
               DataColumn(label: Text('이메일')),

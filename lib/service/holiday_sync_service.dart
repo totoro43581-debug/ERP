@@ -45,7 +45,7 @@ class HolidaySyncService {
     for (final row in decoded) {
       if (row is! Map) continue;
 
-      final map = Map<String, dynamic>.from(row as Map);
+      final map = Map<String, dynamic>.from(row);
 
       // date: "2025-01-01" 형태
       final dateStr = (map['date'] ?? '').toString().trim();

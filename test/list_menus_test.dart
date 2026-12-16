@@ -40,10 +40,10 @@ void main() {
     addTearDown(db.dispose);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     for (final menu in [
-      ReceptionListScreenWeb(),
-      ConsultationListScreenWeb(),
-      EstimateListScreenWeb(),
-      ProjectListScreenWeb()
+      const ReceptionListScreenWeb(),
+      const ConsultationListScreenWeb(),
+      const EstimateListScreenWeb(),
+      const ProjectListScreenWeb()
     ]) {
       await tester.binding.setSurfaceSize(const Size(390, 800));
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: menu)));

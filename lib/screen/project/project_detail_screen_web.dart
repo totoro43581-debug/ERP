@@ -69,7 +69,7 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. 헤더 카드 (상태 배지, 프로젝트명, 현장 전환, 수정 버튼)
+                  // 1. 헤더 카드
                   ProjectHeaderCard(
                     statusText: statusText,
                     projectName: projectName,
@@ -92,11 +92,11 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
                   ),
                   const SizedBox(height: 16),
 
-                  // 4. 하단 액션 버튼들 (현장일지, 출근부, 정보복사, 일정복사)
+                  // 4. 하단 액션 버튼들
                   const ProjectActionButtonsCard(),
                   const SizedBox(height: 24),
 
-                  // 5. 탭 선택에 따른 하부 콘텐츠 영역 (예: 일정 탭일 경우 캘린더/스케줄 뷰)
+                  // 5. 탭 선택에 따른 하부 콘텐츠 영역
                   _buildTabContent(),
                 ],
               ),
@@ -131,10 +131,6 @@ extension on String {
   String ifEmpty(String fallback) => trim().isEmpty ? fallback : this;
 }
 
-// ==========================================
-// 🧩 위젯 모듈들 (추후 수정 및 확장 용이)
-// ==========================================
-
 class ProjectTabBar extends StatelessWidget {
   final List<String> tabs;
   final int selectedIndex;
@@ -153,7 +149,6 @@ class ProjectTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 56,
-      color: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       alignment: Alignment.centerLeft,
       decoration: const BoxDecoration(
@@ -203,14 +198,6 @@ class ProjectTabBar extends StatelessWidget {
               ),
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xfff3f4f6),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Text('대표·총괄 전용', style: TextStyle(fontSize: 11, color: Colors.grey)),
-          ),
         ],
       ),
     );
@@ -246,29 +233,9 @@ class ProjectHeaderCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xfffef3c7),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(statusText,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xffd97706))),
-                  ),
-                  const SizedBox(width: 12),
                   Text(
                     projectName,
                     style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black),
-                  ),
-                  const SizedBox(width: 12),
-                  OutlinedButton.icon(
-                    onPressed: () {},
-                    icon: const Icon(Icons.swap_horiz, size: 16),
-                    label: const Text('현장 전환'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      textStyle: const TextStyle(fontSize: 12),
-                    ),
                   ),
                 ],
               ),
@@ -382,7 +349,6 @@ class ProjectInfoGridCard extends StatelessWidget {
                 infoRow('고객명', Text(customerName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
                 infoRow('주소', Text(address, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
                 infoRow('면적', Text(area, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-                infoRow('현장정보', const Text('—', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
                 infoRow(
                   '현장 담당자',
                   Row(
@@ -412,19 +378,6 @@ class ProjectInfoGridCard extends StatelessWidget {
                 infoRow('기간', Text(period, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
                 infoRow('연락처', Text(phone, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
                 infoRow('출입번호', const Text('—', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-                infoRow('계약·수급', InkWell(onTap: () {}, child: const Text('계약·수급 금액 관리 >', style: TextStyle(fontSize: 13, color: Colors.blue, fontWeight: FontWeight.w600)))),
-                infoRow(
-                  '상황 메모',
-                  TextField(
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: '상황 메모 입력... (예: 입주 6/15 예정)',
-                      hintStyle: const TextStyle(fontSize: 12),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -458,10 +411,6 @@ class ProjectActionButtonsCard extends StatelessWidget {
 
     return Row(
       children: [
-        actionBtn('현장일지', Icons.assignment),
-        const SizedBox(width: 12),
-        actionBtn('현장 출근부', Icons.badge),
-        const SizedBox(width: 12),
         actionBtn('현장정보 복사', Icons.copy),
         const SizedBox(width: 12),
         actionBtn('일정 복사', Icons.calendar_today),
@@ -470,11 +419,83 @@ class ProjectActionButtonsCard extends StatelessWidget {
   }
 }
 
-class ProjectScheduleTabContent extends StatelessWidget {
+class ProjectScheduleTabContent extends StatefulWidget {
   const ProjectScheduleTabContent({super.key});
 
   @override
+  State<ProjectScheduleTabContent> createState() => _ProjectScheduleTabContentState();
+}
+
+class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
+  DateTime _currentMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  bool _isEditingSchedule = false;
+
+  void _prevMonth() {
+    setState(() {
+      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1, 1);
+    });
+  }
+
+  void _nextMonth() {
+    setState(() {
+      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1, 1);
+    });
+  }
+
+  List<DateTime> _buildMonthCells(DateTime month) {
+    final first = DateTime(month.year, month.month, 1);
+    final weekday = first.weekday % 7; // Sun=0
+    final start = first.subtract(Duration(days: weekday));
+    return List.generate(42, (i) => DateTime(start.year, start.month, start.day + i));
+  }
+
+  Future<void> _showCompanySearchDialog(DateTime day) async {
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${day.year}-${day.month}-${day.day} 일정/업체 검색'),
+        content: SizedBox(
+          width: 440,
+          height: 340,
+          child: Column(
+            children: [
+              const TextField(
+                decoration: InputDecoration(
+                  labelText: '업체명 검색',
+                  prefixIcon: Icon(Icons.search),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Expanded(
+                child: Center(
+                  child: Text(
+                    '※ 업체 정보 검색 및 연동은\n[관리] 페이지에서 연결될 예정입니다.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.grey, fontSize: 13),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기')),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final cells = _buildMonthCells(_currentMonth);
+    final weeks = <List<DateTime>>[];
+    for (int i = 0; i < cells.length; i += 7) {
+      weeks.add(cells.sublist(i, i + 7));
+    }
+
+    final cellHeight = _isEditingSchedule ? 130.0 : 85.0;
+
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -490,15 +511,29 @@ class ProjectScheduleTabContent extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  OutlinedButton(onPressed: () {}, child: const Text('보기 설정')),
-                  const SizedBox(width: 8),
-                  const Text('단축키 9'),
+                  IconButton(icon: const Icon(Icons.chevron_left), onPressed: _prevMonth),
+                  Text(
+                    '${_currentMonth.year}년 ${_currentMonth.month.toString().padLeft(2, '0')}월',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  IconButton(icon: const Icon(Icons.chevron_right), onPressed: _nextMonth),
                 ],
               ),
-              const Text('‹  일정  ›', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               Row(
                 children: [
-                  OutlinedButton(onPressed: () {}, child: const Text('날짜 이동')),
+                  OutlinedButton(
+                    onPressed: () {
+                      setState(() {
+                        _isEditingSchedule = !_isEditingSchedule;
+                      });
+                    },
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: _isEditingSchedule ? const Color(0xFFDCEEFF) : Colors.white,
+                      foregroundColor: Colors.black,
+                      side: const BorderSide(color: Color(0xFFDCEEFF)),
+                    ),
+                    child: Text(_isEditingSchedule ? '일정수정 완료' : '일정수정'),
+                  ),
                   const SizedBox(width: 8),
                   OutlinedButton(onPressed: () {}, child: const Text('PDF 인쇄')),
                   const SizedBox(width: 8),
@@ -524,12 +559,42 @@ class ProjectScheduleTabContent extends StatelessWidget {
                         ))
                     .toList(),
               ),
-              TableRow(
-                children: List.generate(7, (i) => Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Text('10/${11 + i}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
-                )),
-              ),
+              for (final week in weeks)
+                TableRow(
+                  children: week.map((day) {
+                    final isCurrentMonth = day.month == _currentMonth.month;
+                    return InkWell(
+                      onTap: _isEditingSchedule ? () => _showCompanySearchDialog(day) : null,
+                      child: Container(
+                        height: cellHeight,
+                        padding: const EdgeInsets.all(6),
+                        color: isCurrentMonth ? Colors.white : Colors.grey[50],
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  '${day.day}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: isCurrentMonth
+                                        ? (day.weekday == 7 ? Colors.red : (day.weekday == 6 ? Colors.blue : Colors.black87))
+                                        : Colors.black38,
+                                  ),
+                                ),
+                                if (_isEditingSchedule)
+                                  const Icon(Icons.search, size: 14, color: Colors.blue),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
             ],
           ),
         ],
