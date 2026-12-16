@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/widget/web_list_scaffold.dart';
 import 'package:hoho/widget/web_common_button.dart';
+import 'package:hoho/widget/list/responsive_grid.dart';
 import 'vendor_register_screen_web.dart';
 
 class VendorListScreenWeb extends StatefulWidget {
@@ -20,6 +21,7 @@ class _VendorListScreenWebState extends State<VendorListScreenWeb> {
   String _query = '';
   bool _isRegistering = false;
   String? _editingVendorId;
+  final Set<String> _selectedDocs = {};
 
   String s(dynamic v) => (v ?? '').toString();
 
@@ -61,6 +63,16 @@ class _VendorListScreenWebState extends State<VendorListScreenWeb> {
     ].any((v) => v.toLowerCase().contains(q));
   }
 
+  void _toggleSelection(String docId, bool selected) {
+    setState(() {
+      if (selected) {
+        _selectedDocs.add(docId);
+      } else {
+        _selectedDocs.remove(docId);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isRegistering || _editingVendorId != null) {
@@ -74,6 +86,7 @@ class _VendorListScreenWebState extends State<VendorListScreenWeb> {
     }
 
     return WebListScaffold(
+      fitColumns: true,
       limit: _limit,
       onLimitChanged: (v) => setState(() => _limit = v),
       searchHint: '업체명/담당자/카테고리/매니저 검색',
@@ -111,45 +124,63 @@ class _VendorListScreenWebState extends State<VendorListScreenWeb> {
             return const Center(child: Text('등록된 업체가 없습니다.'));
           }
 
-          return DataTable(
-            headingRowColor: WidgetStateProperty.resolveWith((_) => const Color(0xFFDCEEFF)),
-            columns: const [
-              DataColumn(label: Text('번호')),
-              DataColumn(label: Text('카테고리')),
-              DataColumn(label: Text('업체명')),
-              DataColumn(label: Text('담당자')),
-              DataColumn(label: Text('전화번호')),
-              DataColumn(label: Text('요청 매니저')),
-              DataColumn(label: Text('승인구분')),
-              DataColumn(label: Text('평가')),
-              DataColumn(label: Text('등록일')),
-              DataColumn(label: Text('관리')),
+          return ResponsiveGrid(
+            onDetail: (row) => setState(() => _editingVendorId = row['id'] as String),
+            selected: _selectedDocs,
+            onSelect: _toggleSelection,
+            columnWidths: const {
+              '번호': 52,
+              '카테고리': 100,
+              '업체명': 130,
+              '담당자': 90,
+              '전화번호': 130,
+              '요청 매니저': 100,
+              '승인구분': 80,
+              '평가': 60,
+              '등록일': 138,
+            },
+            priority: const [
+              '업체명',
+              '카테고리',
+              '전화번호',
+              '담당자',
+              '요청 매니저',
+              '승인구분',
+              '평가',
+              '번호',
+              '등록일',
             ],
-            rows: List.generate(docs.length, (index) {
+            actionWidth: 80,
+            actions: (id) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                WebCommonButton.pill(
+                  text: '수정',
+                  onPressed: () => setState(() => _editingVendorId = id),
+                  type: WebButtonType.edit,
+                  minWidth: 56,
+                  height: 28,
+                ),
+              ],
+            ),
+            entries: List.generate(docs.length, (index) {
               final doc = docs[index];
               final data = doc.data() as Map<String, dynamic>;
 
-              return DataRow(
-                cells: [
-                  DataCell(Text('${docs.length - index}')),
-                  DataCell(Text(s(data['category']))),
-                  DataCell(Text(s(data['vendorName']))),
-                  DataCell(Text(s(data['name']))),
-                  DataCell(Text(s(data['phone']))),
-                  DataCell(Text(s(data['managerName']))),
-                  DataCell(Text(s(data['status']))),
-                  DataCell(Text('${data['rating'] ?? 0}점')),
-                  DataCell(Text(formatDate(data['createdAt']))),
-                  DataCell(
-                    WebCommonButton.pill(
-                      text: '수정',
-                      onPressed: () => setState(() => _editingVendorId = doc.id),
-                      type: WebButtonType.edit,
-                      minWidth: 56,
-                      height: 28,
-                    ),
-                  ),
-                ],
+              return (
+                id: doc.id,
+                data: {...data, 'id': doc.id},
+                values: <String, String>{
+                  '번호': (docs.length - index).toString(),
+                  '카테고리': s(data['category']),
+                  '업체명': s(data['vendorName']),
+                  '담당자': s(data['name']),
+                  '전화번호': s(data['phone']),
+                  '요청 매니저': s(data['managerName']),
+                  '승인구분': s(data['status']),
+                  '평가': '${data['rating'] ?? 0}점',
+                  '등록일': formatDate(data['createdAt']),
+                }
               );
             }),
           );
