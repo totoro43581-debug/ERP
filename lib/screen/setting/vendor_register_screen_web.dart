@@ -85,6 +85,9 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
         final data = doc.data()!;
         setState(() {
           _selectedCategory = (data['category'] ?? '철거').toString();
+          if (!_categories.contains(_selectedCategory)) {
+            _categories.add(_selectedCategory);
+          }
           _vendorNameController.text = (data['vendorName'] ?? '').toString();
           _nameController.text = (data['name'] ?? '').toString();
           _bankName = (data['bankName'] ?? '국민은행').toString();
@@ -101,6 +104,35 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
       }
     } catch (_) {}
     if (mounted) setState(() => _loadingEdit = false);
+  }
+
+  Future<void> _showAddCategoryDialog() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('새 카테고리 추가'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(labelText: '카테고리 이름', border: OutlineInputBorder()),
+          autofocus: true,
+          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('추가')),
+        ],
+      ),
+    );
+
+    if (name != null && name.isNotEmpty) {
+      setState(() {
+        if (!_categories.contains(name)) {
+          _categories.add(name);
+        }
+        _selectedCategory = name;
+      });
+    }
   }
 
   Future<void> _save() async {
@@ -211,21 +243,29 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
                 const Divider(height: 1),
                 const SizedBox(height: 20),
 
-                // 카테고리
+                // 카테고리 + 추가 버튼
                 _sectionRow(
                   '카테고리',
                   Wrap(
                     spacing: 10,
                     runSpacing: 10,
-                    children: _categories.map((cat) {
-                      final selected = _selectedCategory == cat;
-                      return ChoiceChip(
-                        label: Text(cat),
-                        selected: selected,
-                        selectedColor: const Color(0xFFDCEEFF),
-                        onSelected: (_) => setState(() => _selectedCategory = cat),
-                      );
-                    }).toList(),
+                    children: [
+                      ..._categories.map((cat) {
+                        final selected = _selectedCategory == cat;
+                        return ChoiceChip(
+                          label: Text(cat),
+                          selected: selected,
+                          selectedColor: const Color(0xFFDCEEFF),
+                          onSelected: (_) => setState(() => _selectedCategory = cat),
+                        );
+                      }),
+                      ActionChip(
+                        avatar: const Icon(Icons.add, size: 16, color: Colors.blue),
+                        label: const Text('카테고리 추가', style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
+                        backgroundColor: const Color(0xFFF0F6FF),
+                        onPressed: _showAddCategoryDialog,
+                      ),
+                    ],
                   ),
                 ),
                 const Divider(height: 1),

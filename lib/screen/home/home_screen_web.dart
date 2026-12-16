@@ -63,6 +63,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   int? _popupIndex;
   String _userName = '사용자';
   bool _isAdmin = false;
+  int _managementResetKey = 0;
 
   String _receptionSubScreen = 'list';
   String? _selectedReceptionId;
@@ -361,6 +362,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         _projectSubScreen = 'list';
         _selectedProjectId = null;
         _selectedProjectData = null;
+      } else if (index == 7) {
+        _managementResetKey++;
       }
     });
     _saveWorkingState();
@@ -656,6 +659,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
       case 7:
         return ManagementScreenWeb(
+          key: ValueKey(_managementResetKey),
           onOpenUsers: () => _leaveEstimate(() => _onPopupTap(98)),
           onOpenRecycleBin: () => _leaveEstimate(() => _onPopupTap(97)),
           onHolidaySync: _runHolidaySync,
