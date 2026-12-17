@@ -64,6 +64,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   String _userName = '사용자';
   bool _isAdmin = false;
   int _managementResetKey = 0;
+  bool _isCustomerFolderExpanded = true;
 
   String _receptionSubScreen = 'list';
   String? _selectedReceptionId;
@@ -218,6 +219,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       Icons.admin_panel_settings_outlined,
     ];
 
+    final isCustomerActive = _selectedIndex == 0 || _selectedIndex == 1;
+
     return Container(
       width: 200,
       decoration: const BoxDecoration(
@@ -227,7 +230,98 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       child: ListView(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         children: [
-          for (int i = 0; i < _menuItems.length; i++) ...[
+          // 📁 고객 영업 폴더 (접수 + 상담)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                InkWell(
+                  onTap: () => setState(() => _isCustomerFolderExpanded = !_isCustomerFolderExpanded),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: isCustomerActive && !_isCustomerFolderExpanded
+                          ? const Color(0xFFDCEEFF)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.folder_shared_outlined, size: 18, color: Colors.black54),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text(
+                            '고객 영업',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          _isCustomerFolderExpanded ? Icons.expand_less : Icons.expand_more,
+                          size: 16,
+                          color: Colors.black45,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_isCustomerFolderExpanded) ...[
+                  for (int i = 0; i <= 1; i++) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
+                      child: InkWell(
+                        onTap: () => _leaveEstimate(() => _onMenuTap(i)),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          height: 38,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: (_popupIndex == null) && _selectedIndex == i
+                                ? const Color(0xFFDCEEFF)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                icons[i],
+                                size: 16,
+                                color: (_popupIndex == null) && _selectedIndex == i
+                                    ? Colors.black
+                                    : Colors.black54,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                _menuItems[i],
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: (_popupIndex == null) && _selectedIndex == i
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                                  color: (_popupIndex == null) && _selectedIndex == i
+                                      ? Colors.black
+                                      : Colors.black87,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+
+          // 나머지 상위 메뉴들 (2 ~ 7)
+          for (int i = 2; i < _menuItems.length; i++) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: InkWell(
