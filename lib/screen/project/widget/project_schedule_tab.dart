@@ -18,6 +18,21 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
   bool _isEditingSchedule = false;
   final List<Map<String, dynamic>> _scheduleList = [];
 
+  // 서로 다른 일정을 한눈에 구분할 수 있는 선명한 색상 팔레트
+  final List<Color> _palette = const [
+    Color(0xFF2563EB), // 파란색
+    Color(0xFF16A34A), // 초록색
+    Color(0xFF9333EA), // 보라색
+    Color(0xFFEA580C), // 주황색
+    Color(0xFF0D9488), // 틸(청록)
+    Color(0xFFDB2777), // 핑크색
+    Color(0xFF4F46E5), // 인디고
+  ];
+
+  Color _getColorForIndex(int index) {
+    return _palette[index % _palette.length];
+  }
+
   @override
   void initState() {
     super.initState();
@@ -208,7 +223,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                               Navigator.pop(ctx);
                               setState(() {
                                 final startStr = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-                                final endStr = startStr; // 기본 1일 일정 (버튼으로 연장 가능)
+                                final endStr = startStr; // 기본 1일 일정
 
                                 _scheduleList.add({
                                   'category': cat,
@@ -334,7 +349,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                '💡 날짜를 클릭하여 공정을 등록하고, 일정 바의 [+] [-] 버튼을 눌러 기간(일정 범위)을 정확하게 연장하거나 단축하세요.',
+                '💡 날짜를 클릭하여 공정을 등록하고, 일정 바의 [+] [-] 버튼을 눌러 기간을 정확하게 연장하거나 단축하세요.',
                 style: TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w600),
               ),
             ),
@@ -426,6 +441,9 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                                       borderRadius = BorderRadius.zero;
                                     }
 
+                                    // 일정 항목별 고유 색상 적용 (색상 팔레트 순환)
+                                    final barColor = _getColorForIndex(index);
+
                                     return Container(
                                       margin: EdgeInsets.zero,
                                       child: Padding(
@@ -436,11 +454,11 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                                             width: double.infinity,
                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
                                             decoration: BoxDecoration(
-                                              color: hasVendor ? const Color(0xFFDCEEFF) : const Color(0xFFFEF3C7),
+                                              color: barColor.withValues(alpha: 0.12),
                                               borderRadius: borderRadius,
                                               border: Border.all(
-                                                color: hasVendor ? const Color(0xFF2563EB) : const Color(0xFFD97706),
-                                                width: 1.0,
+                                                color: barColor,
+                                                width: 1.2,
                                               ),
                                             ),
                                             child: Row(
@@ -448,18 +466,16 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                                               children: [
                                                 Expanded(
                                                   child: Text(
-                                                    isStart || isSingle
-                                                        ? (hasVendor ? '${item['category']} ($vendorName)' : '${item['category']} (업체선택)')
-                                                        : ' ',
+                                                    hasVendor ? '${item['category']} ($vendorName)' : '${item['category']} (업체선택)',
                                                     overflow: TextOverflow.ellipsis,
                                                     style: TextStyle(
                                                       fontSize: 11,
                                                       fontWeight: FontWeight.bold,
-                                                      color: hasVendor ? const Color(0xFF1E3A8A) : const Color(0xFF92400E),
+                                                      color: barColor,
                                                     ),
                                                   ),
                                                 ),
-                                                if (_isEditingSchedule && (isStart || isSingle))
+                                                if (_isEditingSchedule)
                                                   Row(
                                                     mainAxisSize: MainAxisSize.min,
                                                     children: [
@@ -474,7 +490,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                                                             }
                                                           });
                                                         },
-                                                        child: const Icon(Icons.remove_circle_outline, size: 14, color: Colors.blueGrey),
+                                                        child: Icon(Icons.remove_circle_outline, size: 14, color: barColor),
                                                       ),
                                                       const SizedBox(width: 4),
                                                       InkWell(
@@ -486,7 +502,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                                                             _saveAssignments();
                                                           });
                                                         },
-                                                        child: const Icon(Icons.add_circle_outline, size: 14, color: Colors.blue),
+                                                        child: Icon(Icons.add_circle_outline, size: 14, color: barColor),
                                                       ),
                                                     ],
                                                   ),
