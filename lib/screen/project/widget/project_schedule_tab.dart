@@ -428,13 +428,6 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                                     }
 
                                     EdgeInsets margin = EdgeInsets.zero;
-                                    if (isStart && !isSingle) {
-                                      margin = const EdgeInsets.only(right: -6);
-                                    } else if (!isStart && !isEnd) {
-                                      margin = const EdgeInsets.symmetric(horizontal: -6);
-                                    } else if (isEnd && !isSingle) {
-                                      margin = const EdgeInsets.only(left: -6);
-                                    }
 
                                     return GestureDetector(
                                       onHorizontalDragUpdate: _isEditingSchedule

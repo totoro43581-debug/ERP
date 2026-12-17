@@ -242,43 +242,49 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                InkWell(
-                  onTap: () => setState(() {
-                    _isCustomerDashboard = true;
-                    _selectedIndex = 0;
-                    _isCustomerFolderExpanded = !_isCustomerFolderExpanded;
-                  }),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: _isCustomerDashboard && (_selectedIndex == 0 || _selectedIndex == 1)
-                          ? const Color(0xFFDCEEFF)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.folder_shared_outlined, size: 18, color: Colors.black54),
-                        const SizedBox(width: 10),
-                        const Expanded(
-                          child: Text(
-                            '고객 영업',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black87,
+                Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: _isCustomerDashboard && (_selectedIndex == 0 || _selectedIndex == 1)
+                        ? const Color(0xFFDCEEFF)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.folder_shared_outlined, size: 18, color: Colors.black54),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => setState(() {
+                            _isCustomerDashboard = true;
+                            _selectedIndex = 0;
+                          }),
+                          child: const Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '고객 영업',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.black87,
+                              ),
                             ),
                           ),
                         ),
-                        Icon(
+                      ),
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        icon: Icon(
                           _isCustomerFolderExpanded ? Icons.expand_less : Icons.expand_more,
                           size: 16,
                           color: Colors.black45,
                         ),
-                      ],
-                    ),
+                        onPressed: () => setState(() => _isCustomerFolderExpanded = !_isCustomerFolderExpanded),
+                      ),
+                    ],
                   ),
                 ),
                 if (_isCustomerFolderExpanded) ...[
@@ -384,43 +390,49 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                InkWell(
-                  onTap: () => setState(() {
-                    _selectedIndex = 7;
-                    _managementSubScreen = 'dashboard';
-                    _isManagementFolderExpanded = !_isManagementFolderExpanded;
-                  }),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: _selectedIndex == 7 && _managementSubScreen == 'dashboard'
-                          ? const Color(0xFFDCEEFF)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.admin_panel_settings_outlined, size: 18, color: Colors.black54),
-                        const SizedBox(width: 10),
-                        const Expanded(
-                          child: Text(
-                            '관리',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black87,
+                Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: _selectedIndex == 7 && _managementSubScreen == 'dashboard'
+                        ? const Color(0xFFDCEEFF)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.admin_panel_settings_outlined, size: 18, color: Colors.black54),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => setState(() {
+                            _selectedIndex = 7;
+                            _managementSubScreen = 'dashboard';
+                          }),
+                          child: const Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '관리',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.black87,
+                              ),
                             ),
                           ),
                         ),
-                        Icon(
+                      ),
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        icon: Icon(
                           _isManagementFolderExpanded ? Icons.expand_less : Icons.expand_more,
                           size: 16,
                           color: Colors.black45,
                         ),
-                      ],
-                    ),
+                        onPressed: () => setState(() => _isManagementFolderExpanded = !_isManagementFolderExpanded),
+                      ),
+                    ],
                   ),
                 ),
                 if (_isManagementFolderExpanded) ...[
