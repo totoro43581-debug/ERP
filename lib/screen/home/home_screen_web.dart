@@ -22,6 +22,7 @@ import 'package:hoho/screen/consultation/consultation_list_screen_web.dart';
 import 'package:hoho/screen/setting/user_list_screen_web.dart';
 import 'package:hoho/screen/setting/user_edit_screen_web.dart';
 import 'package:hoho/screen/setting/management_screen_web.dart';
+import 'package:hoho/screen/setting/vendor_list_screen_web.dart';
 
 // 휴지통
 import 'package:hoho/screen/common/recycle_bin_screen_web.dart';
@@ -65,6 +66,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   bool _isAdmin = false;
   int _managementResetKey = 0;
   bool _isCustomerFolderExpanded = true;
+  bool _isManagementFolderExpanded = true;
+  String _managementSubScreen = 'dashboard';
 
   String _receptionSubScreen = 'list';
   String? _selectedReceptionId;
@@ -220,6 +223,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     ];
 
     final isCustomerActive = _selectedIndex == 0 || _selectedIndex == 1;
+    final isManagementActive = _selectedIndex == 7;
 
     return Container(
       width: 200,
@@ -320,8 +324,8 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
             ),
           ),
 
-          // 나머지 상위 메뉴들 (2 ~ 7)
-          for (int i = 2; i < _menuItems.length; i++) ...[
+          // 나머지 상위 메뉴들 (2 ~ 6)
+          for (int i = 2; i <= 6; i++) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: InkWell(
@@ -364,6 +368,193 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               ),
             ),
           ],
+
+          // 📁 관리 폴더 (대시보드 + 업체 + 이용자 + 공휴일 + 휴지통)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                InkWell(
+                  onTap: () => setState(() {
+                    _isManagementFolderExpanded = !_isManagementFolderExpanded;
+                    if (_isManagementFolderExpanded) {
+                      _selectedIndex = 7;
+                      _managementSubScreen = 'dashboard';
+                    }
+                  }),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: isManagementActive && !_isManagementFolderExpanded
+                          ? const Color(0xFFDCEEFF)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.admin_panel_settings_outlined, size: 18, color: Colors.black54),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text(
+                            '관리',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          _isManagementFolderExpanded ? Icons.expand_less : Icons.expand_more,
+                          size: 16,
+                          color: Colors.black45,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_isManagementFolderExpanded) ...[
+                  // 대시보드
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
+                    child: InkWell(
+                      onTap: () => setState(() {
+                        _selectedIndex = 7;
+                        _managementSubScreen = 'dashboard';
+                      }),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: _selectedIndex == 7 && _managementSubScreen == 'dashboard'
+                              ? const Color(0xFFDCEEFF)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.dashboard_outlined, size: 16, color: Colors.black54),
+                            SizedBox(width: 10),
+                            Text('대시보드', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  // 업체 관리
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
+                    child: InkWell(
+                      onTap: () => setState(() {
+                        _selectedIndex = 7;
+                        _managementSubScreen = 'vendors';
+                      }),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: _selectedIndex == 7 && _managementSubScreen == 'vendors'
+                              ? const Color(0xFFDCEEFF)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.business_outlined, size: 16, color: Colors.black54),
+                            SizedBox(width: 10),
+                            Text('업체 관리', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  // 이용자 관리
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
+                    child: InkWell(
+                      onTap: () => setState(() {
+                        _selectedIndex = 7;
+                        _managementSubScreen = 'users';
+                      }),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: _selectedIndex == 7 && _managementSubScreen == 'users'
+                              ? const Color(0xFFDCEEFF)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.people_outline, size: 16, color: Colors.black54),
+                            SizedBox(width: 10),
+                            Text('이용자 관리', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  // 공휴일 동기화
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
+                    child: InkWell(
+                      onTap: () => _runHolidaySync(),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.event_available_outlined, size: 16, color: Colors.black54),
+                            SizedBox(width: 10),
+                            Text('공휴일 동기화', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  // 휴지통 관리
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
+                    child: InkWell(
+                      onTap: () => setState(() {
+                        _selectedIndex = 7;
+                        _managementSubScreen = 'recycleBin';
+                      }),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: _selectedIndex == 7 && _managementSubScreen == 'recycleBin'
+                              ? const Color(0xFFDCEEFF)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.delete_outline, size: 16, color: Colors.black54),
+                            SizedBox(width: 10),
+                            Text('휴지통 관리', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -458,6 +649,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         _selectedProjectData = null;
       } else if (index == 7) {
         _managementResetKey++;
+        _managementSubScreen = 'dashboard';
       }
     });
     _saveWorkingState();
@@ -752,10 +944,31 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         );
 
       case 7:
+        if (_managementSubScreen == 'vendors') {
+          return VendorListScreenWeb(
+            onBack: () => setState(() => _managementSubScreen = 'dashboard'),
+          );
+        } else if (_managementSubScreen == 'users') {
+          return UserListScreenWeb(
+            onBack: () => setState(() => _managementSubScreen = 'dashboard'),
+            onEditTap: (userId) {
+              setState(() {
+                _selectedUserId = userId;
+                _userSubScreen = 'edit';
+                _onPopupTap(98);
+              });
+            },
+          );
+        } else if (_managementSubScreen == 'recycleBin') {
+          return RecycleBinScreenWeb(
+            onBack: () => setState(() => _managementSubScreen = 'dashboard'),
+          );
+        }
         return ManagementScreenWeb(
           key: ValueKey(_managementResetKey),
-          onOpenUsers: () => _leaveEstimate(() => _onPopupTap(98)),
-          onOpenRecycleBin: () => _leaveEstimate(() => _onPopupTap(97)),
+          onOpenVendors: () => setState(() => _managementSubScreen = 'vendors'),
+          onOpenUsers: () => setState(() => _managementSubScreen = 'users'),
+          onOpenRecycleBin: () => setState(() => _managementSubScreen = 'recycleBin'),
           onHolidaySync: _runHolidaySync,
         );
 
