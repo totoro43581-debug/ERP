@@ -1,0 +1,519 @@
+import 'package:flutter/material.dart';
+import 'package:hoho/service/erp_store.dart';
+
+class ProjectScheduleTabContent extends StatefulWidget {
+  final Map<String, dynamic> projectData;
+
+  const ProjectScheduleTabContent({
+    super.key,
+    required this.projectData,
+  });
+
+  @override
+  State<ProjectScheduleTabContent> createState() => _ProjectScheduleTabContentState();
+}
+
+class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
+  DateTime _currentMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  bool _isEditingSchedule = false;
+  final List<Map<String, dynamic>> _scheduleList = [];
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.projectData['scheduleList'] ?? widget.projectData['scheduleAssignments'];
+    if (existing is List) {
+      _scheduleList.addAll(existing.map((e) => Map<String, dynamic>.from(e)));
+    } else if (existing is Map) {
+      existing.forEach((k, v) {
+        if (v is List) {
+          for (final item in v) {
+            final m = Map<String, dynamic>.from(item);
+            m['startDate'] ??= k;
+            m['endDate'] ??= k;
+            _scheduleList.add(m);
+          }
+        }
+      });
+    }
+  }
+
+  void _saveAssignments() {
+    widget.projectData['scheduleList'] = _scheduleList;
+  }
+
+  void _prevMonth() {
+    setState(() {
+      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1, 1);
+    });
+  }
+
+  void _nextMonth() {
+    setState(() {
+      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1, 1);
+    });
+  }
+
+  List<DateTime> _buildMonthCells(DateTime month) {
+    final first = DateTime(month.year, month.month, 1);
+    final weekday = first.weekday % 7; // Sun=0
+    final start = first.subtract(Duration(days: weekday));
+    return List.generate(42, (i) => DateTime(start.year, start.month, start.day + i));
+  }
+
+  Future<void> _showVendorAssignmentDialog(Map<String, dynamic> item, int index) async {
+    List<Map<String, dynamic>> allVendors = [];
+    try {
+      final qs = await ErpStore.instance.collection('receptions').get();
+      allVendors = qs.docs
+          .map((d) => {'id': d.id, ...d.data()})
+          .where((d) => d['isVendor'] == true && d['isDeleted'] != true)
+          .toList();
+    } catch (_) {}
+
+    final category = item['category'] ?? '기타';
+    final matchedVendors = allVendors.where((v) => (v['category'] ?? '').toString() == category).toList();
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.business, color: Color(0xFF2563EB), size: 20),
+            const SizedBox(width: 8),
+            Text('$category 공정 업체 선택 및 관리', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: SizedBox(
+          width: 440,
+          height: 340,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('현재 지정된 업체: ${item['vendorName'] ?? '(업체 미지정)'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A))),
+              const SizedBox(height: 12),
+              const Text('해당 공정을 담당할 업체를 선택하세요', style: TextStyle(fontSize: 12, color: Colors.grey)),
+              const SizedBox(height: 8),
+              Expanded(
+                child: matchedVendors.isEmpty
+                    ? const Center(
+                        child: Text('등록된 협력 업체가 없습니다.\n[관리 > 업체 관리]에서 업체를 먼저 등록해주세요.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
+                      )
+                    : ListView.builder(
+                        itemCount: matchedVendors.length,
+                        itemBuilder: (context, vIndex) {
+                          final v = matchedVendors[vIndex];
+                          final isCurrent = v['vendorName'] == item['vendorName'];
+                          return ListTile(
+                            dense: true,
+                            title: Text(v['vendorName'] ?? '', style: TextStyle(fontWeight: FontWeight.bold, color: isCurrent ? const Color(0xFF2563EB) : Colors.black87)),
+                            subtitle: Text('담당자: ${v['name'] ?? ''} | 연락처: ${v['phone'] ?? ''}'),
+                            trailing: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: isCurrent ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(60, 28),
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                              ),
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                setState(() {
+                                  _scheduleList[index] = {
+                                    ...item,
+                                    'vendorName': v['vendorName'] ?? '',
+                                    'name': v['name'] ?? '',
+                                    'phone': v['phone'] ?? '',
+                                  };
+                                  _saveAssignments();
+                                });
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('$category 공정 담당 업체가 [${v['vendorName']}]로 변경되었습니다.')),
+                                );
+                              },
+                              child: Text(isCurrent ? '선택됨' : '선택', style: const TextStyle(fontSize: 12)),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            onPressed: () {
+              Navigator.pop(ctx);
+              setState(() {
+                _scheduleList.removeAt(index);
+                _saveAssignments();
+              });
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('일정이 삭제되었습니다.')),
+              );
+            },
+            child: const Text('일정 삭제'),
+          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: Colors.grey))),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showCategorySelectionDialog(DateTime day) async {
+    final allCategories = [
+      '철거', '목공', '목자재', '도배', '도배지', '바닥시공', '바닥재', '중문', '문/문틀', '문시공', '가구',
+      '타일시공', '타일자재', '도기', '설비', '도장', '필름', '전기', '전기자재', '시스템에어컨', '샷시', '샷시시공',
+      '보양', '동의서', '실리콘', '철물', '유리', '잡철', '방통', '가스', '줄눈', '파티션', '전체청소', '경량',
+      '돔천정', '보일러', '도어락', '자동문', '관리사무소', '기타', '직원', '큐비클', '누수'
+    ];
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.calendar_month, color: Color(0xFF2563EB), size: 20),
+            const SizedBox(width: 8),
+            Text('${day.month}월 ${day.day}일 공정 선택', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: SizedBox(
+          width: 520,
+          height: 400,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('배정할 공정(카테고리)을 선택하세요', style: TextStyle(fontSize: 13, color: Colors.black54, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFDCEEFF)),
+                  ),
+                  child: Scrollbar(
+                    thumbVisibility: true,
+                    child: SingleChildScrollView(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: allCategories.map((cat) {
+                          return InkWell(
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              setState(() {
+                                final startStr = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+                                final endDay = day.add(const Duration(days: 2)); // 기본 3일 간격
+                                final endStr = '${endDay.year}-${endDay.month.toString().padLeft(2, '0')}-${endDay.day.toString().padLeft(2, '0')}';
+
+                                _scheduleList.add({
+                                  'category': cat,
+                                  'vendorName': '(업체선택)',
+                                  'name': '-',
+                                  'phone': '-',
+                                  'startDate': startStr,
+                                  'endDate': endStr,
+                                });
+                                _saveAssignments();
+                              });
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('${day.month}월 ${day.day}일 $cat 공정이 등록되었습니다. (바를 드래그하여 기간을 조정하세요)')),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: const Color(0xFFCBD5E1)),
+                              ),
+                              child: Text(
+                                cat,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: Colors.grey))),
+        ],
+      ),
+    );
+  }
+
+  bool _isDayInRange(DateTime day, String? startStr, String? endStr) {
+    if (startStr == null || endStr == null) return false;
+    final s = DateTime.tryParse(startStr);
+    final e = DateTime.tryParse(endStr);
+    if (s == null || e == null) return false;
+
+    final dOnly = DateTime(day.year, day.month, day.day);
+    final sOnly = DateTime(s.year, s.month, s.day);
+    final eOnly = DateTime(e.year, e.month, e.day);
+    return !dOnly.isBefore(sOnly) && !dOnly.isAfter(eOnly);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cells = _buildMonthCells(_currentMonth);
+    final weeks = <List<DateTime>>[];
+    for (int i = 0; i < cells.length; i += 7) {
+      weeks.add(cells.sublist(i, i + 7));
+    }
+
+    final cellHeight = _isEditingSchedule ? 140.0 : 90.0;
+
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xffdceeff)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  IconButton(icon: const Icon(Icons.chevron_left), onPressed: _prevMonth),
+                  Text(
+                    '${_currentMonth.year}년 ${_currentMonth.month.toString().padLeft(2, '0')}월',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  IconButton(icon: const Icon(Icons.chevron_right), onPressed: _nextMonth),
+                ],
+              ),
+              Row(
+                children: [
+                  OutlinedButton(
+                    onPressed: () {
+                      setState(() {
+                        _isEditingSchedule = !_isEditingSchedule;
+                      });
+                    },
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: _isEditingSchedule ? const Color(0xFFDCEEFF) : Colors.white,
+                      foregroundColor: Colors.black,
+                      side: const BorderSide(color: Color(0xFFDCEEFF)),
+                    ),
+                    child: Text(_isEditingSchedule ? '일정수정 완료' : '일정수정'),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(onPressed: () {}, child: const Text('PDF 인쇄')),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xff1e293b), foregroundColor: Colors.white),
+                    onPressed: () {},
+                    child: const Text('안내문 인쇄'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (_isEditingSchedule)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                '💡 날짜를 클릭하여 공정을 등록하고, 등록된 일정 바의 양 끝을 드래그하거나 수정하여 기간을 자유롭게 조절하세요.',
+                style: TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w600),
+              ),
+            ),
+          const SizedBox(height: 12),
+          Table(
+            border: TableBorder.all(color: const Color(0xffdceeff)),
+            children: [
+              TableRow(
+                decoration: const BoxDecoration(color: Color(0xfff8fafc)),
+                children: ['일', '월', '화', '수', '목', '금', '토']
+                    .map((d) => Padding(
+                          padding: const EdgeInsets.all(8.0),
+                          child: Text(d, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold, color: d == '일' ? Colors.red : (d == '토' ? Colors.blue : Colors.black))),
+                        ))
+                    .toList(),
+              ),
+              for (final week in weeks)
+                TableRow(
+                  children: week.map((day) {
+                    final isCurrentMonth = day.month == _currentMonth.month;
+
+                    final matchingItems = <(int, Map<String, dynamic>)>[];
+                    for (int idx = 0; idx < _scheduleList.length; idx++) {
+                      final item = _scheduleList[idx];
+                      if (_isDayInRange(day, item['startDate'], item['endDate'])) {
+                        matchingItems.add((idx, item));
+                      }
+                    }
+
+                    return InkWell(
+                      onTap: _isEditingSchedule ? () => _showCategorySelectionDialog(day) : null,
+                      child: Container(
+                        height: cellHeight,
+                        padding: const EdgeInsets.all(6),
+                        color: isCurrentMonth ? Colors.white : Colors.grey[50],
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  '${day.day}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: isCurrentMonth
+                                        ? (day.weekday == 7 ? Colors.red : (day.weekday == 6 ? Colors.blue : Colors.black87))
+                                        : Colors.black38,
+                                  ),
+                                ),
+                                if (_isEditingSchedule)
+                                  const Icon(Icons.add_circle_outline, size: 14, color: Colors.blue),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            SizedBox(
+                              height: cellHeight - 35,
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: matchingItems.map((entry) {
+                                    final index = entry.$1;
+                                    final item = entry.$2;
+                                    final vendorName = item['vendorName'] ?? '';
+                                    final hasVendor = vendorName.isNotEmpty && vendorName != '(업체 미지정)' && vendorName != '(업체선택)';
+
+                                    final startStr = item['startDate'] ?? '';
+                                    final endStr = item['endDate'] ?? '';
+                                    final s = DateTime.tryParse(startStr) ?? day;
+                                    final e = DateTime.tryParse(endStr) ?? day;
+
+                                    final dOnly = DateTime(day.year, day.month, day.day);
+                                    final sOnly = DateTime(s.year, s.month, s.day);
+                                    final eOnly = DateTime(e.year, e.month, e.day);
+
+                                    final isStart = dOnly.isAtSameMomentAs(sOnly);
+                                    final isEnd = dOnly.isAtSameMomentAs(eOnly);
+                                    final isSingle = isStart && isEnd;
+
+                                    BorderRadius borderRadius;
+                                    if (isSingle) {
+                                      borderRadius = BorderRadius.circular(6);
+                                    } else if (isStart) {
+                                      borderRadius = const BorderRadius.horizontal(left: Radius.circular(6), right: Radius.zero);
+                                    } else if (isEnd) {
+                                      borderRadius = const BorderRadius.horizontal(left: Radius.zero, right: Radius.circular(6));
+                                    } else {
+                                      borderRadius = BorderRadius.zero;
+                                    }
+
+                                    EdgeInsets margin = EdgeInsets.zero;
+                                    if (isStart && !isSingle) {
+                                      margin = const EdgeInsets.only(right: -6);
+                                    } else if (!isStart && !isEnd) {
+                                      margin = const EdgeInsets.symmetric(horizontal: -6);
+                                    } else if (isEnd && !isSingle) {
+                                      margin = const EdgeInsets.only(left: -6);
+                                    }
+
+                                    return GestureDetector(
+                                      onHorizontalDragUpdate: _isEditingSchedule
+                                          ? (details) {
+                                              setState(() {
+                                                if (details.delta.dx > 2) {
+                                                  // 드래그 우측: 종료일 연장 (+1일)
+                                                  final curEnd = DateTime.tryParse(item['endDate'] ?? endStr) ?? e;
+                                                  final nextEnd = curEnd.add(const Duration(days: 1));
+                                                  item['endDate'] = '${nextEnd.year}-${nextEnd.month.toString().padLeft(2, '0')}-${nextEnd.day.toString().padLeft(2, '0')}';
+                                                  _saveAssignments();
+                                                } else if (details.delta.dx < -2) {
+                                                  // 드래그 좌측: 종료일 단축 (-1일)
+                                                  final curEnd = DateTime.tryParse(item['endDate'] ?? endStr) ?? e;
+                                                  if (curEnd.isAfter(s)) {
+                                                    final prevEnd = curEnd.subtract(const Duration(days: 1));
+                                                    item['endDate'] = '${prevEnd.year}-${prevEnd.month.toString().padLeft(2, '0')}-${prevEnd.day.toString().padLeft(2, '0')}';
+                                                    _saveAssignments();
+                                                  }
+                                                }
+                                              });
+                                            }
+                                          : null,
+                                      child: Container(
+                                        margin: margin,
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(bottom: 3),
+                                          child: InkWell(
+                                            onTap: () => _showVendorAssignmentDialog(item, index),
+                                            child: Container(
+                                              width: double.infinity,
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                                              decoration: BoxDecoration(
+                                                color: hasVendor ? const Color(0xFFDCEEFF) : const Color(0xFFFEF3C7),
+                                                borderRadius: borderRadius,
+                                                border: Border.all(
+                                                  color: hasVendor ? const Color(0xFF2563EB) : const Color(0xFFD97706),
+                                                  width: 1.0,
+                                                ),
+                                              ),
+                                              child: Row(
+                                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      isStart || isSingle
+                                                          ? (hasVendor ? '${item['category']} ($vendorName)' : '${item['category']} (업체선택)')
+                                                          : ' ',
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontSize: 11,
+                                                        fontWeight: FontWeight.bold,
+                                                        color: hasVendor ? const Color(0xFF1E3A8A) : const Color(0xFF92400E),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  if (_isEditingSchedule && (isStart || isSingle))
+                                                    const Icon(Icons.drag_handle, size: 12, color: Colors.black38),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
