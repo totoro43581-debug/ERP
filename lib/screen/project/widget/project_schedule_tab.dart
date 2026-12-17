@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'dart:ui' as ui;
+import 'dart:html' as html;
+import 'package:flutter/rendering.dart';
 import 'package:hoho/service/erp_store.dart';
 
 class ProjectScheduleTabContent extends StatefulWidget {
@@ -17,8 +20,11 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
   DateTime _currentMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
   bool _isEditingSchedule = false;
   final List<Map<String, dynamic>> _scheduleList = [];
+  final GlobalKey _calendarKey = GlobalKey();
 
-  // 일정 항목별 고유 색상 팔레트
+  // 3-tier local memory cache to guarantee zero schedule loss across navigation
+  static final Map<String, List<Map<String, dynamic>>> _localScheduleCache = {};
+
   final List<Color> _palette = const [
     Color(0xFF2563EB), // 파란색
     Color(0xFF16A34A), // 초록색
@@ -36,25 +42,145 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
   @override
   void initState() {
     super.initState();
-    final existing = widget.projectData['scheduleList'] ?? widget.projectData['scheduleAssignments'];
-    if (existing is List) {
-      _scheduleList.addAll(existing.map((e) => Map<String, dynamic>.from(e)));
-    } else if (existing is Map) {
-      existing.forEach((k, v) {
-        if (v is List) {
-          for (final item in v) {
-            final m = Map<String, dynamic>.from(item);
-            m['startDate'] ??= k;
-            m['endDate'] ??= k;
-            _scheduleList.add(m);
+    final docId = widget.projectData['id'] ?? widget.projectData['docId'] ?? widget.projectData['receptionId'] ?? widget.projectData['documentId'];
+
+    // 1. Check local static cache first (instant & reliable)
+    if (docId != null && _localScheduleCache.containsKey(docId.toString())) {
+      _scheduleList.addAll(_localScheduleCache[docId.toString()]!.map((e) => Map<String, dynamic>.from(e)));
+    } else {
+      // 2. Check widget.projectData
+      final existing = widget.projectData['scheduleList'] ?? widget.projectData['scheduleAssignments'];
+      if (existing is List) {
+        _scheduleList.addAll(existing.map((e) => Map<String, dynamic>.from(e)));
+      } else if (existing is Map) {
+        existing.forEach((k, v) {
+          if (v is List) {
+            for (final item in v) {
+              final m = Map<String, dynamic>.from(item);
+              m['startDate'] ??= k;
+              m['endDate'] ??= k;
+              _scheduleList.add(m);
+            }
+          }
+        });
+      }
+      if (docId != null && _scheduleList.isNotEmpty) {
+        _localScheduleCache[docId.toString()] = List.from(_scheduleList.map((e) => Map<String, dynamic>.from(e)));
+      }
+    }
+
+    // 3. Background sync from Supabase
+    _loadSchedule();
+  }
+
+  Future<void> _loadSchedule() async {
+    final docId = widget.projectData['id'] ?? widget.projectData['docId'] ?? widget.projectData['receptionId'] ?? widget.projectData['documentId'];
+    if (docId != null) {
+      try {
+        final doc = await ErpStore.instance.collection('receptions').doc(docId.toString()).get();
+        if (doc.exists && doc.data()?['scheduleList'] is List) {
+          final list = doc.data()?['scheduleList'] as List;
+          if (list.isNotEmpty) {
+            if (!mounted) return;
+            setState(() {
+              _scheduleList.clear();
+              _scheduleList.addAll(list.map((e) => Map<String, dynamic>.from(e)));
+              widget.projectData['scheduleList'] = _scheduleList;
+              _localScheduleCache[docId.toString()] = List.from(_scheduleList.map((e) => Map<String, dynamic>.from(e)));
+            });
+            return;
           }
         }
-      });
+      } catch (_) {}
     }
   }
 
-  void _saveAssignments() {
+  Map<String, dynamic> _sanitizeForJson(Map<String, dynamic> data) {
+    final Map<String, dynamic> result = {};
+    data.forEach((key, value) {
+      if (value is DateTime) {
+        result[key] = value.toIso8601String();
+      } else if (value is Map) {
+        result[key] = _sanitizeForJson(Map<String, dynamic>.from(value));
+      } else if (value is List) {
+        result[key] = value.map((e) {
+          if (e is DateTime) return e.toIso8601String();
+          if (e is Map) return _sanitizeForJson(Map<String, dynamic>.from(e));
+          return e;
+        }).toList();
+      } else {
+        result[key] = value;
+      }
+    });
+    return result;
+  }
+
+  Future<void> _saveAssignments() async {
     widget.projectData['scheduleList'] = _scheduleList;
+    final docId = widget.projectData['id'] ?? widget.projectData['docId'] ?? widget.projectData['receptionId'] ?? widget.projectData['documentId'];
+    if (docId != null) {
+      // Save to local static cache immediately
+      _localScheduleCache[docId.toString()] = List.from(_scheduleList.map((e) => Map<String, dynamic>.from(e)));
+
+      try {
+        final docRef = ErpStore.instance.collection('receptions').doc(docId.toString());
+        final currentDoc = await docRef.get();
+        final Map<String, dynamic> currentData = currentDoc.exists && currentDoc.data() != null
+            ? Map<String, dynamic>.from(currentDoc.data()!)
+            : {};
+
+        final Map<String, dynamic> fullData = {
+          ...currentData,
+          ...widget.projectData.map((k, v) => MapEntry(k.toString(), v)),
+          'scheduleList': _scheduleList,
+          'updatedAt': ErpStore.serverTime,
+        };
+
+        final sanitized = _sanitizeForJson(fullData);
+        await docRef.update(sanitized);
+      } catch (e) {
+        try {
+          final docRef = ErpStore.instance.collection('receptions').doc(docId.toString());
+          await docRef.update({
+            'scheduleList': _scheduleList,
+          });
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<void> _exportCalendarAsImage() async {
+    try {
+      final boundary = _calendarKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('캘린더 영역을 찾을 수 없습니다.')),
+        );
+        return;
+      }
+      final image = await boundary.toImage(pixelRatio: 2.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+      final pngBytes = byteData.buffer.asUint8List();
+
+      final blob = html.Blob([pngBytes], 'image/png');
+      final url = html.Url.createObjectUrlFromBlob(blob);
+      final anchor = html.AnchorElement(href: url)
+        ..setAttribute('download', 'project_schedule_${widget.projectData['project'] ?? 'calendar'}.png')
+        ..click();
+      html.Url.revokeObjectUrl(url);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('달력 이미지가 PNG 파일로 저장되었습니다.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('이미지 저장 중 오류가 발생했습니다: $e')),
+      );
+    }
   }
 
   void _prevMonth() {
@@ -225,21 +351,18 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                               Navigator.pop(ctx);
                               setState(() {
                                 final startStr = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-                                final endDay = day.add(const Duration(days: 2)); // 기본 3일 간격
-                                final endStr = '${endDay.year}-${endDay.month.toString().padLeft(2, '0')}-${endDay.day.toString().padLeft(2, '0')}';
-
                                 _scheduleList.add({
                                   'category': cat,
-                                  'vendorName': '(업체선택)',
+                                  'vendorName': '',
                                   'name': '-',
                                   'phone': '-',
                                   'startDate': startStr,
-                                  'endDate': endStr,
+                                  'endDate': startStr,
                                 });
                                 _saveAssignments();
                               });
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('${day.month}월 ${day.day}일 $cat 공정이 등록되었습니다. (우측 [+] 버튼으로 기간 연장)')),
+                                SnackBar(content: Text('${day.month}월 ${day.day}일 $cat 공정이 등록되었습니다.')),
                               );
                             },
                             borderRadius: BorderRadius.circular(8),
@@ -279,16 +402,99 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
     );
   }
 
-  bool _isDayInRange(DateTime day, String? startStr, String? endStr) {
-    if (startStr == null || endStr == null) return false;
-    final s = DateTime.tryParse(startStr);
-    final e = DateTime.tryParse(endStr);
-    if (s == null || e == null) return false;
+  String _dateStr(DateTime day) {
+    return '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+  }
 
-    final dOnly = DateTime(day.year, day.month, day.day);
-    final sOnly = DateTime(s.year, s.month, s.day);
-    final eOnly = DateTime(e.year, e.month, e.day);
-    return !dOnly.isBefore(sOnly) && !dOnly.isAfter(eOnly);
+  Widget _buildExportableCalendarView(List<List<DateTime>> weeks) {
+    return Container(
+      width: 960,
+      color: Colors.white,
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2563EB),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Text('H', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
+                  ),
+                  const SizedBox(width: 12),
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('HOHO INTERIOR', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold)),
+                      Text('공사일정표', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87)),
+                    ],
+                  ),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '${_currentMonth.year}년 ${_currentMonth.month.toString().padLeft(2, '0')}월',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '현장: ${widget.projectData['project'] ?? widget.projectData['projectName'] ?? '현장 미지정'}',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black54),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: const Color(0xffdceeff)),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  decoration: const BoxDecoration(
+                    color: Color(0xfff8fafc),
+                    border: Border(bottom: BorderSide(color: Color(0xffdceeff), width: 1)),
+                  ),
+                  child: Row(
+                    children: ['일', '월', '화', '수', '목', '금', '토']
+                        .map((d) => Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  d,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    color: d == '일' ? Colors.red : (d == '토' ? Colors.blue : Colors.black87),
+                                  ),
+                                ),
+                              ),
+                            ))
+                        .toList(),
+                  ),
+                ),
+                ...weeks.map((week) => _buildWeekRow(week)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -309,17 +515,35 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Top Header Bar with Logo and Title
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
-                  IconButton(icon: const Icon(Icons.chevron_left), onPressed: _prevMonth),
-                  Text(
-                    '${_currentMonth.year}년 ${_currentMonth.month.toString().padLeft(2, '0')}월',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2563EB),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Text('H', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
                   ),
-                  IconButton(icon: const Icon(Icons.chevron_right), onPressed: _nextMonth),
+                  const SizedBox(width: 10),
+                  const Text('공사일정표', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
+                  const SizedBox(width: 24),
+                  Row(
+                    children: [
+                      IconButton(icon: const Icon(Icons.chevron_left, size: 20), onPressed: _prevMonth),
+                      Text(
+                        '${_currentMonth.year}년 ${_currentMonth.month.toString().padLeft(2, '0')}월',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      ),
+                      IconButton(icon: const Icon(Icons.chevron_right, size: 20), onPressed: _nextMonth),
+                    ],
+                  ),
                 ],
               ),
               Row(
@@ -338,7 +562,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                     child: Text(_isEditingSchedule ? '일정수정 완료' : '일정수정'),
                   ),
                   const SizedBox(width: 8),
-                  OutlinedButton(onPressed: () {}, child: const Text('PDF 인쇄')),
+                  OutlinedButton(onPressed: _exportCalendarAsImage, child: const Text('파일저장')),
                   const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(backgroundColor: const Color(0xff1e293b), foregroundColor: Colors.white),
@@ -353,174 +577,214 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                '💡 날짜를 클릭하여 공정을 등록하고, 일정 바의 [+] [-] 버튼을 눌러 기간을 정확하게 연장하거나 단축하세요. 동일한 항목은 항상 같은 레인(행)으로 정렬됩니다.',
+                '💡 날짜를 클릭하여 공정을 등록하고, 일정 바의 [+] [-] 버튼을 눌러 기간을 정확하게 연장하거나 단축하세요.',
                 style: TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w600),
               ),
             ),
           const SizedBox(height: 12),
-          Table(
-            border: TableBorder.all(color: const Color(0xffdceeff)),
-            children: [
-              TableRow(
-                decoration: const BoxDecoration(color: Color(0xfff8fafc)),
-                children: ['일', '월', '화', '수', '목', '금', '토']
-                    .map((d) => Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: Text(d, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold, color: d == '일' ? Colors.red : (d == '토' ? Colors.blue : Colors.black))),
-                        ))
-                    .toList(),
-              ),
-              for (final week in weeks)
-                TableRow(
-                  children: week.map((day) {
-                    final isCurrentMonth = day.month == _currentMonth.month;
+          // Exportable & Viewable Calendar Component wrapped in RepaintBoundary with Solid White Background
+          RepaintBoundary(
+            key: _calendarKey,
+            child: _buildExportableCalendarView(weeks),
+          ),
+        ],
+      ),
+    );
+  }
 
-                    return InkWell(
-                      onTap: _isEditingSchedule ? () => _showCategorySelectionDialog(day) : null,
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 120),
-                        padding: const EdgeInsets.all(6),
-                        color: isCurrentMonth ? Colors.white : Colors.grey[50],
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  '${day.day}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: isCurrentMonth
-                                        ? (day.weekday == 7 ? Colors.red : (day.weekday == 6 ? Colors.blue : Colors.black87))
-                                        : Colors.black38,
-                                  ),
+  Widget _buildWeekRow(List<DateTime> week) {
+    final weekStartStr = _dateStr(week.first);
+    final weekEndStr = _dateStr(week.last);
+
+    final assignmentsInWeek = _scheduleList.where((item) {
+      final start = item['startDate'] ?? weekStartStr;
+      final end = item['endDate'] ?? weekStartStr;
+      return start.compareTo(weekEndStr) <= 0 && end.compareTo(weekStartStr) >= 0;
+    }).toList();
+
+    // Smart lane allocation so non-overlapping items share the exact same line!
+    final sortedAssignments = List<Map<String, dynamic>>.from(assignmentsInWeek);
+    sortedAssignments.sort((a, b) => (a['startDate'] ?? '').compareTo(b['startDate'] ?? ''));
+
+    final List<String> laneEndDates = [];
+    final Map<Map<String, dynamic>, int> itemLanes = {};
+
+    for (final item in sortedAssignments) {
+      final start = item['startDate'] ?? weekStartStr;
+      final end = item['endDate'] ?? weekStartStr;
+
+      int assignedLane = -1;
+      for (int lane = 0; lane < laneEndDates.length; lane++) {
+        if (laneEndDates[lane].compareTo(start) < 0) {
+          assignedLane = lane;
+          laneEndDates[lane] = end;
+          break;
+        }
+      }
+      if (assignedLane == -1) {
+        assignedLane = laneEndDates.length;
+        laneEndDates.add(end);
+      }
+      itemLanes[item] = assignedLane;
+    }
+
+    final maxLanes = laneEndDates.isEmpty ? 1 : laneEndDates.length;
+
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Color(0xffdceeff), width: 1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: week.map((day) {
+              final isCurrentMonth = day.month == _currentMonth.month;
+              return Expanded(
+                child: InkWell(
+                  onTap: _isEditingSchedule ? () => _showCategorySelectionDialog(day) : null,
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isCurrentMonth ? Colors.white : Colors.grey[50],
+                      border: const Border(right: BorderSide(color: Color(0xffdceeff), width: 1)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '${day.day}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: isCurrentMonth
+                                ? (day.weekday == 7 ? Colors.red : (day.weekday == 6 ? Colors.blue : Colors.black87))
+                                : Colors.black38,
+                          ),
+                        ),
+                        if (_isEditingSchedule)
+                          const Icon(Icons.add_circle_outline, size: 12, color: Colors.blue),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          SizedBox(
+            height: assignmentsInWeek.isNotEmpty ? (30.0 * maxLanes) + 8.0 : 8.0,
+            child: Stack(
+              children: assignmentsInWeek.map((item) {
+                final index = _scheduleList.indexOf(item);
+                final startStr = item['startDate'] ?? weekStartStr;
+                final endStr = item['endDate'] ?? weekStartStr;
+
+                int c1 = 0;
+                int c2 = 6;
+                for (int i = 0; i < 7; i++) {
+                  final dStr = _dateStr(week[i]);
+                  if (dStr == startStr) c1 = i;
+                  if (dStr == endStr) c2 = i;
+                }
+                if (startStr.compareTo(weekStartStr) < 0) c1 = 0;
+                if (endStr.compareTo(weekEndStr) > 0) c2 = 6;
+                if (c1 > c2) {
+                  c1 = 0;
+                  c2 = 6;
+                }
+
+                final barColor = _getColorForIndex(index);
+                final s = DateTime.tryParse(startStr) ?? week.first;
+                final e = DateTime.tryParse(endStr) ?? week.last;
+                final isStartInThisWeek = startStr.compareTo(weekStartStr) >= 0 && startStr.compareTo(weekEndStr) <= 0;
+                final isEndInThisWeek = endStr.compareTo(weekStartStr) >= 0 && endStr.compareTo(weekEndStr) <= 0;
+                final lane = itemLanes[item] ?? 0;
+                final vendorName = item['vendorName'] ?? '';
+                final hasVendor = vendorName.isNotEmpty && vendorName != '(업체 미지정)' && vendorName != '(업체선택)';
+
+                return Positioned(
+                  top: (lane * 30.0) + 2.0,
+                  left: 0,
+                  right: 0,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Row(
+                      children: [
+                        if (c1 > 0) Expanded(flex: c1, child: const SizedBox()),
+                        Expanded(
+                          flex: c2 - c1 + 1,
+                          child: InkWell(
+                            onTap: () => _showVendorAssignmentDialog(item, index),
+                            child: Container(
+                              height: 26,
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              decoration: BoxDecoration(
+                                color: barColor.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.horizontal(
+                                  left: isStartInThisWeek ? const Radius.circular(6) : Radius.zero,
+                                  right: isEndInThisWeek ? const Radius.circular(6) : Radius.zero,
                                 ),
-                                if (_isEditingSchedule)
-                                  const Icon(Icons.add_circle_outline, size: 14, color: Colors.blue),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            // 모든 일정 항목에 대해 고유 인덱스(레인)를 기준으로 슬롯을 생성하여 동일 항목이 항상 같은 위치(레인)에 오도록 렌더링
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: List.generate(_scheduleList.length, (index) {
-                                final item = _scheduleList[index];
-                                final inRange = _isDayInRange(day, item['startDate'], item['endDate']);
-
-                                if (!inRange) {
-                                  // 해당 날짜에 이 일정이 없어도 빈 공간(SizedBox)을 유지하여 다른 날짜와 수직 레인을 완벽하게 일치시킴
-                                  return const SizedBox(height: 32);
-                                }
-
-                                final vendorName = item['vendorName'] ?? '';
-                                final hasVendor = vendorName.isNotEmpty && vendorName != '(업체 미지정)' && vendorName != '(업체선택)';
-
-                                final startStr = item['startDate'] ?? '';
-                                final endStr = item['endDate'] ?? '';
-                                final s = DateTime.tryParse(startStr) ?? day;
-                                final e = DateTime.tryParse(endStr) ?? day;
-
-                                final dOnly = DateTime(day.year, day.month, day.day);
-                                final sOnly = DateTime(s.year, s.month, s.day);
-                                final eOnly = DateTime(e.year, e.month, e.day);
-
-                                final isStart = dOnly.isAtSameMomentAs(sOnly);
-                                final isEnd = dOnly.isAtSameMomentAs(eOnly);
-                                final isSingle = isStart && isEnd;
-
-                                BorderRadius borderRadius;
-                                if (isSingle) {
-                                  borderRadius = BorderRadius.circular(6);
-                                } else if (isStart) {
-                                  borderRadius = const BorderRadius.horizontal(left: Radius.circular(6), right: Radius.zero);
-                                } else if (isEnd) {
-                                  borderRadius = const BorderRadius.horizontal(left: Radius.zero, right: Radius.circular(6));
-                                } else {
-                                  borderRadius = BorderRadius.zero;
-                                }
-
-                                final barColor = _getColorForIndex(index);
-
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 3),
-                                  child: InkWell(
-                                    onTap: () => _showVendorAssignmentDialog(item, index),
-                                    child: Container(
-                                      width: double.infinity,
-                                      height: 28,
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: barColor.withValues(alpha: 0.12),
-                                        borderRadius: borderRadius,
-                                        border: Border.all(
-                                          color: barColor,
-                                          width: 1.2,
-                                        ),
+                                border: Border.all(color: barColor, width: 1.2),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      hasVendor ? '${item['category']} ($vendorName)' : (item['category'] ?? ''),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: barColor,
                                       ),
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              isStart || isSingle
-                                                  ? (hasVendor ? '${item['category']} ($vendorName)' : '${item['category']} (업체선택)')
-                                                  : item['category'] ?? '', // 중간/끝 칸에도 공정명 표시
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.bold,
-                                                color: barColor,
-                                              ),
-                                            ),
-                                          ),
-                                          if (_isEditingSchedule && (isStart || isSingle))
-                                            Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                InkWell(
-                                                  onTap: () {
-                                                    setState(() {
-                                                      final curEnd = DateTime.tryParse(item['endDate'] ?? endStr) ?? e;
-                                                      if (curEnd.isAfter(s)) {
-                                                        final prevEnd = curEnd.subtract(const Duration(days: 1));
-                                                        item['endDate'] = '${prevEnd.year}-${prevEnd.month.toString().padLeft(2, '0')}-${prevEnd.day.toString().padLeft(2, '0')}';
-                                                        _saveAssignments();
-                                                      }
-                                                    });
-                                                  },
-                                                  child: Icon(Icons.remove_circle_outline, size: 14, color: barColor),
-                                                ),
-                                                const SizedBox(width: 4),
-                                                InkWell(
-                                                  onTap: () {
-                                                    setState(() {
-                                                      final curEnd = DateTime.tryParse(item['endDate'] ?? endStr) ?? e;
-                                                      final nextEnd = curEnd.add(const Duration(days: 1));
-                                                      item['endDate'] = '${nextEnd.year}-${nextEnd.month.toString().padLeft(2, '0')}-${nextEnd.day.toString().padLeft(2, '0')}';
-                                                      _saveAssignments();
-                                                    });
-                                                  },
-                                                  child: Icon(Icons.add_circle_outline, size: 14, color: barColor),
-                                                ),
-                                              ],
-                                            ),
-                                        ],
-                                      ),
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                );
-                              }).toList(),
+                                  if (_isEditingSchedule && isEndInThisWeek)
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        InkWell(
+                                          onTap: () {
+                                            setState(() {
+                                              if (e.isAfter(s)) {
+                                                final prevEnd = e.subtract(const Duration(days: 1));
+                                                item['endDate'] = '${prevEnd.year}-${prevEnd.month.toString().padLeft(2, '0')}-${prevEnd.day.toString().padLeft(2, '0')}';
+                                                _saveAssignments();
+                                              }
+                                            });
+                                          },
+                                          child: Icon(Icons.remove_circle_outline, size: 14, color: barColor),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        InkWell(
+                                          onTap: () {
+                                            setState(() {
+                                              final nextEnd = e.add(const Duration(days: 1));
+                                              item['endDate'] = '${nextEnd.year}-${nextEnd.month.toString().padLeft(2, '0')}-${nextEnd.day.toString().padLeft(2, '0')}';
+                                              _saveAssignments();
+                                            });
+                                          },
+                                          child: Icon(Icons.add_circle_outline, size: 14, color: barColor),
+                                        ),
+                                      ],
+                                    ),
+                                ],
+                              ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-            ],
+                        if (c2 < 6) Expanded(flex: 6 - c2, child: const SizedBox()),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
           ),
+          const SizedBox(height: 4),
         ],
       ),
     );

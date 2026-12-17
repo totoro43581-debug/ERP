@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/screen/project/widget/project_header_card.dart';
 import 'package:hoho/screen/project/widget/project_amount_card.dart';
 import 'package:hoho/screen/project/widget/project_info_card.dart';
 import 'package:hoho/screen/project/widget/project_schedule_tab.dart';
+import 'package:hoho/screen/project/widget/project_consultation_tab.dart';
 
 class ProjectDetailScreenWeb extends StatefulWidget {
   final Map<String, dynamic> projectData;
@@ -40,17 +42,131 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
 
   String _s(dynamic v) => (v ?? '').toString();
 
+  Future<void> _updateProjectField(Map<String, dynamic> patch) async {
+    setState(() {
+      widget.projectData.addAll(patch);
+    });
+    final docId = widget.projectData['id'] ?? widget.projectData['docId'];
+    if (docId != null) {
+      try {
+        final docRef = ErpStore.instance.collection('receptions').doc(docId.toString());
+        final currentDoc = await docRef.get();
+        final Map<String, dynamic> currentData = currentDoc.exists && currentDoc.data() != null
+            ? Map<String, dynamic>.from(currentDoc.data()!)
+            : {};
+        await docRef.update({
+          ...currentData,
+          ...widget.projectData.map((k, v) => MapEntry(k.toString(), v)),
+          ...patch,
+          'updatedAt': ErpStore.serverTime,
+        });
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _showUserSelectDialog(String title, String idField, String nameField) async {
+    List<Map<String, dynamic>> users = [];
+    try {
+      final qs = await ErpStore.instance.collection('users').get();
+      users = qs.docs.map((d) => {'id': d.id, ...d.data()}).toList();
+    } catch (_) {}
+
+    if (!mounted) return;
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('$title 변경', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: SizedBox(
+          width: 360,
+          height: 300,
+          child: users.isEmpty
+              ? const Center(child: Text('등록된 사용자가 없습니다.', style: TextStyle(color: Colors.grey)))
+              : ListView.builder(
+                  itemCount: users.length,
+                  itemBuilder: (context, index) {
+                    final u = users[index];
+                    return ListTile(
+                      title: Text(u['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text('연락처: ${u['phone'] ?? ''} | 직급: ${u['role'] ?? ''}'),
+                      trailing: ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white, minimumSize: const Size(60, 28)),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _updateProjectField({
+                            idField: u['id'],
+                            nameField: u['name'],
+                          });
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('$title이(가) [${u['name']}]님으로 지정되었습니다.')),
+                          );
+                        },
+                        child: const Text('선택', style: TextStyle(fontSize: 12)),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: Colors.grey))),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showAccessCodeDialog() async {
+    final d = widget.projectData;
+    final frontCtrl = TextEditingController(text: _s(d['accessFront']));
+    final unitCtrl = TextEditingController(text: _s(d['accessUnit']));
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('출입번호(현관 / 세대) 수정', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: frontCtrl,
+                decoration: const InputDecoration(labelText: '현관입구 번호', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: unitCtrl,
+                decoration: const InputDecoration(labelText: '세대입구 번호', border: OutlineInputBorder()),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소', style: TextStyle(color: Colors.grey))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _updateProjectField({
+                'accessFront': frontCtrl.text.trim(),
+                'accessUnit': unitCtrl.text.trim(),
+              });
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('출입번호가 수정되었습니다.')),
+              );
+            },
+            child: const Text('저장'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = widget.projectData;
     final projectName = _s(d['project']).ifEmpty(_s(d['projectName'])).ifEmpty('프로젝트명 미지정');
-    final customerName = _s(d['customerName']).ifEmpty('미정');
-    final phone = _s(d['phone1']).ifEmpty(_s(d['phone'])).ifEmpty('010-0000-0000');
     final address = _s(d['address1']).isNotEmpty ? '${_s(d['address1'])} ${_s(d['address2'])}'.trim() : _s(d['address']);
-    final area = _s(d['area']).ifEmpty('—');
-    final managerName = _s(d['siteMainName']).ifEmpty(_s(d['managerName'])).ifEmpty('미지정');
-    final startDate = _s(d['constructStart']).split('T').first.ifEmpty('2026.10.12');
-    final endDate = _s(d['constructEnd']).split('T').first.ifEmpty('2026.10.31');
     final statusText = _s(d['status']) == 'contract' ? '계약' : (_s(d['status']) == 'construct' ? '시공중' : '예정');
 
     return Scaffold(
@@ -87,18 +203,13 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
 
                   // 3. 기본정보 및 상세 정보 그리드 카드
                   ProjectInfoGridCard(
-                    customerName: customerName,
-                    address: address,
-                    area: area,
-                    managerName: managerName,
-                    period: '$startDate ~ $endDate (총 3주)',
-                    phone: phone,
+                    projectData: widget.projectData,
+                    onChangeMainManager: () => _showUserSelectDialog('현장 정담당자', 'siteMainId', 'siteMainName'),
+                    onChangeSubManager: () => _showUserSelectDialog('현장 부담당자', 'siteSubId', 'siteSubName'),
+                    onChangeDesigner: () => _showUserSelectDialog('디자이너', 'designerId', 'designerName'),
+                    onEditAccessCode: _showAccessCodeDialog,
                   ),
                   const SizedBox(height: 16),
-
-                  // 4. 하단 액션 버튼들
-                  const ProjectActionButtonsCard(),
-                  const SizedBox(height: 24),
 
                   // 5. 탭 선택에 따른 하부 콘텐츠 영역
                   _buildTabContent(),
@@ -115,6 +226,8 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
     switch (_selectedTab) {
       case 0:
         return ProjectScheduleTabContent(projectData: widget.projectData);
+      case 1:
+        return ProjectConsultationTabContent(projectData: widget.projectData);
       default:
         return Container(
           padding: const EdgeInsets.all(40),
