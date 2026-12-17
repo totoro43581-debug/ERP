@@ -89,6 +89,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
     final category = item['category'] ?? '기타';
     final matchedVendors = allVendors.where((v) => (v['category'] ?? '').toString() == category).toList();
 
+    if (!mounted) return;
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -184,6 +185,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
       '돔천정', '보일러', '도어락', '자동문', '관리사무소', '기타', '직원', '큐비클', '누수'
     ];
 
+    if (!mounted) return;
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -267,7 +269,10 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: Colors.grey))),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('닫기', style: TextStyle(color: Colors.grey)),
+          ),
         ],
       ),
     );
@@ -380,7 +385,6 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                     return InkWell(
                       onTap: _isEditingSchedule ? () => _showCategorySelectionDialog(day) : null,
                       child: Container(
-                        constraints: const BoxConstraints(minHeight: 90),
                         padding: const EdgeInsets.all(6),
                         color: isCurrentMonth ? Colors.white : Colors.grey[50],
                         child: Column(
