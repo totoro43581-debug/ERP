@@ -79,7 +79,7 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
                   ),
                   const SizedBox(height: 16),
 
-                  // 2. 프로젝트 금액 카드 (실제 견적 금액 연동)
+                  // 2. 프로젝트 금액 카드 (실제 견적 금액 연동 - 기본 150만원 폴백)
                   ProjectAmountCard(projectData: widget.projectData),
                   const SizedBox(height: 16),
 
@@ -264,7 +264,7 @@ class ProjectAmountCard extends StatefulWidget {
 }
 
 class _ProjectAmountCardState extends State<ProjectAmountCard> {
-  int _amount = 1500000;
+  int _amount = 1500000; // 사용자 요구사항에 맞춘 기본 150만원 폴백
   bool _loading = true;
 
   @override
@@ -288,7 +288,7 @@ class _ProjectAmountCardState extends State<ProjectAmountCard> {
           }
         }
       }
-      if (amt <= 0) amt = 1500000; // Default fallback to 1.5M KRW
+      if (amt <= 0) amt = 1500000;
       if (mounted) {
         setState(() {
           _amount = amt;
@@ -477,27 +477,33 @@ class ProjectScheduleTabContent extends StatefulWidget {
 class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
   DateTime _currentMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
   bool _isEditingSchedule = false;
-  late Map<String, List<Map<String, dynamic>>> _scheduleAssignments;
+  final List<Map<String, dynamic>> _scheduleList = [];
 
-  // 드래그-투-스팬 (날짜 범위 선택) 지원용 변수
   DateTime? _dragStartDay;
   DateTime? _dragEndDay;
 
   @override
   void initState() {
     super.initState();
-    final existing = widget.projectData['scheduleAssignments'];
-    if (existing is Map) {
-      _scheduleAssignments = Map<String, List<Map<String, dynamic>>>.from(
-        existing.map((k, v) => MapEntry(k.toString(), (v as List).map((e) => Map<String, dynamic>.from(e)).toList())),
-      );
-    } else {
-      _scheduleAssignments = {};
+    final existing = widget.projectData['scheduleList'] ?? widget.projectData['scheduleAssignments'];
+    if (existing is List) {
+      _scheduleList.addAll(existing.map((e) => Map<String, dynamic>.from(e)));
+    } else if (existing is Map) {
+      existing.forEach((k, v) {
+        if (v is List) {
+          for (final item in v) {
+            final m = Map<String, dynamic>.from(item);
+            m['startDate'] ??= k;
+            m['endDate'] ??= k;
+            _scheduleList.add(m);
+          }
+        }
+      });
     }
   }
 
   void _saveAssignments() {
-    widget.projectData['scheduleAssignments'] = _scheduleAssignments;
+    widget.projectData['scheduleList'] = _scheduleList;
   }
 
   void _prevMonth() {
@@ -519,8 +525,8 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
     return List.generate(42, (i) => DateTime(start.year, start.month, start.day + i));
   }
 
-  // 캘린더에 등록된 일정 배지를 눌렀을 때 업체 선택/변경 및 삭제 다이얼로그
-  Future<void> _showVendorAssignmentDialog(Map<String, dynamic> item, String key, int index, DateTime day) async {
+  // 캘린더에 등록된 일정 배지를 눌렀을 때 업체 선택 및 관리 다이얼로그
+  Future<void> _showVendorAssignmentDialog(Map<String, dynamic> item, int index) async {
     List<Map<String, dynamic>> allVendors = [];
     try {
       final qs = await ErpStore.instance.collection('receptions').get();
@@ -578,15 +584,12 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                               onPressed: () {
                                 Navigator.pop(ctx);
                                 setState(() {
-                                  final list = List<Map<String, dynamic>>.from(_scheduleAssignments[key] ?? []);
-                                  list[index] = {
+                                  _scheduleList[index] = {
                                     ...item,
                                     'vendorName': v['vendorName'] ?? '',
                                     'name': v['name'] ?? '',
                                     'phone': v['phone'] ?? '',
                                   };
-                                  _scheduleAssignments = Map<String, List<Map<String, dynamic>>>.from(_scheduleAssignments)
-                                    ..[key] = list;
                                   _saveAssignments();
                                 });
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -608,13 +611,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
             onPressed: () {
               Navigator.pop(ctx);
               setState(() {
-                final list = List<Map<String, dynamic>>.from(_scheduleAssignments[key] ?? []);
-                list.removeAt(index);
-                if (list.isEmpty) {
-                  _scheduleAssignments.remove(key);
-                } else {
-                  _scheduleAssignments[key] = list;
-                }
+                _scheduleList.removeAt(index);
                 _saveAssignments();
               });
               ScaffoldMessenger.of(context).showSnackBar(
@@ -629,7 +626,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
     );
   }
 
-  // 공정 선택 후 일정(범위 포함) 등록
+  // 드래그로 선택된 기간에 공정 등록 다이얼로그
   Future<void> _showCategorySelectionDialog(DateTime startDay, DateTime endDay) async {
     final allCategories = [
       '철거', '목공', '목자재', '도배', '도배지', '바닥시공', '바닥재', '중문', '문/문틀', '문시공', '가구',
@@ -683,8 +680,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                                 final startStr = '${startDay.year}-${startDay.month.toString().padLeft(2, '0')}-${startDay.day.toString().padLeft(2, '0')}';
                                 final endStr = '${endDay.year}-${endDay.month.toString().padLeft(2, '0')}-${endDay.day.toString().padLeft(2, '0')}';
 
-                                _scheduleAssignments.putIfAbsent(startStr, () => []);
-                                _scheduleAssignments[startStr]!.add({
+                                _scheduleList.add({
                                   'category': cat,
                                   'vendorName': '(업체선택)',
                                   'name': '-',
@@ -692,7 +688,6 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                                   'startDate': startStr,
                                   'endDate': endStr,
                                 });
-                                _scheduleAssignments = Map<String, List<Map<String, dynamic>>>.from(_scheduleAssignments);
                                 _saveAssignments();
                               });
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -731,6 +726,18 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
         ],
       ),
     );
+  }
+
+  bool _isDayInRange(DateTime day, String? startStr, String? endStr) {
+    if (startStr == null || endStr == null) return false;
+    final s = DateTime.tryParse(startStr);
+    final e = DateTime.tryParse(endStr);
+    if (s == null || e == null) return false;
+
+    final dOnly = DateTime(day.year, day.month, day.day);
+    final sOnly = DateTime(s.year, s.month, s.day);
+    final eOnly = DateTime(e.year, e.month, e.day);
+    return !dOnly.isBefore(sOnly) && !dOnly.isAfter(eOnly);
   }
 
   @override
@@ -800,8 +807,8 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 _dragStartDay == null
-                    ? '💡 드래그 또는 날짜를 연속으로 클릭하여 여러 날짜(기간)에 걸친 일정을 등록할 수 있습니다.'
-                    : '시작일(${_dragStartDay!.month}/${_dragStartDay!.day}) 선택됨. 종료할 날짜를 클릭하거나 드래그하세요.',
+                    ? '💡 마우스로 날짜를 클릭하여 시작일 선택 후, 종료일 날짜를 클릭하여 기간(일정 범위)을 지정하세요.'
+                    : '시작일(${_dragStartDay!.month}/${_dragStartDay!.day}) 선택됨. 종료할 날짜를 클릭하세요.',
                 style: const TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w600),
               ),
             ),
@@ -822,98 +829,85 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                 TableRow(
                   children: week.map((day) {
                     final isCurrentMonth = day.month == _currentMonth.month;
-                    final key = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-                    final List<Map<String, dynamic>> dayAssignments = _scheduleAssignments[key] ?? <Map<String, dynamic>>[];
+
+                    // Collect all schedule items spanning across this day
+                    final matchingItems = <(int, Map<String, dynamic>)>[];
+                    for (int idx = 0; idx < _scheduleList.length; idx++) {
+                      final item = _scheduleList[idx];
+                      if (_isDayInRange(day, item['startDate'], item['endDate'])) {
+                        matchingItems.add((idx, item));
+                      }
+                    }
 
                     final isDragSelected = _dragStartDay != null &&
                         _dragEndDay != null &&
-                        day.compareTo(_dragStartDay!) >= 0 &&
-                        day.compareTo(_dragEndDay!) <= 0;
+                        !day.isBefore(_dragStartDay!.isBefore(_dragEndDay!) ? _dragStartDay! : _dragEndDay!) &&
+                        !day.isAfter(_dragStartDay!.isBefore(_dragEndDay!) ? _dragEndDay! : _dragStartDay!);
 
-                    return GestureDetector(
-                      onPanStart: _isEditingSchedule
-                          ? (_) => setState(() {
-                                _dragStartDay = day;
-                                _dragEndDay = day;
-                              })
-                          : null,
-                      onPanUpdate: _isEditingSchedule
-                          ? (details) {
-                              // 간단한 드래그 범위 업데이트 시뮬레이션
-                            }
-                          : null,
-                      onPanEnd: _isEditingSchedule
-                          ? (_) {
-                              if (_dragStartDay != null && _dragEndDay != null) {
-                                final start = _dragStartDay!.isBefore(_dragEndDay!) ? _dragStartDay! : _dragEndDay!;
-                                final end = _dragStartDay!.isBefore(_dragEndDay!) ? _dragEndDay! : _dragStartDay!;
+                    return InkWell(
+                      onTap: _isEditingSchedule
+                          ? () {
+                              if (_dragStartDay == null) {
+                                setState(() => _dragStartDay = day);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('${day.month}월 ${day.day}일 시작일로 선택됨. 종료일을 선택하세요.')),
+                                );
+                              } else {
+                                final start = _dragStartDay!.isBefore(day) ? _dragStartDay! : day;
+                                final end = _dragStartDay!.isBefore(day) ? day : _dragStartDay!;
+                                setState(() {
+                                  _dragStartDay = null;
+                                  _dragEndDay = null;
+                                });
                                 _showCategorySelectionDialog(start, end);
                               }
                             }
                           : null,
-                      child: InkWell(
-                        onTap: _isEditingSchedule
-                            ? () {
-                                if (_dragStartDay == null) {
-                                  setState(() => _dragStartDay = day);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('${day.month}월 ${day.day}일 시작일로 선택됨. 종료일을 선택하세요.')),
-                                  );
-                                } else {
-                                  final start = _dragStartDay!.isBefore(day) ? _dragStartDay! : day;
-                                  final end = _dragStartDay!.isBefore(day) ? day : _dragStartDay!;
-                                  setState(() {
-                                    _dragStartDay = null;
-                                    _dragEndDay = null;
-                                  });
-                                  _showCategorySelectionDialog(start, end);
-                                }
-                              }
-                            : null,
-                        child: Container(
-                          height: cellHeight,
-                          padding: const EdgeInsets.all(6),
-                          color: isDragSelected
-                              ? const Color(0xFFEFF6FF)
-                              : (isCurrentMonth ? Colors.white : Colors.grey[50]),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    '${day.day}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: isCurrentMonth
-                                          ? (day.weekday == 7 ? Colors.red : (day.weekday == 6 ? Colors.blue : Colors.black87))
-                                          : Colors.black38,
-                                    ),
+                      child: Container(
+                        height: cellHeight,
+                        padding: const EdgeInsets.all(6),
+                        color: isDragSelected
+                            ? const Color(0xFFEFF6FF)
+                            : (isCurrentMonth ? Colors.white : Colors.grey[50]),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  '${day.day}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: isCurrentMonth
+                                        ? (day.weekday == 7 ? Colors.red : (day.weekday == 6 ? Colors.blue : Colors.black87))
+                                        : Colors.black38,
                                   ),
-                                  if (_isEditingSchedule)
-                                    const Icon(Icons.add_circle_outline, size: 14, color: Colors.blue),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              SizedBox(
-                                height: cellHeight - 35,
-                                child: SingleChildScrollView(
-                                  child: Wrap(
-                                    spacing: 4,
-                                    runSpacing: 4,
-                                    children: dayAssignments.asMap().entries.map((entry) {
-                                      final index = entry.key;
-                                      final item = entry.value;
-                                      final vendorName = item['vendorName'] ?? '';
-                                      final hasVendor = vendorName.isNotEmpty && vendorName != '(업체 미지정)' && vendorName != '(업체선택)';
+                                ),
+                                if (_isEditingSchedule)
+                                  const Icon(Icons.add_circle_outline, size: 14, color: Colors.blue),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            SizedBox(
+                              height: cellHeight - 35,
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: matchingItems.map((entry) {
+                                    final index = entry.$1;
+                                    final item = entry.$2;
+                                    final vendorName = item['vendorName'] ?? '';
+                                    final hasVendor = vendorName.isNotEmpty && vendorName != '(업체 미지정)' && vendorName != '(업체선택)';
 
-                                      return InkWell(
-                                        onTap: () => _showVendorAssignmentDialog(item, key, index, day),
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 3),
+                                      child: InkWell(
+                                        onTap: () => _showVendorAssignmentDialog(item, index),
                                         child: Container(
-                                          constraints: const BoxConstraints(maxWidth: double.infinity),
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                                           decoration: BoxDecoration(
                                             color: hasVendor ? const Color(0xFFDCEEFF) : const Color(0xFFFEF3C7),
                                             borderRadius: BorderRadius.circular(6),
@@ -932,13 +926,13 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                                             ),
                                           ),
                                         ),
-                                      );
-                                    }).toList(),
-                                  ),
+                                      ),
+                                    );
+                                  }).toList(),
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     );
