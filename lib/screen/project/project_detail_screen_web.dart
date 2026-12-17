@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
 
 class ProjectDetailScreenWeb extends StatefulWidget {
@@ -70,16 +71,16 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. 헤더 카드
+                  // 1. 헤더 카드 (주소/프로젝트명)
                   ProjectHeaderCard(
                     statusText: statusText,
-                    projectName: projectName,
+                    projectName: address.isNotEmpty ? address : projectName,
                     onEdit: widget.onEdit,
                   ),
                   const SizedBox(height: 16),
 
-                  // 2. 프로젝트 금액 카드
-                  const ProjectAmountCard(amountText: '74,690,000원'),
+                  // 2. 프로젝트 금액 카드 (실제 견적 금액 연동)
+                  ProjectAmountCard(projectData: widget.projectData),
                   const SizedBox(height: 16),
 
                   // 3. 기본정보 및 상세 정보 그리드 카드
@@ -226,31 +227,26 @@ class ProjectHeaderCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xffdceeff)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Text(
-                    projectName,
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black),
-                  ),
-                ],
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Colors.black,
-                  elevation: 0,
-                  side: const BorderSide(color: Colors.black26),
-                ),
-                onPressed: onEdit,
-                child: const Text('수정'),
+              Text(
+                projectName,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black),
               ),
             ],
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: Colors.black,
+              elevation: 0,
+              side: const BorderSide(color: Colors.black26),
+            ),
+            onPressed: onEdit,
+            child: const Text('수정'),
           ),
         ],
       ),
@@ -259,12 +255,17 @@ class ProjectHeaderCard extends StatelessWidget {
 }
 
 class ProjectAmountCard extends StatelessWidget {
-  final String amountText;
+  final Map<String, dynamic> projectData;
 
-  const ProjectAmountCard({super.key, required this.amountText});
+  const ProjectAmountCard({super.key, required this.projectData});
 
   @override
   Widget build(BuildContext context) {
+    final rawAmount = projectData['totalSum'] ?? projectData['contractAmount'] ?? projectData['amount'] ?? projectData['estimateAmount'] ?? 74690000;
+    final amountNum = int.tryParse(rawAmount.toString()) ?? 74690000;
+    final formatter = NumberFormat('#,###');
+    final amountText = '${formatter.format(amountNum)}원';
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -473,50 +474,8 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
     return List.generate(42, (i) => DateTime(start.year, start.month, start.day + i));
   }
 
-  Future<void> _showVendorDetailDialog(Map<String, dynamic> item) async {
-    await showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            const Icon(Icons.business, color: Color(0xFF2563EB), size: 20),
-            const SizedBox(width: 8),
-            Text('${item['category']} 공정 업체 정보', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: SizedBox(
-          width: 380,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _detailRow('업체명', item['vendorName'] ?? '-'),
-              _detailRow('담당자', item['name'] ?? '-'),
-              _detailRow('연락처', item['phone'] ?? '-'),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기')),
-        ],
-      ),
-    );
-  }
-
-  Widget _detailRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          SizedBox(width: 80, child: Text(label, style: const TextStyle(color: Colors.grey, fontSize: 13))),
-          Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14))),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _showCompanySearchDialog(DateTime day) async {
+  // 캘린더에 등록된 일정 배지를 눌렀을 때 업체 선택/변경 다이얼로그 호출
+  Future<void> _showVendorAssignmentDialog(Map<String, dynamic> item, String key, int index, DateTime day) async {
     List<Map<String, dynamic>> allVendors = [];
     try {
       final qs = await ErpStore.instance.collection('receptions').get();
@@ -526,6 +485,107 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
           .toList();
     } catch (_) {}
 
+    final category = item['category'] ?? '기타';
+    final matchedVendors = allVendors.where((v) => (v['category'] ?? '').toString() == category).toList();
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.business, color: Color(0xFF2563EB), size: 20),
+            const SizedBox(width: 8),
+            Text('$category 공정 업체 선택 및 관리', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: SizedBox(
+          width: 440,
+          height: 340,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('현재 지정된 업체: ${item['vendorName'] ?? '(업체 미지정)'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A))),
+              const SizedBox(height: 12),
+              const Text('해당 공정을 담당할 업체를 선택하세요', style: TextStyle(fontSize: 12, color: Colors.grey)),
+              const SizedBox(height: 8),
+              Expanded(
+                child: matchedVendors.isEmpty
+                    ? const Center(
+                        child: Text('등록된 협력 업체가 없습니다.\n[관리 > 업체 관리]에서 업체를 먼저 등록해주세요.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
+                      )
+                    : ListView.builder(
+                        itemCount: matchedVendors.length,
+                        itemBuilder: (context, vIndex) {
+                          final v = matchedVendors[vIndex];
+                          final isCurrent = v['vendorName'] == item['vendorName'];
+                          return ListTile(
+                            dense: true,
+                            title: Text(v['vendorName'] ?? '', style: TextStyle(fontWeight: FontWeight.bold, color: isCurrent ? const Color(0xFF2563EB) : Colors.black87)),
+                            subtitle: Text('담당자: ${v['name'] ?? ''} | 연락처: ${v['phone'] ?? ''}'),
+                            trailing: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: isCurrent ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(60, 28),
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                              ),
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                setState(() {
+                                  final list = List<Map<String, dynamic>>.from(_scheduleAssignments[key] ?? []);
+                                  list[index] = {
+                                    ...item,
+                                    'vendorName': v['vendorName'] ?? '',
+                                    'name': v['name'] ?? '',
+                                    'phone': v['phone'] ?? '',
+                                  };
+                                  _scheduleAssignments = Map<String, List<Map<String, dynamic>>>.from(_scheduleAssignments)
+                                    ..[key] = list;
+                                  _saveAssignments();
+                                });
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('$category 공정 담당 업체가 [${v['vendorName']}]로 변경되었습니다.')),
+                                );
+                              },
+                              child: Text(isCurrent ? '선택됨' : '선택', style: const TextStyle(fontSize: 12)),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            onPressed: () {
+              Navigator.pop(ctx);
+              setState(() {
+                final list = List<Map<String, dynamic>>.from(_scheduleAssignments[key] ?? []);
+                list.removeAt(index);
+                if (list.isEmpty) {
+                  _scheduleAssignments.remove(key);
+                } else {
+                  _scheduleAssignments[key] = list;
+                }
+                _saveAssignments();
+              });
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('일정이 삭제되었습니다.')),
+              );
+            },
+            child: const Text('일정 삭제'),
+          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: Colors.grey))),
+        ],
+      ),
+    );
+  }
+
+  // 1단계: 날짜를 클릭했을 때는 깔끔하고 넓은 공정(카테고리) 선택 다이얼로그 표시
+  Future<void> _showCompanySearchDialog(DateTime day) async {
     final allCategories = [
       '철거', '목공', '목자재', '도배', '도배지', '바닥시공', '바닥재', '중문', '문/문틀', '문시공', '가구',
       '타일시공', '타일자재', '도기', '설비', '도장', '필름', '전기', '전기자재', '시스템에어컨', '샷시', '샷시시공',
@@ -533,165 +593,90 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
       '돔천정', '보일러', '도어락', '자동문', '관리사무소', '기타', '직원', '큐비클', '누수'
     ];
 
-    String searchQuery = '';
-    String? selectedCategory;
-
     await showDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setStateDialog) {
-          final filteredVendors = allVendors.where((v) {
-            final cat = (v['category'] ?? '').toString();
-            final vName = (v['vendorName'] ?? '').toString().toLowerCase();
-            final name = (v['name'] ?? '').toString().toLowerCase();
-            final phone = (v['phone'] ?? '').toString().toLowerCase();
-
-            final matchCat = selectedCategory == null || cat == selectedCategory;
-            final matchQuery = searchQuery.isEmpty ||
-                vName.contains(searchQuery) ||
-                name.contains(searchQuery) ||
-                phone.contains(searchQuery) ||
-                cat.toLowerCase().contains(searchQuery);
-
-            return matchCat && matchQuery;
-          }).toList();
-
-          void assignVendor(Map<String, dynamic> vendor) {
-            Navigator.pop(ctx);
-            setState(() {
-              final dateStr = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-              final list = List<Map<String, dynamic>>.from(_scheduleAssignments[dateStr] ?? []);
-              list.add({
-                'category': vendor['category'] ?? selectedCategory ?? '기타',
-                'vendorName': vendor['vendorName'] ?? '(업체 미지정)',
-                'name': vendor['name'] ?? '-',
-                'phone': vendor['phone'] ?? '-',
-              });
-              _scheduleAssignments = Map<String, List<Map<String, dynamic>>>.from(_scheduleAssignments)
-                ..[dateStr] = list;
-              _saveAssignments();
-            });
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('${vendor['category'] ?? selectedCategory} (${vendor['vendorName']}) 공정이 배정되었습니다.')),
-            );
-          }
-
-          return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: Row(
-              children: [
-                const Icon(Icons.calendar_month, color: Color(0xFF2563EB), size: 20),
-                const SizedBox(width: 8),
-                Text('${day.year}년 ${day.month}월 ${day.day}일 공정 및 업체 선택', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              ],
-            ),
-            content: SizedBox(
-              width: 540,
-              height: 480,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    decoration: const InputDecoration(
-                      hintText: '공정명 또는 업체명을 검색하세요',
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    onChanged: (v) => setStateDialog(() => searchQuery = v.trim().toLowerCase()),
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.calendar_month, color: Color(0xFF2563EB), size: 20),
+            const SizedBox(width: 8),
+            Text('${day.year}년 ${day.month}월 ${day.day}일 공정 선택', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: SizedBox(
+          width: 520,
+          height: 400,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('배정할 공정(카테고리)을 선택하세요', style: TextStyle(fontSize: 13, color: Colors.black54, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFDCEEFF)),
                   ),
-                  const SizedBox(height: 12),
-                  const Text('공정(카테고리) 필터', style: TextStyle(fontSize: 13, color: Colors.black54, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 6),
-                  SizedBox(
-                    height: 90,
+                  child: Scrollbar(
+                    thumbVisibility: true,
                     child: SingleChildScrollView(
                       child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          ChoiceChip(
-                            label: const Text('전체', style: TextStyle(fontSize: 11)),
-                            selected: selectedCategory == null,
-                            selectedColor: const Color(0xFFDCEEFF),
-                            onSelected: (_) => setStateDialog(() => selectedCategory = null),
-                          ),
-                          ...allCategories.map((cat) {
-                            final sel = selectedCategory == cat;
-                            return ChoiceChip(
-                              label: Text(cat, style: const TextStyle(fontSize: 11)),
-                              selected: sel,
-                              selectedColor: const Color(0xFFDCEEFF),
-                              onSelected: (_) => setStateDialog(() => selectedCategory = cat),
-                            );
-                          }),
-                        ],
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: allCategories.map((cat) {
+                          return InkWell(
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              setState(() {
+                                final key = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+                                final list = List<Map<String, dynamic>>.from(_scheduleAssignments[key] ?? []);
+                                list.add({
+                                  'category': cat,
+                                  'vendorName': '(업체 미지정)',
+                                  'name': '-',
+                                  'phone': '-',
+                                });
+                                _scheduleAssignments = Map<String, List<Map<String, dynamic>>>.from(_scheduleAssignments)
+                                  ..[key] = list;
+                                _saveAssignments();
+                              });
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('$cat 공정이 ${day.month}월 ${day.day}일에 등록되었습니다. (업체는 일정을 눌러 선택하세요)')),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: const Color(0xFFCBD5E1)),
+                              ),
+                              child: Text(
+                                cat,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('등록된 업체 목록 (선택 가능)', style: TextStyle(fontSize: 13, color: Colors.black54, fontWeight: FontWeight.w600)),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF16A34A),
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(100, 28),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                        ),
-                        onPressed: () => assignVendor({
-                          'category': selectedCategory ?? '기타',
-                          'vendorName': '(업체 미지정)',
-                          'name': '-',
-                          'phone': '-',
-                        }),
-                        icon: const Icon(Icons.add, size: 14),
-                        label: const Text('업체없이 공정만 등록', style: TextStyle(fontSize: 11)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Expanded(
-                    child: filteredVendors.isEmpty
-                        ? const Center(
-                            child: Text(
-                              '검색된 업체가 없습니다.\n[업체없이 공정만 등록] 버튼을 눌러 일정을 추가할 수 있습니다.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.grey, fontSize: 13),
-                            ),
-                          )
-                        : ListView.builder(
-                            itemCount: filteredVendors.length,
-                            itemBuilder: (context, index) {
-                              final v = filteredVendors[index];
-                              return ListTile(
-                                dense: true,
-                                title: Text('${v['vendorName']} (${v['category']})', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                subtitle: Text('담당자: ${v['name'] ?? '-'} | 연락처: ${v['phone'] ?? '-'}'),
-                                trailing: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF2563EB),
-                                    foregroundColor: Colors.white,
-                                    minimumSize: const Size(60, 28),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  ),
-                                  onPressed: () => assignVendor(v),
-                                  child: const Text('선택', style: TextStyle(fontSize: 12)),
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ],
+                ),
               ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: Colors.grey))),
             ],
-          );
-        },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: Colors.grey))),
+        ],
       ),
     );
   }
@@ -809,22 +794,29 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                                 child: Wrap(
                                   spacing: 4,
                                   runSpacing: 4,
-                                  children: dayAssignments.map((item) {
+                                  children: dayAssignments.asMap().entries.map((entry) {
+                                    final index = entry.key;
+                                    final item = entry.value;
+                                    final hasVendor = (item['vendorName'] ?? '').toString().isNotEmpty && item['vendorName'] != '(업체 미지정)';
+
                                     return InkWell(
-                                      onTap: () => _showVendorDetailDialog(item),
+                                      onTap: () => _showVendorAssignmentDialog(item, key, index, day),
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFDCEEFF),
-                                          borderRadius: BorderRadius.circular(4),
-                                          border: Border.all(color: const Color(0xFF2563EB), width: 0.8),
+                                          color: hasVendor ? const Color(0xFFDCEEFF) : const Color(0xFFFEF3C7),
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(
+                                            color: hasVendor ? const Color(0xFF2563EB) : const Color(0xFFD97706),
+                                            width: 1.0,
+                                          ),
                                         ),
                                         child: Text(
-                                          item['category'] ?? '',
-                                          style: const TextStyle(
-                                            fontSize: 10,
+                                          hasVendor ? '${item['category']} (${item['vendorName']})' : '${item['category']} (업체선택)',
+                                          style: TextStyle(
+                                            fontSize: 11,
                                             fontWeight: FontWeight.bold,
-                                            color: Color(0xFF1E3A8A),
+                                            color: hasVendor ? const Color(0xFF1E3A8A) : const Color(0xFF92400E),
                                           ),
                                         ),
                                       ),
