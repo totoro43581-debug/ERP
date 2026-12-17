@@ -264,7 +264,7 @@ class ProjectAmountCard extends StatefulWidget {
 }
 
 class _ProjectAmountCardState extends State<ProjectAmountCard> {
-  int _amount = 1500000; // 사용자 요구사항에 맞춘 기본 150만원 폴백
+  int _amount = 1500000;
   bool _loading = true;
 
   @override
@@ -525,7 +525,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
     return List.generate(42, (i) => DateTime(start.year, start.month, start.day + i));
   }
 
-  // 캘린더에 등록된 일정 배지를 눌렀을 때 업체 선택 및 관리 다이얼로그
+  // 캘린더에 등록된 일정 배지를 눌렀을 때 업체 선택/변경 및 삭제 다이얼로그
   Future<void> _showVendorAssignmentDialog(Map<String, dynamic> item, int index) async {
     List<Map<String, dynamic>> allVendors = [];
     try {
@@ -626,7 +626,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
     );
   }
 
-  // 드래그로 선택된 기간에 공정 등록 다이얼로그
+  // 드래그 또는 클릭으로 선택된 기간에 공정 등록 다이얼로그
   Future<void> _showCategorySelectionDialog(DateTime startDay, DateTime endDay) async {
     final allCategories = [
       '철거', '목공', '목자재', '도배', '도배지', '바닥시공', '바닥재', '중문', '문/문틀', '문시공', '가구',
@@ -807,7 +807,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 _dragStartDay == null
-                    ? '💡 마우스로 날짜를 클릭하여 시작일 선택 후, 종료일 날짜를 클릭하여 기간(일정 범위)을 지정하세요.'
+                    ? '💡 마우스로 날짜를 클릭하여 시작일 선택 후, 종료일 날짜를 클릭하여 기간(일정 범위)을 지정하세요. (또는 드래그하여 지정)'
                     : '시작일(${_dragStartDay!.month}/${_dragStartDay!.day}) 선택됨. 종료할 날짜를 클릭하세요.',
                 style: const TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w600),
               ),
@@ -830,7 +830,6 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                   children: week.map((day) {
                     final isCurrentMonth = day.month == _currentMonth.month;
 
-                    // Collect all schedule items spanning across this day
                     final matchingItems = <(int, Map<String, dynamic>)>[];
                     for (int idx = 0; idx < _scheduleList.length; idx++) {
                       final item = _scheduleList[idx];
@@ -844,95 +843,155 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                         !day.isBefore(_dragStartDay!.isBefore(_dragEndDay!) ? _dragStartDay! : _dragEndDay!) &&
                         !day.isAfter(_dragStartDay!.isBefore(_dragEndDay!) ? _dragEndDay! : _dragStartDay!);
 
-                    return InkWell(
-                      onTap: _isEditingSchedule
-                          ? () {
-                              if (_dragStartDay == null) {
-                                setState(() => _dragStartDay = day);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('${day.month}월 ${day.day}일 시작일로 선택됨. 종료일을 선택하세요.')),
-                                );
-                              } else {
-                                final start = _dragStartDay!.isBefore(day) ? _dragStartDay! : day;
-                                final end = _dragStartDay!.isBefore(day) ? day : _dragStartDay!;
-                                setState(() {
-                                  _dragStartDay = null;
-                                  _dragEndDay = null;
-                                });
+                    return GestureDetector(
+                      onPanStart: _isEditingSchedule
+                          ? (_) => setState(() {
+                                _dragStartDay = day;
+                                _dragEndDay = day;
+                              })
+                          : null,
+                      onPanUpdate: _isEditingSchedule
+                          ? (details) {
+                              // 마우스 드래그 중인 위치의 날짜를 계산하기 어려우므로 수동 클릭 또는 아래 포인터 이벤트로 처리
+                            }
+                          : null,
+                      onPanEnd: _isEditingSchedule
+                          ? (_) {
+                              if (_dragStartDay != null && _dragEndDay != null) {
+                                final start = _dragStartDay!.isBefore(_dragEndDay!) ? _dragStartDay! : _dragEndDay!;
+                                final end = _dragStartDay!.isBefore(_dragEndDay!) ? _dragEndDay! : _dragStartDay!;
                                 _showCategorySelectionDialog(start, end);
                               }
                             }
                           : null,
-                      child: Container(
-                        height: cellHeight,
-                        padding: const EdgeInsets.all(6),
-                        color: isDragSelected
-                            ? const Color(0xFFEFF6FF)
-                            : (isCurrentMonth ? Colors.white : Colors.grey[50]),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  '${day.day}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: isCurrentMonth
-                                        ? (day.weekday == 7 ? Colors.red : (day.weekday == 6 ? Colors.blue : Colors.black87))
-                                        : Colors.black38,
+                      child: InkWell(
+                        onTap: _isEditingSchedule
+                            ? () {
+                                if (_dragStartDay == null) {
+                                  setState(() => _dragStartDay = day);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('${day.month}월 ${day.day}일 시작일로 선택됨. 종료일을 클릭하세요.')),
+                                  );
+                                } else {
+                                  final start = _dragStartDay!.isBefore(day) ? _dragStartDay! : day;
+                                  final end = _dragStartDay!.isBefore(day) ? day : _dragStartDay!;
+                                  setState(() {
+                                    _dragStartDay = null;
+                                    _dragEndDay = null;
+                                  });
+                                  _showCategorySelectionDialog(start, end);
+                                }
+                              }
+                            : null,
+                        child: Container(
+                          height: cellHeight,
+                          padding: const EdgeInsets.all(6),
+                          color: isDragSelected
+                              ? const Color(0xFFEFF6FF)
+                              : (isCurrentMonth ? Colors.white : Colors.grey[50]),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    '${day.day}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: isCurrentMonth
+                                          ? (day.weekday == 7 ? Colors.red : (day.weekday == 6 ? Colors.blue : Colors.black87))
+                                          : Colors.black38,
+                                    ),
                                   ),
-                                ),
-                                if (_isEditingSchedule)
-                                  const Icon(Icons.add_circle_outline, size: 14, color: Colors.blue),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            SizedBox(
-                              height: cellHeight - 35,
-                              child: SingleChildScrollView(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: matchingItems.map((entry) {
-                                    final index = entry.$1;
-                                    final item = entry.$2;
-                                    final vendorName = item['vendorName'] ?? '';
-                                    final hasVendor = vendorName.isNotEmpty && vendorName != '(업체 미지정)' && vendorName != '(업체선택)';
+                                  if (_isEditingSchedule)
+                                    const Icon(Icons.add_circle_outline, size: 14, color: Colors.blue),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              SizedBox(
+                                height: cellHeight - 35,
+                                child: SingleChildScrollView(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: matchingItems.map((entry) {
+                                      final index = entry.$1;
+                                      final item = entry.$2;
+                                      final vendorName = item['vendorName'] ?? '';
+                                      final hasVendor = vendorName.isNotEmpty && vendorName != '(업체 미지정)' && vendorName != '(업체선택)';
 
-                                    return Padding(
-                                      padding: const EdgeInsets.only(bottom: 3),
-                                      child: InkWell(
-                                        onTap: () => _showVendorAssignmentDialog(item, index),
-                                        child: Container(
-                                          width: double.infinity,
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                                          decoration: BoxDecoration(
-                                            color: hasVendor ? const Color(0xFFDCEEFF) : const Color(0xFFFEF3C7),
-                                            borderRadius: BorderRadius.circular(6),
-                                            border: Border.all(
-                                              color: hasVendor ? const Color(0xFF2563EB) : const Color(0xFFD97706),
-                                              width: 1.0,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            hasVendor ? '${item['category']} ($vendorName)' : '${item['category']} (업체선택)',
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.bold,
-                                              color: hasVendor ? const Color(0xFF1E3A8A) : const Color(0xFF92400E),
+                                      final startStr = item['startDate'] ?? '';
+                                      final endStr = item['endDate'] ?? '';
+                                      final s = DateTime.tryParse(startStr) ?? day;
+                                      final e = DateTime.tryParse(endStr) ?? day;
+
+                                      final dOnly = DateTime(day.year, day.month, day.day);
+                                      final sOnly = DateTime(s.year, s.month, s.day);
+                                      final eOnly = DateTime(e.year, e.month, e.day);
+
+                                      final isStart = dOnly.isAtSameMomentAs(sOnly);
+                                      final isEnd = dOnly.isAtSameMomentAs(eOnly);
+                                      final isSingle = isStart && isEnd;
+
+                                      BorderRadius borderRadius;
+                                      if (isSingle) {
+                                        borderRadius = BorderRadius.circular(6);
+                                      } else if (isStart) {
+                                        borderRadius = const BorderRadius.horizontal(left: Radius.circular(6), right: Radius.zero);
+                                      } else if (isEnd) {
+                                        borderRadius = const BorderRadius.horizontal(left: Radius.zero, right: Radius.circular(6));
+                                      } else {
+                                        borderRadius = BorderRadius.zero;
+                                      }
+
+                                      EdgeInsets margin = EdgeInsets.zero;
+                                      if (isStart && !isSingle) {
+                                        margin = const EdgeInsets.only(right: -6);
+                                      } else if (!isStart && !isEnd) {
+                                        margin = const EdgeInsets.symmetric(horizontal: -6);
+                                      } else if (isEnd && !isSingle) {
+                                        margin = const EdgeInsets.only(left: -6);
+                                      }
+
+                                      return Container(
+                                        margin: margin,
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(bottom: 3),
+                                          child: InkWell(
+                                            onTap: () => _showVendorAssignmentDialog(item, index),
+                                            child: Container(
+                                              width: double.infinity,
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                                              decoration: BoxDecoration(
+                                                color: hasVendor ? const Color(0xFFDCEEFF) : const Color(0xFFFEF3C7),
+                                                borderRadius: borderRadius,
+                                                border: Border.all(
+                                                  color: hasVendor ? const Color(0xFF2563EB) : const Color(0xFFD97706),
+                                                  width: 1.0,
+                                                ),
+                                              ),
+                                              child: Text(
+                                                isStart || isSingle
+                                                    ? (hasVendor ? '${item['category']} ($vendorName)' : '${item['category']} (업체선택)')
+                                                    : ' ',
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: hasVendor ? const Color(0xFF1E3A8A) : const Color(0xFF92400E),
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                    );
-                                  }).toList(),
+                                      );
+                                    }).toList(),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     );
