@@ -26,6 +26,7 @@ import 'package:hoho/screen/setting/vendor_list_screen_web.dart';
 
 // 휴지통
 import 'package:hoho/screen/common/recycle_bin_screen_web.dart';
+import 'package:hoho/screen/common/customer_sales_dashboard_web.dart';
 
 // 통합일정
 import 'package:hoho/screen/schedule/schedule_screen_web.dart';
@@ -66,6 +67,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   bool _isAdmin = false;
   int _managementResetKey = 0;
   bool _isCustomerFolderExpanded = true;
+  bool _isCustomerDashboard = true;
   bool _isManagementFolderExpanded = true;
   String _managementSubScreen = 'dashboard';
 
@@ -241,7 +243,13 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 InkWell(
-                  onTap: () => setState(() => _isCustomerFolderExpanded = !_isCustomerFolderExpanded),
+                  onTap: () => setState(() {
+                    _isCustomerFolderExpanded = !_isCustomerFolderExpanded;
+                    if (_isCustomerFolderExpanded) {
+                      _isCustomerDashboard = true;
+                      _selectedIndex = 0;
+                    }
+                  }),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     height: 44,
@@ -276,17 +284,48 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
                   ),
                 ),
                 if (_isCustomerFolderExpanded) ...[
+                  // 대시보드
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
+                    child: InkWell(
+                      onTap: () => setState(() {
+                        _isCustomerDashboard = true;
+                        _selectedIndex = 0;
+                      }),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: _isCustomerDashboard && (_selectedIndex == 0 || _selectedIndex == 1)
+                              ? const Color(0xFFDCEEFF)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.dashboard_outlined, size: 16, color: Colors.black54),
+                            SizedBox(width: 10),
+                            Text('대시보드', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                   for (int i = 0; i <= 1; i++) ...[
                     Padding(
                       padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
                       child: InkWell(
-                        onTap: () => _leaveEstimate(() => _onMenuTap(i)),
+                        onTap: () => _leaveEstimate(() {
+                          setState(() => _isCustomerDashboard = false);
+                          _onMenuTap(i);
+                        }),
                         borderRadius: BorderRadius.circular(8),
                         child: Container(
                           height: 38,
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
-                            color: (_popupIndex == null) && _selectedIndex == i
+                            color: !_isCustomerDashboard && (_popupIndex == null) && _selectedIndex == i
                                 ? const Color(0xFFDCEEFF)
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(8),
@@ -296,7 +335,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
                               Icon(
                                 icons[i],
                                 size: 16,
-                                color: (_popupIndex == null) && _selectedIndex == i
+                                color: !_isCustomerDashboard && (_popupIndex == null) && _selectedIndex == i
                                     ? Colors.black
                                     : Colors.black54,
                               ),
@@ -305,10 +344,10 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
                                 _menuItems[i],
                                 style: TextStyle(
                                   fontSize: 13,
-                                  fontWeight: (_popupIndex == null) && _selectedIndex == i
+                                  fontWeight: !_isCustomerDashboard && (_popupIndex == null) && _selectedIndex == i
                                       ? FontWeight.bold
                                       : FontWeight.w500,
-                                  color: (_popupIndex == null) && _selectedIndex == i
+                                  color: !_isCustomerDashboard && (_popupIndex == null) && _selectedIndex == i
                                       ? Colors.black
                                       : Colors.black87,
                                 ),
@@ -842,6 +881,19 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
             onTimeline: (_) {},
           );
         },
+      );
+    }
+
+    if (_isCustomerDashboard && (_selectedIndex == 0 || _selectedIndex == 1)) {
+      return CustomerSalesDashboardWeb(
+        onOpenReception: () => setState(() {
+          _isCustomerDashboard = false;
+          _onMenuTap(0);
+        }),
+        onOpenConsultation: () => setState(() {
+          _isCustomerDashboard = false;
+          _onMenuTap(1);
+        }),
       );
     }
 
