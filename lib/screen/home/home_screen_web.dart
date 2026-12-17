@@ -244,18 +244,16 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               children: [
                 InkWell(
                   onTap: () => setState(() {
+                    _isCustomerDashboard = true;
+                    _selectedIndex = 0;
                     _isCustomerFolderExpanded = !_isCustomerFolderExpanded;
-                    if (_isCustomerFolderExpanded) {
-                      _isCustomerDashboard = true;
-                      _selectedIndex = 0;
-                    }
                   }),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(
-                      color: isCustomerActive && !_isCustomerFolderExpanded
+                      color: _isCustomerDashboard && (_selectedIndex == 0 || _selectedIndex == 1)
                           ? const Color(0xFFDCEEFF)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(8),
@@ -284,34 +282,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
                   ),
                 ),
                 if (_isCustomerFolderExpanded) ...[
-                  // 대시보드
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
-                    child: InkWell(
-                      onTap: () => setState(() {
-                        _isCustomerDashboard = true;
-                        _selectedIndex = 0;
-                      }),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        height: 38,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: _isCustomerDashboard && (_selectedIndex == 0 || _selectedIndex == 1)
-                              ? const Color(0xFFDCEEFF)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Row(
-                          children: [
-                            Icon(Icons.dashboard_outlined, size: 16, color: Colors.black54),
-                            SizedBox(width: 10),
-                            Text('대시보드', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
                   for (int i = 0; i <= 1; i++) ...[
                     Padding(
                       padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
@@ -408,7 +378,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
             ),
           ],
 
-          // 📁 관리 폴더 (대시보드 + 업체 + 이용자 + 공휴일 + 휴지통)
+          // 📁 관리 폴더 (업체 + 이용자 + 공휴일 + 휴지통)
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 4),
             child: Column(
@@ -416,18 +386,16 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               children: [
                 InkWell(
                   onTap: () => setState(() {
+                    _selectedIndex = 7;
+                    _managementSubScreen = 'dashboard';
                     _isManagementFolderExpanded = !_isManagementFolderExpanded;
-                    if (_isManagementFolderExpanded) {
-                      _selectedIndex = 7;
-                      _managementSubScreen = 'dashboard';
-                    }
                   }),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(
-                      color: isManagementActive && !_isManagementFolderExpanded
+                      color: _selectedIndex == 7 && _managementSubScreen == 'dashboard'
                           ? const Color(0xFFDCEEFF)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(8),
@@ -456,34 +424,6 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
                   ),
                 ),
                 if (_isManagementFolderExpanded) ...[
-                  // 대시보드
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
-                    child: InkWell(
-                      onTap: () => setState(() {
-                        _selectedIndex = 7;
-                        _managementSubScreen = 'dashboard';
-                      }),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        height: 38,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: _selectedIndex == 7 && _managementSubScreen == 'dashboard'
-                              ? const Color(0xFFDCEEFF)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Row(
-                          children: [
-                            Icon(Icons.dashboard_outlined, size: 16, color: Colors.black54),
-                            SizedBox(width: 10),
-                            Text('대시보드', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
                   // 업체 관리
                   Padding(
                     padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
