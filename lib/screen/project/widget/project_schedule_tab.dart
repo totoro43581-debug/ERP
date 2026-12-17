@@ -208,8 +208,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                               Navigator.pop(ctx);
                               setState(() {
                                 final startStr = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-                                final endDay = day.add(const Duration(days: 2)); // 기본 3일 간격
-                                final endStr = '${endDay.year}-${endDay.month.toString().padLeft(2, '0')}-${endDay.day.toString().padLeft(2, '0')}';
+                                final endStr = startStr; // 기본 1일 일정 (버튼으로 연장 가능)
 
                                 _scheduleList.add({
                                   'category': cat,
@@ -222,7 +221,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                                 _saveAssignments();
                               });
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('${day.month}월 ${day.day}일 $cat 공정이 등록되었습니다. (바를 드래그하여 기간을 조정하세요)')),
+                                SnackBar(content: Text('${day.month}월 ${day.day}일 $cat 공정이 등록되었습니다. (+ 버튼을 눌러 기간을 연장하세요)')),
                               );
                             },
                             borderRadius: BorderRadius.circular(8),
@@ -335,7 +334,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                '💡 날짜를 클릭하여 공정을 등록하고, 등록된 일정 바의 양 끝을 드래그하거나 수정하여 기간을 자유롭게 조절하세요.',
+                '💡 날짜를 클릭하여 공정을 등록하고, 일정 바의 [+] [-] 버튼을 눌러 기간(일정 범위)을 정확하게 연장하거나 단축하세요.',
                 style: TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w600),
               ),
             ),
@@ -427,67 +426,71 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                                       borderRadius = BorderRadius.zero;
                                     }
 
-                                    EdgeInsets margin = EdgeInsets.zero;
-
-                                    return GestureDetector(
-                                      onHorizontalDragUpdate: _isEditingSchedule
-                                          ? (details) {
-                                              setState(() {
-                                                if (details.delta.dx > 2) {
-                                                  // 드래그 우측: 종료일 연장 (+1일)
-                                                  final curEnd = DateTime.tryParse(item['endDate'] ?? endStr) ?? e;
-                                                  final nextEnd = curEnd.add(const Duration(days: 1));
-                                                  item['endDate'] = '${nextEnd.year}-${nextEnd.month.toString().padLeft(2, '0')}-${nextEnd.day.toString().padLeft(2, '0')}';
-                                                  _saveAssignments();
-                                                } else if (details.delta.dx < -2) {
-                                                  // 드래그 좌측: 종료일 단축 (-1일)
-                                                  final curEnd = DateTime.tryParse(item['endDate'] ?? endStr) ?? e;
-                                                  if (curEnd.isAfter(s)) {
-                                                    final prevEnd = curEnd.subtract(const Duration(days: 1));
-                                                    item['endDate'] = '${prevEnd.year}-${prevEnd.month.toString().padLeft(2, '0')}-${prevEnd.day.toString().padLeft(2, '0')}';
-                                                    _saveAssignments();
-                                                  }
-                                                }
-                                              });
-                                            }
-                                          : null,
-                                      child: Container(
-                                        margin: margin,
-                                        child: Padding(
-                                          padding: const EdgeInsets.only(bottom: 3),
-                                          child: InkWell(
-                                            onTap: () => _showVendorAssignmentDialog(item, index),
-                                            child: Container(
-                                              width: double.infinity,
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-                                              decoration: BoxDecoration(
-                                                color: hasVendor ? const Color(0xFFDCEEFF) : const Color(0xFFFEF3C7),
-                                                borderRadius: borderRadius,
-                                                border: Border.all(
-                                                  color: hasVendor ? const Color(0xFF2563EB) : const Color(0xFFD97706),
-                                                  width: 1.0,
-                                                ),
+                                    return Container(
+                                      margin: EdgeInsets.zero,
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(bottom: 3),
+                                        child: InkWell(
+                                          onTap: () => _showVendorAssignmentDialog(item, index),
+                                          child: Container(
+                                            width: double.infinity,
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                                            decoration: BoxDecoration(
+                                              color: hasVendor ? const Color(0xFFDCEEFF) : const Color(0xFFFEF3C7),
+                                              borderRadius: borderRadius,
+                                              border: Border.all(
+                                                color: hasVendor ? const Color(0xFF2563EB) : const Color(0xFFD97706),
+                                                width: 1.0,
                                               ),
-                                              child: Row(
-                                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                                children: [
-                                                  Expanded(
-                                                    child: Text(
-                                                      isStart || isSingle
-                                                          ? (hasVendor ? '${item['category']} ($vendorName)' : '${item['category']} (업체선택)')
-                                                          : ' ',
-                                                      overflow: TextOverflow.ellipsis,
-                                                      style: TextStyle(
-                                                        fontSize: 11,
-                                                        fontWeight: FontWeight.bold,
-                                                        color: hasVendor ? const Color(0xFF1E3A8A) : const Color(0xFF92400E),
-                                                      ),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    isStart || isSingle
+                                                        ? (hasVendor ? '${item['category']} ($vendorName)' : '${item['category']} (업체선택)')
+                                                        : ' ',
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: hasVendor ? const Color(0xFF1E3A8A) : const Color(0xFF92400E),
                                                     ),
                                                   ),
-                                                  if (_isEditingSchedule && (isStart || isSingle))
-                                                    const Icon(Icons.drag_handle, size: 12, color: Colors.black38),
-                                                ],
-                                              ),
+                                                ),
+                                                if (_isEditingSchedule && (isStart || isSingle))
+                                                  Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      InkWell(
+                                                        onTap: () {
+                                                          setState(() {
+                                                            final curEnd = DateTime.tryParse(item['endDate'] ?? endStr) ?? e;
+                                                            if (curEnd.isAfter(s)) {
+                                                              final prevEnd = curEnd.subtract(const Duration(days: 1));
+                                                              item['endDate'] = '${prevEnd.year}-${prevEnd.month.toString().padLeft(2, '0')}-${prevEnd.day.toString().padLeft(2, '0')}';
+                                                              _saveAssignments();
+                                                            }
+                                                          });
+                                                        },
+                                                        child: const Icon(Icons.remove_circle_outline, size: 14, color: Colors.blueGrey),
+                                                      ),
+                                                      const SizedBox(width: 4),
+                                                      InkWell(
+                                                        onTap: () {
+                                                          setState(() {
+                                                            final curEnd = DateTime.tryParse(item['endDate'] ?? endStr) ?? e;
+                                                            final nextEnd = curEnd.add(const Duration(days: 1));
+                                                            item['endDate'] = '${nextEnd.year}-${nextEnd.month.toString().padLeft(2, '0')}-${nextEnd.day.toString().padLeft(2, '0')}';
+                                                            _saveAssignments();
+                                                          });
+                                                        },
+                                                        child: const Icon(Icons.add_circle_outline, size: 14, color: Colors.blue),
+                                                      ),
+                                                    ],
+                                                  ),
+                                              ],
                                             ),
                                           ),
                                         ),
