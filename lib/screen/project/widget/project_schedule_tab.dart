@@ -18,7 +18,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
   bool _isEditingSchedule = false;
   final List<Map<String, dynamic>> _scheduleList = [];
 
-  // 서로 다른 일정을 한눈에 구분할 수 있는 선명한 색상 팔레트
+  // 일정 항목별 고유 색상 팔레트
   final List<Color> _palette = const [
     Color(0xFF2563EB), // 파란색
     Color(0xFF16A34A), // 초록색
@@ -225,7 +225,8 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                               Navigator.pop(ctx);
                               setState(() {
                                 final startStr = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-                                final endStr = startStr; // 기본 1일 일정
+                                final endDay = day.add(const Duration(days: 2)); // 기본 3일 간격
+                                final endStr = '${endDay.year}-${endDay.month.toString().padLeft(2, '0')}-${endDay.day.toString().padLeft(2, '0')}';
 
                                 _scheduleList.add({
                                   'category': cat,
@@ -238,7 +239,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                                 _saveAssignments();
                               });
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('${day.month}월 ${day.day}일 $cat 공정이 등록되었습니다. (+ 버튼을 눌러 기간을 연장하세요)')),
+                                SnackBar(content: Text('${day.month}월 ${day.day}일 $cat 공정이 등록되었습니다. (우측 [+] 버튼으로 기간 연장)')),
                               );
                             },
                             borderRadius: BorderRadius.circular(8),
@@ -352,7 +353,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                '💡 날짜를 클릭하여 공정을 등록하고, 일정 바의 [+] [-] 버튼을 눌러 기간을 정확하게 연장하거나 단축하세요.',
+                '💡 날짜를 클릭하여 공정을 등록하고, 일정 바의 [+] [-] 버튼을 눌러 기간을 정확하게 연장하거나 단축하세요. 동일한 항목은 항상 같은 레인(행)으로 정렬됩니다.',
                 style: TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w600),
               ),
             ),
@@ -374,22 +375,14 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                   children: week.map((day) {
                     final isCurrentMonth = day.month == _currentMonth.month;
 
-                    final matchingItems = <(int, Map<String, dynamic>)>[];
-                    for (int idx = 0; idx < _scheduleList.length; idx++) {
-                      final item = _scheduleList[idx];
-                      if (_isDayInRange(day, item['startDate'], item['endDate'])) {
-                        matchingItems.add((idx, item));
-                      }
-                    }
-
                     return InkWell(
                       onTap: _isEditingSchedule ? () => _showCategorySelectionDialog(day) : null,
                       child: Container(
+                        constraints: const BoxConstraints(minHeight: 120),
                         padding: const EdgeInsets.all(6),
                         color: isCurrentMonth ? Colors.white : Colors.grey[50],
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -409,12 +402,18 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                               ],
                             ),
                             const SizedBox(height: 4),
+                            // 모든 일정 항목에 대해 고유 인덱스(레인)를 기준으로 슬롯을 생성하여 동일 항목이 항상 같은 위치(레인)에 오도록 렌더링
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
-                              mainAxisSize: MainAxisSize.min,
-                              children: matchingItems.map((entry) {
-                                final index = entry.$1;
-                                final item = entry.$2;
+                              children: List.generate(_scheduleList.length, (index) {
+                                final item = _scheduleList[index];
+                                final inRange = _isDayInRange(day, item['startDate'], item['endDate']);
+
+                                if (!inRange) {
+                                  // 해당 날짜에 이 일정이 없어도 빈 공간(SizedBox)을 유지하여 다른 날짜와 수직 레인을 완벽하게 일치시킴
+                                  return const SizedBox(height: 32);
+                                }
+
                                 final vendorName = item['vendorName'] ?? '';
                                 final hasVendor = vendorName.isNotEmpty && vendorName != '(업체 미지정)' && vendorName != '(업체선택)';
 
@@ -444,70 +443,70 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
 
                                 final barColor = _getColorForIndex(index);
 
-                                return Container(
-                                  margin: EdgeInsets.zero,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(bottom: 3),
-                                    child: InkWell(
-                                      onTap: () => _showVendorAssignmentDialog(item, index),
-                                      child: Container(
-                                        width: double.infinity,
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-                                        decoration: BoxDecoration(
-                                          color: barColor.withValues(alpha: 0.12),
-                                          borderRadius: borderRadius,
-                                          border: Border.all(
-                                            color: barColor,
-                                            width: 1.2,
-                                          ),
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 3),
+                                  child: InkWell(
+                                    onTap: () => _showVendorAssignmentDialog(item, index),
+                                    child: Container(
+                                      width: double.infinity,
+                                      height: 28,
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: barColor.withValues(alpha: 0.12),
+                                        borderRadius: borderRadius,
+                                        border: Border.all(
+                                          color: barColor,
+                                          width: 1.2,
                                         ),
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                hasVendor ? '${item['category']} ($vendorName)' : '${item['category']} (업체선택)',
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: barColor,
-                                                ),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              isStart || isSingle
+                                                  ? (hasVendor ? '${item['category']} ($vendorName)' : '${item['category']} (업체선택)')
+                                                  : item['category'] ?? '', // 중간/끝 칸에도 공정명 표시
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: barColor,
                                               ),
                                             ),
-                                            if (_isEditingSchedule)
-                                              Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  InkWell(
-                                                    onTap: () {
-                                                      setState(() {
-                                                        final curEnd = DateTime.tryParse(item['endDate'] ?? endStr) ?? e;
-                                                        if (curEnd.isAfter(s)) {
-                                                          final prevEnd = curEnd.subtract(const Duration(days: 1));
-                                                          item['endDate'] = '${prevEnd.year}-${prevEnd.month.toString().padLeft(2, '0')}-${prevEnd.day.toString().padLeft(2, '0')}';
-                                                          _saveAssignments();
-                                                        }
-                                                      });
-                                                    },
-                                                    child: Icon(Icons.remove_circle_outline, size: 14, color: barColor),
-                                                  ),
-                                                  const SizedBox(width: 4),
-                                                  InkWell(
-                                                    onTap: () {
-                                                      setState(() {
-                                                        final curEnd = DateTime.tryParse(item['endDate'] ?? endStr) ?? e;
-                                                        final nextEnd = curEnd.add(const Duration(days: 1));
-                                                        item['endDate'] = '${nextEnd.year}-${nextEnd.month.toString().padLeft(2, '0')}-${nextEnd.day.toString().padLeft(2, '0')}';
+                                          ),
+                                          if (_isEditingSchedule && (isStart || isSingle))
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                InkWell(
+                                                  onTap: () {
+                                                    setState(() {
+                                                      final curEnd = DateTime.tryParse(item['endDate'] ?? endStr) ?? e;
+                                                      if (curEnd.isAfter(s)) {
+                                                        final prevEnd = curEnd.subtract(const Duration(days: 1));
+                                                        item['endDate'] = '${prevEnd.year}-${prevEnd.month.toString().padLeft(2, '0')}-${prevEnd.day.toString().padLeft(2, '0')}';
                                                         _saveAssignments();
-                                                      });
-                                                    },
-                                                    child: Icon(Icons.add_circle_outline, size: 14, color: barColor),
-                                                  ),
-                                                ],
-                                              ),
-                                          ],
-                                        ),
+                                                      }
+                                                    });
+                                                  },
+                                                  child: Icon(Icons.remove_circle_outline, size: 14, color: barColor),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                InkWell(
+                                                  onTap: () {
+                                                    setState(() {
+                                                      final curEnd = DateTime.tryParse(item['endDate'] ?? endStr) ?? e;
+                                                      final nextEnd = curEnd.add(const Duration(days: 1));
+                                                      item['endDate'] = '${nextEnd.year}-${nextEnd.month.toString().padLeft(2, '0')}-${nextEnd.day.toString().padLeft(2, '0')}';
+                                                      _saveAssignments();
+                                                    });
+                                                  },
+                                                  child: Icon(Icons.add_circle_outline, size: 14, color: barColor),
+                                                ),
+                                              ],
+                                            ),
+                                        ],
                                       ),
                                     ),
                                   ),
