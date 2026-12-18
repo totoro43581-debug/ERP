@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
+import 'package:hoho/screen/estimate/estimate_database.dart';
+import 'package:hoho/screen/estimate/estimate_amount.dart';
+import 'package:hoho/screen/estimate/estimate_content.dart';
+import 'package:hoho/screen/estimate/estimate_header.dart';
+import 'package:hoho/screen/estimate/estimate_summary.dart';
 
 class ProjectEstimateTabContent extends StatefulWidget {
   final Map<String, dynamic> projectData;
@@ -20,6 +24,12 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
   bool _loading = true;
   List<Map<String, dynamic>> _linkedEstimates = [];
   String? _selectedEstimateId;
+
+  Map<String, dynamic>? _activeEstimateData;
+  EstimateDraft? _draft;
+  EstimateManager? _manager;
+  bool _saving = false;
+  bool _dirty = false;
 
   @override
   void initState() {
@@ -58,7 +68,7 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
         }
       }
 
-      // 버전(차수) 순으로 정렬 (1차, 2차, ...)
+      // 버전(차수) 순으로 정렬
       matched.sort((a, b) {
         final vA = int.tryParse((a['version'] ?? a['revision'] ?? 1).toString()) ?? 1;
         final vB = int.tryParse((b['version'] ?? b['revision'] ?? 1).toString()) ?? 1;
@@ -68,8 +78,12 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
       if (mounted) {
         setState(() {
           _linkedEstimates = matched;
-          if (_linkedEstimates.isNotEmpty && (_selectedEstimateId == null || !_linkedEstimates.any((e) => e['id'] == _selectedEstimateId))) {
-            _selectedEstimateId = _linkedEstimates.last['id']?.toString(); // 기본적으로 가장 최신 차수 선택
+          if (_linkedEstimates.isNotEmpty) {
+            _selectedEstimateId ??= _linkedEstimates.last['id']?.toString();
+            _setActiveEstimate(_selectedEstimateId!);
+          } else {
+            _activeEstimateData = null;
+            _draft = null;
           }
           _loading = false;
         });
@@ -79,65 +93,80 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
     }
   }
 
-  Future<void> _createNewRevision(Map<String, dynamic> sourceEstimate) async {
+  Future<void> _setActiveEstimate(String id) async {
     try {
-      final existingVersions = _linkedEstimates.map((e) => int.tryParse((e['version'] ?? e['revision'] ?? 1).toString()) ?? 1).toList();
-      final maxVersion = existingVersions.isNotEmpty ? existingVersions.reduce((a, b) => a > b ? a : b) : 1;
-      final newVersion = maxVersion + 1;
-
-      final newData = Map<String, dynamic>.from(sourceEstimate);
-      newData.remove('id');
-      newData['version'] = newVersion;
-      newData['revision'] = newVersion;
-      newData['title'] = '${newVersion}차 견적서';
-      newData['createdAt'] = ErpStore.serverTime;
-      newData['updatedAt'] = ErpStore.serverTime;
-
-      final docRef = await ErpStore.instance.collection('estimates').add(newData);
-      await docRef.update({'id': docRef.id});
-
-      await _loadLinkedEstimates();
+      final data = await EstimateDatabase.read(id);
+      final lines = data['estimateLines'] ?? const [];
       setState(() {
-        _selectedEstimateId = docRef.id;
+        _selectedEstimateId = id;
+        _activeEstimateData = data;
+        _draft = EstimateDraft(lines);
+        _dirty = false;
       });
-
-      if (widget.onOpenEstimateEdit != null) {
-        widget.onOpenEstimateEdit!(docRef.id);
-      }
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${newVersion}차 견적서(복사본)가 생성되었습니다. 수정 후 저장하세요.')),
-        );
-      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('새 차수 생성 오류: $e')),
+          SnackBar(content: Text('견적서 불러오기 실패: $e')),
         );
       }
     }
   }
 
-  String _s(dynamic v) => (v ?? '').toString();
+  Future<void> _saveEstimate({bool asNewRevision = false}) async {
+    if (_draft == null || _selectedEstimateId == null) return;
+    if (_draft!.error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_draft!.error!)));
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      String targetId = _selectedEstimateId!;
+
+      if (asNewRevision) {
+        final existingVersions = _linkedEstimates.map((e) => int.tryParse((e['version'] ?? e['revision'] ?? 1).toString()) ?? 1).toList();
+        final maxVersion = existingVersions.isNotEmpty ? existingVersions.reduce((a, b) => a > b ? a : b) : 1;
+        final newVersion = maxVersion + 1;
+
+        final newData = {
+          ...Map<String, dynamic>.from(_activeEstimateData ?? {}),
+          ..._draft!.toMap(),
+          'version': newVersion,
+          'revision': newVersion,
+          'title': '$newVersion차 견적서',
+          'createdAt': ErpStore.serverTime,
+          'updatedAt': ErpStore.serverTime,
+        };
+        newData.remove('id');
+
+        final docRef = await ErpStore.instance.collection('estimates').add(newData);
+        await docRef.update({'id': docRef.id});
+        targetId = docRef.id;
+      } else {
+        await EstimateDatabase.save(targetId, _draft!, manager: _manager);
+      }
+
+      await _loadLinkedEstimates();
+      await _setActiveEstimate(targetId);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(asNewRevision ? '새 차수(복사) 견적서로 저장되었습니다.' : '견적서가 저장되었습니다.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('저장 실패: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final formatter = NumberFormat('#,###');
-    final selectedEst = _linkedEstimates.firstWhere(
-      (e) => e['id']?.toString() == _selectedEstimateId,
-      orElse: () => _linkedEstimates.isNotEmpty ? _linkedEstimates.first : {},
-    );
-
-    final estId = selectedEst['id']?.toString() ?? '';
-    final versionNum = selectedEst['version'] ?? selectedEst['revision'] ?? 1;
-    final totalSum = int.tryParse((selectedEst['payTotalSum'] ?? selectedEst['totalSum'] ?? 0).toString()) ?? 0;
-    final supplySum = int.tryParse((selectedEst['supplySum'] ?? selectedEst['supplyTotal'] ?? (totalSum / 1.1).round()).toString()) ?? 0;
-    final vatSum = int.tryParse((selectedEst['vatSum'] ?? selectedEst['vatTotal'] ?? (totalSum - supplySum)).toString()) ?? 0;
-    final dateStr = (selectedEst['createdAt'] ?? '').toString().split('T').first;
-    final customerName = selectedEst['customerName'] ?? '고객명 미지정';
-    final lines = (selectedEst['estimateLines'] ?? selectedEst['items'] ?? selectedEst['lines'] ?? []) as List;
-
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -154,16 +183,16 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
               const Text('견적 및 계약 관리', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
               Row(
                 children: [
-                  if (_linkedEstimates.isNotEmpty)
+                  if (_linkedEstimates.isNotEmpty && _activeEstimateData != null)
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF16A34A),
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                       ),
-                      onPressed: () => _createNewRevision(selectedEst),
+                      onPressed: _saving ? null : () => _saveEstimate(asNewRevision: true),
                       icon: const Icon(Icons.copy, size: 16),
-                      label: const Text('새 차수(복사) 견적 만들기', style: TextStyle(fontWeight: FontWeight.bold)),
+                      label: const Text('새 차수(복사)로 저장', style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
@@ -227,7 +256,7 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
                                     );
                                   }).toList(),
                                   onChanged: (v) {
-                                    if (v != null) setState(() => _selectedEstimateId = v);
+                                    if (v != null) _setActiveEstimate(v);
                                   },
                                 ),
                               ),
@@ -235,7 +264,7 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        // 선택된 차수의 견적서 네모 박스
+                        // 네모 박스 안에 실제 수정 가능한 견적서 폼(Header + Content + Summary) 임베드
                         Container(
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
@@ -243,101 +272,52 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: const Color(0xFFCBD5E1), width: 1),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.description, size: 18, color: Color(0xFF2563EB)),
-                                      const SizedBox(width: 8),
-                                      Text('$versionNum차 견적서 (고객명: $customerName)', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.black87)),
-                                      const SizedBox(width: 16),
-                                      Text('등록일: $dateStr', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                    ],
-                                  ),
-                                  ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF2563EB),
-                                      foregroundColor: Colors.white,
-                                      minimumSize: const Size(120, 32),
-                                    ),
-                                    onPressed: () => widget.onOpenEstimateEdit?.call(estId),
-                                    icon: const Icon(Icons.edit, size: 14),
-                                    label: Text('$versionNum차 수정하기', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                                  ),
-                                ],
-                              ),
-                              const Divider(height: 24),
-                              const Text('📋 견적 상세 내역', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A))),
-                              const SizedBox(height: 8),
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                                ),
-                                child: lines.isEmpty
-                                    ? const Padding(
-                                        padding: EdgeInsets.all(20),
-                                        child: Center(child: Text('등록된 견적 상세 품목이 없습니다.', style: TextStyle(color: Colors.grey, fontSize: 12))),
-                                      )
-                                    : SingleChildScrollView(
-                                        scrollDirection: Axis.horizontal,
-                                        child: DataTable(
-                                          headingRowColor: WidgetStateProperty.all(const Color(0xFFF1F5F9)),
-                                          headingRowHeight: 36,
-                                          dataRowMinHeight: 32,
-                                          dataRowMaxHeight: 38,
-                                          columns: const [
-                                            DataColumn(label: Text('공종', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                                            DataColumn(label: Text('품명 / 규격', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                                            DataColumn(label: Text('수량', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                                            DataColumn(label: Text('단가', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                                            DataColumn(label: Text('공급가액', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                                          ],
-                                          rows: lines.map((l) {
-                                            final m = l is Map ? Map<String, dynamic>.from(l) : <String, dynamic>{};
-                                            final cat = _s(m['category'] ?? m['subCategory']);
-                                            final name = _s(m['name'] ?? m['itemName'] ?? m['title']);
-                                            final qty = double.tryParse(_s(m['qty'] ?? m['quantity'])) ?? 1.0;
-                                            final unitPrice = double.tryParse(_s(m['unitPrice'] ?? m['price'])) ?? 0.0;
-                                            final supply = (qty * unitPrice).round();
-
-                                            return DataRow(cells: [
-                                              DataCell(Text(cat, style: const TextStyle(fontSize: 12))),
-                                              DataCell(Text(name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                                              DataCell(Text(qty.toStringAsFixed(qty.truncate() == qty ? 0 : 1), style: const TextStyle(fontSize: 12))),
-                                              DataCell(Text(formatter.format(unitPrice), style: const TextStyle(fontSize: 12))),
-                                              DataCell(Text(formatter.format(supply), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)))),
-                                            ]);
-                                          }).toList(),
-                                        ),
-                                      ),
-                              ),
-                              const SizedBox(height: 14),
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: const Color(0xFFBFDBFE)),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
+                          child: _activeEstimateData == null || _draft == null
+                              ? const Center(child: CircularProgressIndicator())
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
-                                    Text('공급가액: ${formatter.format(supplySum)}원', style: const TextStyle(fontSize: 12, color: Colors.black87)),
-                                    const SizedBox(width: 16),
-                                    Text('부가세(VAT): ${formatter.format(vatSum)}원', style: const TextStyle(fontSize: 12, color: Colors.black87)),
-                                    const SizedBox(width: 16),
-                                    Text('총 견적금액: ${formatter.format(totalSum)}원', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A))),
+                                    EstimateHeader(
+                                      data: _activeEstimateData!,
+                                      manager: _manager,
+                                      onManager: (m) => setState(() {
+                                        _manager = m;
+                                        _dirty = true;
+                                      }),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    SizedBox(
+                                      height: 480,
+                                      child: EstimateContent(
+                                        draft: _draft!,
+                                        customerMode: false,
+                                        changed: () => setState(() => _dirty = true),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    EstimateSummary(_draft!),
+                                    const SizedBox(height: 16),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        if (_dirty)
+                                          const Padding(
+                                            padding: EdgeInsets.only(right: 12),
+                                            child: Text('변경사항 미저장됨', style: TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.bold)),
+                                          ),
+                                        ElevatedButton(
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: const Color(0xFF2563EB),
+                                            foregroundColor: Colors.white,
+                                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                                          ),
+                                          onPressed: _saving ? null : () => _saveEstimate(asNewRevision: false),
+                                          child: Text(_saving ? '저장 중...' : '견적서 저장 (덮어쓰기)', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                        ),
+                                      ],
+                                    ),
                                   ],
                                 ),
-                              ),
-                            ],
-                          ),
                         ),
                       ],
                     ),
