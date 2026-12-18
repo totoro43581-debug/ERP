@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
-import 'package:hoho/screen/estimate/estimate_pdf_export.dart';
 
 class ProjectEstimateTabContent extends StatefulWidget {
   final Map<String, dynamic> projectData;
+  final ValueChanged<String>? onOpenEstimateEdit;
 
   const ProjectEstimateTabContent({
     super.key,
     required this.projectData,
+    this.onOpenEstimateEdit,
   });
 
   @override
@@ -63,18 +64,6 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
       }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _openPreview(String estimateId, bool customerMode) async {
-    try {
-      await openEstimatePdfWindow(estimateId: estimateId, customerMode: customerMode);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('견적서 미리보기 오류: $e')),
-        );
-      }
     }
   }
 
@@ -168,12 +157,11 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
                                 children: [
                                   ElevatedButton(
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.white,
-                                      foregroundColor: const Color(0xFF2563EB),
-                                      side: const BorderSide(color: Color(0xFF2563EB)),
+                                      backgroundColor: const Color(0xFF2563EB),
+                                      foregroundColor: Colors.white,
                                     ),
-                                    onPressed: () => _openPreview(estId, true),
-                                    child: const Text('견적서 보기'),
+                                    onPressed: () => widget.onOpenEstimateEdit?.call(estId),
+                                    child: const Text('견적서 보기 (수정)'),
                                   ),
                                   const SizedBox(width: 8),
                                   ElevatedButton(

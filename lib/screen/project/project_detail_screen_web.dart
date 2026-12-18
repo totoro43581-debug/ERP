@@ -11,12 +11,14 @@ class ProjectDetailScreenWeb extends StatefulWidget {
   final Map<String, dynamic> projectData;
   final VoidCallback onBack;
   final VoidCallback onEdit;
+  final ValueChanged<String>? onOpenEstimateEdit;
 
   const ProjectDetailScreenWeb({
     super.key,
     required this.projectData,
     required this.onBack,
     required this.onEdit,
+    this.onOpenEstimateEdit,
   });
 
   @override
@@ -230,7 +232,10 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
       case 1:
         return ProjectConsultationTabContent(projectData: widget.projectData);
       case 3:
-        return ProjectEstimateTabContent(projectData: widget.projectData);
+        return ProjectEstimateTabContent(
+          projectData: widget.projectData,
+          onOpenEstimateEdit: widget.onOpenEstimateEdit,
+        );
       default:
         return Container(
           padding: const EdgeInsets.all(40),

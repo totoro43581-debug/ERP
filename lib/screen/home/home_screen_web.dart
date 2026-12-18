@@ -907,6 +907,14 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               });
               _saveWorkingState();
             },
+            onOpenEstimateEdit: (estimateId) {
+              setState(() {
+                _selectedIndex = 2;
+                _estimateSubScreen = 'edit';
+                _selectedEstimateId = estimateId;
+              });
+              _saveWorkingState();
+            },
           );
         }
         return ProjectListScreenWeb(
