@@ -302,6 +302,110 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
     );
   }
 
+  void _showFeedbackDialog(int index) {
+    final item = _unresolvedItems[index];
+    final List feedbacks = List.from(item['feedbacks'] ?? []);
+    final ctrl = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: [
+              const Icon(Icons.comment, color: Color(0xFF2563EB), size: 20),
+              const SizedBox(width: 8),
+              Expanded(child: Text('피드백 및 코멘트 (${item['content']})', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
+            ],
+          ),
+          content: SizedBox(
+            width: 480,
+            height: 380,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: feedbacks.isEmpty
+                      ? const Center(child: Text('등록된 피드백 코멘트가 없습니다.\n아래에서 의견을 남겨보세요.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 12)))
+                      : ListView.builder(
+                          itemCount: feedbacks.length,
+                          itemBuilder: (context, fIndex) {
+                            final f = feedbacks[fIndex];
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(f['author'] ?? '담당자', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                                      Text(f['date'] ?? '', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(f['content'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: ctrl,
+                        decoration: const InputDecoration(
+                          hintText: '피드백이나 코멘트를 입력하세요...',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+                      onPressed: () {
+                        if (ctrl.text.trim().isNotEmpty) {
+                          final dateStr = '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}';
+                          setDialogState(() {
+                            feedbacks.add({
+                              'author': widget.projectData['siteMainName'] ?? '담당자',
+                              'content': ctrl.text.trim(),
+                              'date': dateStr,
+                            });
+                            ctrl.clear();
+                          });
+                          setState(() {
+                            _unresolvedItems[index]['feedbacks'] = feedbacks;
+                            _saveRecords();
+                          });
+                        }
+                      },
+                      child: const Text('등록'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: Colors.grey))),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -704,11 +808,15 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                                             const SizedBox(height: 2),
                                             Text('• 복원사유: ${item['restoreReason']}', style: const TextStyle(fontSize: 11, color: Colors.blue)),
                                           ],
+                                          if ((item['feedbacks'] as List?)?.isNotEmpty == true) ...[
+                                            const SizedBox(height: 2),
+                                            Text('• 코멘트 ${(item['feedbacks'] as List).length}개', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                                          ],
                                         ],
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    // 완료 / 취소 buttons (취소는 삭제가 아님)
+                                    // 완료 / 취소 / 피드백 buttons
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
@@ -716,17 +824,17 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                                           InkWell(
                                             onTap: () => _promptForCommentAndStatus(index, 'completed'),
                                             child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                                               decoration: BoxDecoration(color: Colors.green, borderRadius: BorderRadius.circular(4)),
                                               child: const Text('완료', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
                                             ),
                                           ),
-                                        if (!isCompleted) const SizedBox(width: 4),
+                                        if (!isCompleted) const SizedBox(width: 3),
                                         if (!isCancelled)
                                           InkWell(
                                             onTap: () => _promptForCommentAndStatus(index, 'cancelled'),
                                             child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                                               decoration: BoxDecoration(color: Colors.grey[400], borderRadius: BorderRadius.circular(4)),
                                               child: const Text('취소', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
                                             ),
@@ -735,11 +843,20 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                                           InkWell(
                                             onTap: () => _promptForCommentAndStatus(index, 'active'),
                                             child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                                               decoration: BoxDecoration(color: Colors.blue[400], borderRadius: BorderRadius.circular(4)),
                                               child: const Text('복원', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
                                             ),
                                           ),
+                                        const SizedBox(width: 3),
+                                        InkWell(
+                                          onTap: () => _showFeedbackDialog(index),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                            decoration: BoxDecoration(color: const Color(0xFF2563EB), borderRadius: BorderRadius.circular(4)),
+                                            child: const Text('피드백', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ],
