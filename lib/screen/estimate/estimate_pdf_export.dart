@@ -271,7 +271,7 @@ Future<void> openEstimatePdfWindow({
 
     final blob = html.Blob([htmlContent], 'text/html');
     final url = html.Url.createObjectUrlFromBlob(blob);
-    html.window.open(url, '_blank');
+    html.window.open(url, 'EstimatePreview', 'width=1000,height=800,scrollbars=yes,resizable=yes');
   } catch (e) {
     print('Error opening estimate PDF window: $e');
   }

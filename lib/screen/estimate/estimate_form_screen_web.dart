@@ -5,6 +5,7 @@ import 'estimate_summary.dart';
 import 'estimate_database.dart';
 import 'estimate_header.dart';
 import 'estimate_pdf_export.dart';
+import 'package:hoho/service/erp_store.dart';
 
 class EstimateFormScreenWeb extends StatefulWidget {
   final String estimateId;
@@ -22,6 +23,42 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
   EstimateManager? manager;
   Map<String, dynamic>? snapData;
   bool dirty = false, saving = false;
+  Set<String> previousNames = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPreviousNames();
+  }
+
+  Future<void> _loadPreviousNames() async {
+    try {
+      final data = await EstimateDatabase.read(widget.estimateId);
+      final currentVersion = int.tryParse((data['version'] ?? data['revision'] ?? 1).toString()) ?? 1;
+      if (currentVersion <= 1) return;
+      final receptionId = data['receptionId']?.toString();
+
+      final qs = await ErpStore.instance.collection('estimates').get();
+      for (final doc in qs.docs) {
+        final d = doc.data();
+        final v = int.tryParse((d['version'] ?? d['revision'] ?? 1).toString()) ?? 1;
+        final recId = d['receptionId']?.toString();
+        if (v == currentVersion - 1 && (receptionId == null || recId == receptionId)) {
+          final lines = d['estimateLines'] ?? const [];
+          final names = <String>{};
+          for (final l in lines) {
+            if (l is Map && l['name'] != null) {
+              names.add(l['name'].toString().trim());
+            }
+          }
+          if (mounted) {
+            setState(() => previousNames = names);
+          }
+          break;
+        }
+      }
+    } catch (_) {}
+  }
 
   Future<void> requestLeave(VoidCallback leavePage) async {
     if (saving) return;
@@ -77,6 +114,54 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
     }
   }
 
+  Future<void> saveAsNewRevision() async {
+    final doc = draft!;
+    if (doc.error != null) {
+      notify(doc.error!);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => saving = true);
+    try {
+      final currentData = snapData ?? {};
+      final receptionId = currentData['receptionId']?.toString();
+
+      final qs = await ErpStore.instance.collection('estimates').get();
+      final allEstimates = qs.docs.map((d) => d.data()).toList();
+
+      final existingVersions = allEstimates
+          .where((e) => receptionId == null || e['receptionId']?.toString() == receptionId)
+          .map((e) => int.tryParse((e['version'] ?? e['revision'] ?? 1).toString()) ?? 1)
+          .toList();
+      final maxVersion = existingVersions.isNotEmpty ? existingVersions.reduce((a, b) => a > b ? a : b) : 1;
+      final newVersion = maxVersion + 1;
+
+      final newData = {
+        ...Map<String, dynamic>.from(currentData),
+        ...doc.toMap(),
+        'version': newVersion,
+        'revision': newVersion,
+        'title': '$newVersion차 견적서',
+        'createdAt': ErpStore.serverTime,
+        'updatedAt': ErpStore.serverTime,
+      };
+      newData.remove('id');
+
+      final docRef = await ErpStore.instance.collection('estimates').add(newData);
+      await docRef.update({'id': docRef.id});
+
+      if (mounted) {
+        dirty = false;
+        notify('$newVersion차 견적서로 새로운 차수가 생성 및 저장되었습니다.');
+        widget.onBack();
+      }
+    } catch (e) {
+      if (mounted) notify('새 차수 저장 실패: $e');
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
       future: loading,
@@ -122,7 +207,8 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
                           child: EstimateContent(
                               draft: doc,
                               customerMode: false,
-                              changed: () => setState(() => dirty = true))),
+                              changed: () => setState(() => dirty = true),
+                              previousNames: previousNames)),
                       const Divider(height: 1),
                       Padding(
                           padding: const EdgeInsets.symmetric(
@@ -147,6 +233,13 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
                               const Spacer(),
                             if (dirty && box.maxWidth > 500)
                               const Text('미저장   '),
+                            OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                    foregroundColor: Colors.green[700],
+                                    side: BorderSide(color: Colors.green[700]!)),
+                                onPressed: saving ? null : saveAsNewRevision,
+                                child: Text(saving ? '처리중' : '새 차수(복사)로 저장')),
+                            const SizedBox(width: 8),
                             OutlinedButton(
                                 style: OutlinedButton.styleFrom(
                                     foregroundColor: Colors.black,
