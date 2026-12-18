@@ -808,15 +808,11 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                                             const SizedBox(height: 2),
                                             Text('• 복원사유: ${item['restoreReason']}', style: const TextStyle(fontSize: 11, color: Colors.blue)),
                                           ],
-                                          if ((item['feedbacks'] as List?)?.isNotEmpty == true) ...[
-                                            const SizedBox(height: 2),
-                                            Text('• 코멘트 ${(item['feedbacks'] as List).length}개', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
-                                          ],
                                         ],
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    // 완료 / 취소 / 피드백 buttons
+                                    // 완료 / 취소 buttons (취소는 삭제가 아님)
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
@@ -824,17 +820,17 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                                           InkWell(
                                             onTap: () => _promptForCommentAndStatus(index, 'completed'),
                                             child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(color: Colors.green, borderRadius: BorderRadius.circular(4)),
                                               child: const Text('완료', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
                                             ),
                                           ),
-                                        if (!isCompleted) const SizedBox(width: 3),
+                                        if (!isCompleted) const SizedBox(width: 4),
                                         if (!isCancelled)
                                           InkWell(
                                             onTap: () => _promptForCommentAndStatus(index, 'cancelled'),
                                             child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(color: Colors.grey[400], borderRadius: BorderRadius.circular(4)),
                                               child: const Text('취소', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
                                             ),
@@ -843,20 +839,11 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                                           InkWell(
                                             onTap: () => _promptForCommentAndStatus(index, 'active'),
                                             child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(color: Colors.blue[400], borderRadius: BorderRadius.circular(4)),
                                               child: const Text('복원', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
                                             ),
                                           ),
-                                        const SizedBox(width: 3),
-                                        InkWell(
-                                          onTap: () => _showFeedbackDialog(index),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                            decoration: BoxDecoration(color: const Color(0xFF2563EB), borderRadius: BorderRadius.circular(4)),
-                                            child: const Text('피드백', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
-                                          ),
-                                        ),
                                       ],
                                     ),
                                   ],
