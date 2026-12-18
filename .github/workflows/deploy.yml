@@ -1,6 +1,7 @@
 name: Deploy Flutter Web to GitHub Pages
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main ]
 
@@ -17,11 +18,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.x'
           channel: 'stable'
 
       - name: Install dependencies
@@ -29,6 +29,13 @@ jobs:
 
       - name: Build web
         run: flutter build web --release --base-href "/ERP/"
+
+      - name: Verify web entry point
+        run: |
+          test -s build/web/index.html
+          test -s build/web/main.dart.js
+          test -s build/web/flutter_bootstrap.js
+          grep -F '/ERP/' build/web/index.html
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
@@ -43,4 +50,4 @@ jobs:
     needs: build
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v3
+        uses: actions/deploy-pages@v5
