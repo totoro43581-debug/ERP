@@ -248,11 +248,58 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
     );
   }
 
-  void _updateUnresolvedStatus(int index, String status) {
-    setState(() {
-      _unresolvedItems[index]['status'] = status;
-      _saveRecords();
-    });
+  void _promptForCommentAndStatus(int index, String newStatus) {
+    final ctrl = TextEditingController();
+    final title = newStatus == 'completed'
+        ? '완료 처리 및 내역 입력'
+        : (newStatus == 'cancelled' ? '취소 사유 입력' : '복원 사유 입력');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: SizedBox(
+          width: 380,
+          child: TextField(
+            controller: ctrl,
+            maxLines: 3,
+            decoration: InputDecoration(
+              hintText: newStatus == 'completed'
+                  ? '완료 내역 또는 코멘트를 입력하세요 (선택)'
+                  : (newStatus == 'cancelled' ? '취소 사유를 입력하세요' : '복원 사유를 입력하세요'),
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: Colors.grey))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+            onPressed: () {
+              Navigator.pop(ctx);
+              setState(() {
+                _unresolvedItems[index]['status'] = newStatus;
+                final dateStr = '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}';
+                if (newStatus == 'completed') {
+                  _unresolvedItems[index]['completionNote'] = ctrl.text.trim();
+                  _unresolvedItems[index]['completedAt'] = dateStr;
+                } else if (newStatus == 'cancelled') {
+                  _unresolvedItems[index]['cancelReason'] = ctrl.text.trim();
+                  _unresolvedItems[index]['cancelledAt'] = dateStr;
+                } else if (newStatus == 'active') {
+                  _unresolvedItems[index]['restoreReason'] = ctrl.text.trim();
+                  _unresolvedItems[index]['restoredAt'] = dateStr;
+                }
+                _saveRecords();
+              });
+            },
+            child: const Text('확인'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -635,7 +682,7 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            item['content'] ?? '',
+                                            isCancelled ? '- ${item['content'] ?? ''}' : (item['content'] ?? ''),
                                             style: TextStyle(
                                               fontSize: 12,
                                               color: isCancelled ? Colors.grey : Colors.black87,
@@ -645,6 +692,18 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                                           ),
                                           const SizedBox(height: 2),
                                           Text('${item['date'] ?? ''} (${item['author'] ?? ''})', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                                          if (isCompleted && (item['completionNote'] ?? '').toString().isNotEmpty) ...[
+                                            const SizedBox(height: 2),
+                                            Text('• 완료내역: ${item['completionNote']}', style: const TextStyle(fontSize: 11, color: Colors.green)),
+                                          ],
+                                          if (isCancelled && (item['cancelReason'] ?? '').toString().isNotEmpty) ...[
+                                            const SizedBox(height: 2),
+                                            Text('• 취소사유: ${item['cancelReason']}', style: const TextStyle(fontSize: 11, color: Colors.redAccent)),
+                                          ],
+                                          if (!isCompleted && !isCancelled && (item['restoreReason'] ?? '').toString().isNotEmpty) ...[
+                                            const SizedBox(height: 2),
+                                            Text('• 복원사유: ${item['restoreReason']}', style: const TextStyle(fontSize: 11, color: Colors.blue)),
+                                          ],
                                         ],
                                       ),
                                     ),
@@ -655,7 +714,7 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                                       children: [
                                         if (!isCompleted)
                                           InkWell(
-                                            onTap: () => _updateUnresolvedStatus(index, 'completed'),
+                                            onTap: () => _promptForCommentAndStatus(index, 'completed'),
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(color: Colors.green, borderRadius: BorderRadius.circular(4)),
@@ -665,7 +724,7 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                                         if (!isCompleted) const SizedBox(width: 4),
                                         if (!isCancelled)
                                           InkWell(
-                                            onTap: () => _updateUnresolvedStatus(index, 'cancelled'),
+                                            onTap: () => _promptForCommentAndStatus(index, 'cancelled'),
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(color: Colors.grey[400], borderRadius: BorderRadius.circular(4)),
@@ -674,7 +733,7 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                                           ),
                                         if (isCompleted || isCancelled)
                                           InkWell(
-                                            onTap: () => _updateUnresolvedStatus(index, 'active'),
+                                            onTap: () => _promptForCommentAndStatus(index, 'active'),
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(color: Colors.blue[400], borderRadius: BorderRadius.circular(4)),
