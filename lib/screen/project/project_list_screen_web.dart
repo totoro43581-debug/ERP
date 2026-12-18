@@ -194,10 +194,11 @@ class _ProjectListScreenWebState extends State<ProjectListScreenWeb> {
             return ResponsiveGrid(
                 entries: entries.take(limit).toList(),
                 selectable: false,
-                actionWidth: 0,
-                onDetail: (data) {
-                  final id = data['id']?.toString() ?? '';
-                  widget.onProjectTap?.call(id, data);
+                actionWidth: 72,
+                onDetail: null,
+                onEdit: (id) {
+                  final entry = entries.firstWhere((e) => e.id == id);
+                  widget.onProjectTap?.call(id, entry.data);
                 },
                 selected: const {},
                 onSelect: (_, __) {},

@@ -197,7 +197,8 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
         }
 
         return ResponsiveGrid(
-            onDetail: (row) => widget.onEditTap?.call(row['id'] as String),
+            onDetail: null,
+            onEdit: (id) => widget.onEditTap?.call(id),
             selected: _selectedDocs,
             onSelect: _toggleSelection,
             customCell: (key, entry) {
