@@ -5,6 +5,7 @@ import 'package:hoho/screen/project/widget/project_amount_card.dart';
 import 'package:hoho/screen/project/widget/project_info_card.dart';
 import 'package:hoho/screen/project/widget/project_schedule_tab.dart';
 import 'package:hoho/screen/project/widget/project_consultation_tab.dart';
+import 'package:hoho/screen/project/widget/project_estimate_tab.dart';
 
 class ProjectDetailScreenWeb extends StatefulWidget {
   final Map<String, dynamic> projectData;
@@ -228,6 +229,8 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
         return ProjectScheduleTabContent(projectData: widget.projectData);
       case 1:
         return ProjectConsultationTabContent(projectData: widget.projectData);
+      case 3:
+        return ProjectEstimateTabContent(projectData: widget.projectData);
       default:
         return Container(
           padding: const EdgeInsets.all(40),
