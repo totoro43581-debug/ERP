@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'estimate_amount.dart';
 import 'estimate_content.dart';
@@ -24,6 +25,23 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
   Map<String, dynamic>? snapData;
   bool dirty = false, saving = false;
   Set<String> previousNames = {};
+
+  Timer? _autoSaveTimer;
+  void _autoSave() {
+    _autoSaveTimer?.cancel();
+    _autoSaveTimer = Timer(const Duration(milliseconds: 800), () async {
+      if (draft != null && draft!.error == null && mounted) {
+        try {
+          await EstimateDatabase.save(widget.estimateId, draft!, manager: manager);
+        } catch (_) {}
+      }
+    });
+  }
+
+  void changed() {
+    setState(() => dirty = true);
+    _autoSave();
+  }
 
   @override
   void initState() {
@@ -105,6 +123,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
         await openEstimatePdfWindow(
           estimateId: widget.estimateId,
           customerMode: isCustomer,
+          draftOverride: doc,
         );
       }
     } catch (_) {
@@ -207,7 +226,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
                           child: EstimateContent(
                               draft: doc,
                               customerMode: false,
-                              changed: () => setState(() => dirty = true),
+                              changed: changed,
                               previousNames: previousNames)),
                       const Divider(height: 1),
                       Padding(

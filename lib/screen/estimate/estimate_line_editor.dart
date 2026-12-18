@@ -39,25 +39,94 @@ class _LineState extends State<EstimateLineEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final effectiveAdditional = widget.line.isAdditional || widget.isAdditional;
+    final isExc = widget.line.isExcluded;
+
+    // 3-state badge: 기본 / 추가 / 제외
+    String badgeText = '기본';
+    Color badgeColor = Colors.grey[200]!;
+    Color badgeTextColor = Colors.grey[700]!;
+    if (isExc) {
+      badgeText = '제외';
+      badgeColor = Colors.red[100]!;
+      badgeTextColor = Colors.red[800]!;
+    } else if (effectiveAdditional) {
+      badgeText = '추가';
+      badgeColor = const Color(0xFF2563EB);
+      badgeTextColor = Colors.white;
+    }
+
+    final statusToggle = InkWell(
+      onTap: () {
+        setState(() {
+          if (!widget.line.isAdditional && !widget.line.isExcluded) {
+            widget.line.isAdditional = true;
+            widget.line.isExcluded = false;
+          } else if (widget.line.isAdditional && !widget.line.isExcluded) {
+            widget.line.isAdditional = false;
+            widget.line.isExcluded = true;
+          } else {
+            widget.line.isAdditional = false;
+            widget.line.isExcluded = false;
+          }
+        });
+        widget.changed();
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        margin: const EdgeInsets.only(right: 8),
+        decoration: BoxDecoration(
+          color: badgeColor,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: badgeTextColor.withValues(alpha: 0.4)),
+        ),
+        child: Text(
+          badgeText,
+          style: TextStyle(
+            fontSize: 9,
+            color: badgeTextColor,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+
     if (widget.customerMode) {
+      if (isExc) return const SizedBox.shrink();
       return Container(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-          decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xffdceeff)))),
+          decoration: BoxDecoration(
+              color: effectiveAdditional ? const Color(0xFFEFF6FF) : null,
+              border: const Border(bottom: BorderSide(color: Color(0xffdceeff)))),
           child: Row(children: [
+            if (effectiveAdditional) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                margin: const EdgeInsets.only(right: 6),
+                decoration: BoxDecoration(color: const Color(0xFF2563EB), borderRadius: BorderRadius.circular(4)),
+                child: const Text('추가', style: TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.bold)),
+              ),
+            ],
             Expanded(
+                flex: 3,
                 child: Text(line.name,
-                    style: const TextStyle(fontWeight: FontWeight.w600))),
+                    style: TextStyle(fontWeight: FontWeight.w600, color: effectiveAdditional ? const Color(0xFF2563EB) : Colors.black87))),
+            Expanded(
+                flex: 2,
+                child: Text(line.description, style: const TextStyle(fontSize: 12, color: Colors.grey))),
+            SizedBox(
+                width: 80,
+                child: Text(line.unit.isEmpty ? '—' : line.unit, textAlign: TextAlign.center)),
             Text(won(line.amount),
-                style: const TextStyle(fontWeight: FontWeight.bold))
+                style: TextStyle(fontWeight: FontWeight.bold, color: effectiveAdditional ? const Color(0xFF2563EB) : Colors.black87))
           ]));
     }
 
-    final custom = line.custom;
     Widget input(String hint, String value, ValueChanged<String> update,
             {bool numeric = false}) =>
         TextFormField(
             initialValue: value,
+            enabled: !isExc,
             keyboardType: numeric ? TextInputType.number : TextInputType.text,
             inputFormatters: numeric
                 ? [
@@ -75,55 +144,58 @@ class _LineState extends State<EstimateLineEditor> {
               widget.changed();
             });
 
-    final name = custom
-        ? Row(children: [
-            IconButton(
-                tooltip: '추가 행 삭제',
-                onPressed: widget.remove,
-                icon: const Icon(Icons.remove_circle_outline)),
-            Expanded(child: input('소분류', line.name, (s) => line.name = s))
-          ])
-        : Row(children: [
-            if (widget.isAdditional) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                margin: const EdgeInsets.only(right: 6),
-                decoration: BoxDecoration(color: const Color(0xFF2563EB), borderRadius: BorderRadius.circular(4)),
-                child: const Text('추가사항', style: TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.bold)),
-              ),
-            ],
-            Expanded(
-              child: Text(
+    final custom = line.custom;
+
+    final name = Row(children: [
+      if (custom) ...[
+        IconButton(
+            tooltip: '추가 행 삭제',
+            onPressed: widget.remove,
+            icon: const Icon(Icons.remove_circle_outline)),
+      ],
+      statusToggle,
+      Expanded(
+        child: custom
+            ? input('소분류', line.name, (s) => line.name = s)
+            : Text(
                 line.name,
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: widget.isAdditional ? const Color(0xFF2563EB) : Colors.black87,
+                  decoration: isExc ? TextDecoration.lineThrough : null,
+                  color: isExc ? Colors.grey : (effectiveAdditional ? const Color(0xFF2563EB) : Colors.black87),
                 ),
               ),
-            ),
-          ]);
+      ),
+    ]);
 
+    final description = input('설명', line.description, (s) => line.description = s);
     final unit = custom
         ? input('단위', line.unit, (s) => line.unit = s)
-        : Text(line.unit.isEmpty ? '—' : line.unit);
+        : Text(line.unit.isEmpty ? '—' : line.unit, textAlign: TextAlign.center);
     final price = custom
         ? input('단가', line.price == 0 ? '' : line.price.toString(),
             (s) => line.price = int.tryParse(s) ?? 0,
             numeric: true)
         : Text(won(line.price), textAlign: TextAlign.right);
+
+    final isNeg = line.amount < 0 || line.price < 0;
+    final amountColor = isNeg ? const Color(0xFFDC2626) : (isExc ? Colors.grey : (effectiveAdditional ? const Color(0xFF2563EB) : Colors.black87));
+
     final amount = Text(won(line.amount),
         textAlign: TextAlign.right,
-        style: TextStyle(fontWeight: FontWeight.bold, color: widget.isAdditional ? const Color(0xFF2563EB) : Colors.black87));
+        style: TextStyle(fontWeight: FontWeight.bold, color: amountColor));
+
     final quantity = SizedBox(
-        width: 154,
+        width: 140,
         child: Row(children: [
           IconButton(
               tooltip: '수량 감소',
-              onPressed: line.quantity > 0 ? () => step(-1) : null,
+              onPressed: !isExc && line.quantity > 0 ? () => step(-1) : null,
               icon: const Icon(Icons.remove, size: 18)),
           Expanded(
               child: TextField(
                   controller: qty,
+                  enabled: !isExc,
                   textAlign: TextAlign.center,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
@@ -146,47 +218,30 @@ class _LineState extends State<EstimateLineEditor> {
                   })),
           IconButton(
               tooltip: '수량 증가',
-              onPressed: () => step(1),
+              onPressed: !isExc ? () => step(1) : null,
               icon: const Icon(Icons.add, size: 18))
         ]));
 
     return Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
         decoration: BoxDecoration(
-            color: widget.isAdditional ? const Color(0xFFEFF6FF) : null,
+            color: isExc ? Colors.grey[100] : (effectiveAdditional ? const Color(0xFFEFF6FF) : null),
             border: Border(
               bottom: const BorderSide(color: Color(0xffdceeff)),
-              left: widget.isAdditional ? const BorderSide(color: Color(0xFF2563EB), width: 3.5) : BorderSide.none,
+              left: isExc ? const BorderSide(color: Colors.grey, width: 3.5) : (effectiveAdditional ? const BorderSide(color: Color(0xFF2563EB), width: 3.5) : BorderSide.none),
             )),
-        child: LayoutBuilder(
-            builder: (_, box) => box.maxWidth >= 660
-                ? estimateColumns(name, unit, price, quantity, amount)
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                        name,
-                        const SizedBox(height: 6),
-                        Row(children: [
-                          Expanded(child: unit),
-                          const SizedBox(width: 10),
-                          Expanded(child: price)
-                        ]),
-                        Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [quantity, amount])
-                      ])));
+        child: Row(children: [
+          Expanded(flex: 3, child: name),
+          const SizedBox(width: 8),
+          Expanded(flex: 2, child: description),
+          const SizedBox(width: 8),
+          SizedBox(width: 80, child: unit),
+          const SizedBox(width: 8),
+          SizedBox(width: 100, child: price),
+          const SizedBox(width: 8),
+          quantity,
+          const SizedBox(width: 8),
+          SizedBox(width: 100, child: amount),
+        ]));
   }
 }
-
-Widget estimateColumns(Widget name, Widget unit, Widget price, Widget quantity,
-        Widget amount) =>
-    Row(children: [
-      Expanded(flex: 4, child: name),
-      const SizedBox(width: 8),
-      Expanded(flex: 3, child: unit),
-      const SizedBox(width: 8),
-      Expanded(flex: 2, child: price),
-      SizedBox(width: 154, child: quantity),
-      Expanded(flex: 2, child: amount)
-    ]);

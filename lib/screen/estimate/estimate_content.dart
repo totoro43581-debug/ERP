@@ -23,6 +23,22 @@ class EstimateContent extends StatefulWidget {
 class _ContentState extends State<EstimateContent> {
   String query = '';
   final expanded = <String>{};
+
+  Widget estimateColumns(Widget c1, Widget c2, Widget c3, Widget c4, Widget c5, Widget c6) {
+    return Row(children: [
+      Expanded(flex: 3, child: c1),
+      const SizedBox(width: 8),
+      Expanded(flex: 2, child: c2),
+      const SizedBox(width: 8),
+      SizedBox(width: 80, child: c3),
+      const SizedBox(width: 8),
+      SizedBox(width: 100, child: c4),
+      const SizedBox(width: 8),
+      SizedBox(width: 140, child: c5),
+      const SizedBox(width: 8),
+      SizedBox(width: 100, child: c6),
+    ]);
+  }
   @override
   Widget build(BuildContext context) {
     final draft = widget.draft;
@@ -81,7 +97,8 @@ class _ContentState extends State<EstimateContent> {
                               const TextStyle(color: Colors.white, fontSize: 13),
                           child: estimateColumns(
                               const Text('소분류'),
-                              const Text('단위 / 규격'),
+                              const Text('설명'),
+                              const Text('단위'),
                               const Text('단가', textAlign: TextAlign.right),
                               const Text('물량(수량)', textAlign: TextAlign.center),
                               const Text('금액', textAlign: TextAlign.right))))),
@@ -91,7 +108,7 @@ class _ContentState extends State<EstimateContent> {
               line: line,
               customerMode: widget.customerMode,
               changed: widget.changed,
-              isAdditional: widget.previousNames.isNotEmpty && !widget.previousNames.contains(line.name.trim()) && line.name.trim().isNotEmpty,
+              isAdditional: line.isAdditional,
               remove: () {
                 list.remove(line);
                 widget.changed();
@@ -100,7 +117,7 @@ class _ContentState extends State<EstimateContent> {
           Center(
               child: TextButton.icon(
                   onPressed: () {
-                    list.add(EstimateLine(null, '', '', 0));
+                    list.add(EstimateLine(null, '', '', 0, isAdditional: false));
                     widget.changed();
                   },
                   icon: const Icon(Icons.add_circle_outline),

@@ -4,48 +4,104 @@ import 'estimate_catalog.dart';
 final _currency = NumberFormat('#,##0', 'ko_KR');
 String won(int price) => '${_currency.format(price)}원';
 
+String _guessUnit(String spec) {
+  const commonUnits = {'개', '평', '평당', 'm', '조', 'EA', '개소', '틀', '짝', '실', '식', '세트', '통', '자', '자당'};
+  final trimmed = spec.trim();
+  if (commonUnits.contains(trimmed)) {
+    return trimmed;
+  }
+  return '개';
+}
+
+bool _parseBool(dynamic val) {
+  if (val == true || val == 1 || val == 'true' || val == '1') return true;
+  return false;
+}
+
 class EstimateLine {
   final String? code;
-  String name, unit;
+  String name, unit, description;
   int price;
   num quantity;
+  bool isAdditional;
+  bool isExcluded;
   EstimateLine(this.code, this.name, this.unit, this.price,
-      [this.quantity = 0]);
+      {this.quantity = 0, this.isAdditional = false, this.description = '', this.isExcluded = false});
   bool get custom => code == null;
-  int get amount => (price * quantity).round();
+  int get amount => isExcluded ? 0 : (price * quantity).round();
   Map<String, dynamic> serialize(String group) => {
         'group': group,
         'code': code,
         'name': name.trim(),
         'unit': unit.trim(),
+        'description': description.trim(),
         'price': price,
         'quantity': quantity,
-        'amount': amount
+        'amount': amount,
+        'isAdditional': isAdditional,
+        'isExcluded': isExcluded,
       };
 }
 
 class EstimateDraft {
   final groups = <String, List<EstimateLine>>{};
   EstimateDraft([List saved = const []]) {
-    final codes = {
-      for (final item in saved)
-        if (item['code'] != null) item['code']
-    };
+    // 1. Initialize all groups from estimateCatalog
     for (final group in estimateCatalog.entries) {
       groups[group.key] = [
-        for (final (code, name, unit, price) in group.value)
-          if (!codes.contains(code)) EstimateLine(code, name, unit, price)
+        for (final (code, name, spec, price) in group.value)
+          EstimateLine(
+            code,
+            name,
+            _guessUnit(spec),
+            price,
+            description: _guessUnit(spec) == spec.trim() ? '' : spec,
+          )
       ];
     }
+
+    // 2. Merge saved rows into groups cleanly by code or name
     for (final row in saved) {
-      final list = groups.putIfAbsent(row['group'], () => []);
-      final line = EstimateLine(
-          row['code'], row['name'], row['unit'], row['price'], row['quantity']);
-      list.add(line);
+      final groupName = row['group']?.toString();
+      if (groupName == null || !groups.containsKey(groupName)) continue;
+      final list = groups[groupName]!;
+
+      final code = row['code']?.toString();
+      final name = (row['name'] ?? '').toString().trim();
+
+      EstimateLine? target;
+      if (code != null && code.isNotEmpty) {
+        target = list.where((l) => l.code == code).firstOrNull;
+      }
+      target ??= list.where((l) => l.name.trim() == name).firstOrNull;
+
+      if (target != null) {
+        target.quantity = num.tryParse(row['quantity']?.toString() ?? '0') ?? target.quantity;
+        target.price = int.tryParse(row['price']?.toString() ?? '0') ?? target.price;
+        target.unit = (row['unit'] ?? target.unit).toString();
+        target.description = (row['description'] ?? target.description).toString();
+        target.isAdditional = _parseBool(row['isAdditional']);
+        target.isExcluded = _parseBool(row['isExcluded']);
+      } else {
+        // Custom or unmatched row
+        final line = EstimateLine(
+          code,
+          name,
+          (row['unit'] ?? '개').toString(),
+          int.tryParse(row['price']?.toString() ?? '0') ?? 0,
+          quantity: num.tryParse(row['quantity']?.toString() ?? '0') ?? 0,
+          isAdditional: _parseBool(row['isAdditional']),
+          description: (row['description'] ?? '').toString(),
+          isExcluded: _parseBool(row['isExcluded']),
+        );
+        list.add(line);
+      }
     }
+
+    // 3. Sort standard and custom lines in each group
     for (final list in groups.values) {
       final standard = list.where((e) => !e.custom).toList()
-        ..sort((a, b) => a.code!.compareTo(b.code!));
+        ..sort((a, b) => (a.code ?? '').compareTo(b.code ?? ''));
       final custom = list.where((e) => e.custom).toList();
       list
         ..clear()
@@ -54,7 +110,7 @@ class EstimateDraft {
     }
   }
   int subtotal(String key) =>
-      groups[key]!.fold<int>(0, (sum, line) => sum + line.amount);
+      groups[key]!.fold<int>(0, (sum, line) => sum + (line.isExcluded ? 0 : line.amount));
   int get total => groups.keys.fold<int>(0, (sum, key) => sum + subtotal(key));
   String? get error {
     for (final group in groups.entries) {
@@ -73,7 +129,7 @@ class EstimateDraft {
         'estimateLines': [
           for (final group in groups.entries)
             for (final line in group.value)
-              if (line.custom || line.quantity > 0) line.serialize(group.key)
+              if (line.custom || line.quantity > 0 || line.isAdditional || line.isExcluded) line.serialize(group.key)
         ],
         'estimateTotal': total
       };
