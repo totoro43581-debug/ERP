@@ -51,3 +51,14 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+      - name: Check published ERP page and Flutter files
+        run: |
+          set -eu
+          url="https://totoro43581-debug.github.io/ERP/"
+          for attempt in {1..12}; do
+            if curl -fsSL "$url?rev=$GITHUB_SHA" -o index.html && grep -q 'flutter_bootstrap.js' index.html && grep -q '/ERP/' index.html && curl -fsSL "$url""flutter_bootstrap.js" -o bootstrap.js && test -s bootstrap.js && curl -fsSL "$url""main.dart.js" -o app.js && test -s app.js; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
