@@ -858,6 +858,33 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         return _buildEstimateContent();
 
       case 3:
+        if (_projectSubScreen == 'edit') {
+          final id = _selectedProjectId;
+          if (id == null) {
+            setState(() => _projectSubScreen = 'list');
+            return const SizedBox.shrink();
+          }
+          return ReceptionRegisterScreenWeb(
+            editingDocId: id,
+            onCancel: () async {
+              try {
+                final doc = await ErpStore.instance.collection('receptions').doc(id).get();
+                if (doc.exists && doc.data() != null) {
+                  setState(() {
+                    _selectedProjectData = doc.data()!;
+                    _projectSubScreen = 'detail';
+                  });
+                } else {
+                  setState(() => _projectSubScreen = 'detail');
+                }
+              } catch (_) {
+                setState(() => _projectSubScreen = 'detail');
+              }
+              _saveWorkingState();
+            },
+          );
+        }
+
         if (_projectSubScreen == 'detail') {
           final data = _selectedProjectData;
           if (data == null) {
@@ -875,17 +902,10 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               _saveWorkingState();
             },
             onEdit: () {
-              final id = _selectedProjectId;
-              if (id != null) {
-                setState(() {
-                  _editFromProject = true;
-                  _selectedReceptionId = id;
-                  _receptionSubScreen = 'edit';
-                  _selectedIndex = 0;
-                  _projectSubScreen = 'list';
-                });
-                _saveWorkingState();
-              }
+              setState(() {
+                _projectSubScreen = 'edit';
+              });
+              _saveWorkingState();
             },
           );
         }
