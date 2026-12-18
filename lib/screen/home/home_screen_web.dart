@@ -85,6 +85,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   String _scheduleSubScreen = 'calendar';
   Map<String, dynamic>? _selectedScheduleReceptionData;
   bool _editFromSchedule = false;
+  bool _editFromProject = false;
 
   final _estimateKey = GlobalKey<EstimateFormState>();
   void _leaveEstimate(VoidCallback action) {
@@ -877,6 +878,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               final id = _selectedProjectId;
               if (id != null) {
                 setState(() {
+                  _editFromProject = true;
                   _selectedReceptionId = id;
                   _receptionSubScreen = 'edit';
                   _selectedIndex = 0;
@@ -1002,6 +1004,17 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
               _editFromSchedule = false;
               _selectedIndex = 4;
               _scheduleSubScreen = 'calendar';
+              _selectedReceptionId = null;
+              _selectedReceptionData = null;
+            });
+            return;
+          }
+
+          if (_editFromProject) {
+            setState(() {
+              _editFromProject = false;
+              _selectedIndex = 3;
+              _projectSubScreen = 'detail';
               _selectedReceptionId = null;
               _selectedReceptionData = null;
             });

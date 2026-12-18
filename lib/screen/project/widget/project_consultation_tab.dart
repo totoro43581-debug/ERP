@@ -174,7 +174,7 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(isUnresolved ? '[정해야 할 것]에 등록되었습니다.' : '통화·상담 기록이 등록되었습니다.')),
+      SnackBar(content: Text(isUnresolved ? '[협의사항]에 등록되었습니다.' : '통화·상담 기록이 등록되었습니다.')),
     );
   }
 
@@ -184,7 +184,7 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('정해야 할 것 추가', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text('협의사항', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         content: SizedBox(
           width: 360,
           child: TextField(
@@ -586,7 +586,7 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         ),
                         onPressed: () => _addRecord(isUnresolved: true),
-                        child: const Text('정해야 할 것', style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: const Text('협의사항', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                       const SizedBox(width: 8),
                       ElevatedButton(
@@ -597,7 +597,7 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         ),
                         onPressed: () => _addRecord(isUnresolved: false),
-                        child: const Text('등록', style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: const Text('상담등록', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
@@ -722,19 +722,8 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('안 정해진 것', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2563EB),
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size(60, 30),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                          ),
-                          onPressed: _showAddUnresolvedDialog,
-                          icon: const Icon(Icons.add, size: 14),
-                          label: const Text('한 줄', style: TextStyle(fontSize: 12)),
-                        ),
-                      ],
+                        const Text('협의사항', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
+                        ]
                     ),
                     const SizedBox(height: 12),
                     _unresolvedItems.isEmpty

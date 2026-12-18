@@ -280,22 +280,10 @@ class _UserEditScreenWebState extends State<UserEditScreenWeb> {
                               (v) => setState(() => _accountStatus = v),
                         ),
                         _radioRow(
-                          '지점권한',
-                          const ['수성', '월성', '모두'],
-                          _branchAuth,
-                              (v) => setState(() => _branchAuth = v),
-                        ),
-                        _radioRow(
                           '공간권한',
                           const ['주거공간', '상업공간', '모두'],
                           _spaceAuth,
                               (v) => setState(() => _spaceAuth = v),
-                        ),
-                        _radioRow(
-                          '소속팀',
-                          const ['소속팀없음', '1팀', '2팀', '3팀', '4팀', '5팀', '스페이스', '지원팀'],
-                          _team,
-                              (v) => setState(() => _team = v),
                         ),
                         _radioRow(
                           '근무형태',
