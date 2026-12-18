@@ -6,11 +6,16 @@ class EstimateContent extends StatefulWidget {
   final EstimateDraft draft;
   final bool customerMode;
   final VoidCallback changed;
-  const EstimateContent(
-      {super.key,
-      required this.draft,
-      this.customerMode = false,
-      required this.changed});
+  final Set<String> previousNames;
+
+  const EstimateContent({
+    super.key,
+    required this.draft,
+    this.customerMode = false,
+    required this.changed,
+    this.previousNames = const {},
+  });
+
   @override
   State<EstimateContent> createState() => _ContentState();
 }
@@ -86,6 +91,7 @@ class _ContentState extends State<EstimateContent> {
               line: line,
               customerMode: widget.customerMode,
               changed: widget.changed,
+              isAdditional: widget.previousNames.isNotEmpty && !widget.previousNames.contains(line.name.trim()) && line.name.trim().isNotEmpty,
               remove: () {
                 list.remove(line);
                 widget.changed();

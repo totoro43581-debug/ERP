@@ -6,12 +6,16 @@ class EstimateLineEditor extends StatefulWidget {
   final EstimateLine line;
   final bool customerMode;
   final VoidCallback changed, remove;
+  final bool isAdditional;
+
   const EstimateLineEditor(
       {super.key,
       required this.line,
       this.customerMode = false,
       required this.changed,
-      required this.remove});
+      required this.remove,
+      this.isAdditional = false});
+
   @override
   State<EstimateLineEditor> createState() => _LineState();
 }
@@ -70,6 +74,7 @@ class _LineState extends State<EstimateLineEditor> {
               update(s);
               widget.changed();
             });
+
     final name = custom
         ? Row(children: [
             IconButton(
@@ -78,7 +83,26 @@ class _LineState extends State<EstimateLineEditor> {
                 icon: const Icon(Icons.remove_circle_outline)),
             Expanded(child: input('소분류', line.name, (s) => line.name = s))
           ])
-        : Text(line.name, style: const TextStyle(fontWeight: FontWeight.w600));
+        : Row(children: [
+            if (widget.isAdditional) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                margin: const EdgeInsets.only(right: 6),
+                decoration: BoxDecoration(color: const Color(0xFF2563EB), borderRadius: BorderRadius.circular(4)),
+                child: const Text('추가사항', style: TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.bold)),
+              ),
+            ],
+            Expanded(
+              child: Text(
+                line.name,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: widget.isAdditional ? const Color(0xFF2563EB) : Colors.black87,
+                ),
+              ),
+            ),
+          ]);
+
     final unit = custom
         ? input('단위', line.unit, (s) => line.unit = s)
         : Text(line.unit.isEmpty ? '—' : line.unit);
@@ -89,7 +113,7 @@ class _LineState extends State<EstimateLineEditor> {
         : Text(won(line.price), textAlign: TextAlign.right);
     final amount = Text(won(line.amount),
         textAlign: TextAlign.right,
-        style: const TextStyle(fontWeight: FontWeight.bold));
+        style: TextStyle(fontWeight: FontWeight.bold, color: widget.isAdditional ? const Color(0xFF2563EB) : Colors.black87));
     final quantity = SizedBox(
         width: 154,
         child: Row(children: [
@@ -125,10 +149,15 @@ class _LineState extends State<EstimateLineEditor> {
               onPressed: () => step(1),
               icon: const Icon(Icons.add, size: 18))
         ]));
+
     return Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-        decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Color(0xffdceeff)))),
+        decoration: BoxDecoration(
+            color: widget.isAdditional ? const Color(0xFFEFF6FF) : null,
+            border: Border(
+              bottom: const BorderSide(color: Color(0xffdceeff)),
+              left: widget.isAdditional ? const BorderSide(color: Color(0xFF2563EB), width: 3.5) : BorderSide.none,
+            )),
         child: LayoutBuilder(
             builder: (_, box) => box.maxWidth >= 660
                 ? estimateColumns(name, unit, price, quantity, amount)
