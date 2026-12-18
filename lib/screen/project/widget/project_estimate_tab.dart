@@ -67,6 +67,8 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
     }
   }
 
+  String _s(dynamic v) => (v ?? '').toString();
+
   @override
   Widget build(BuildContext context) {
     final formatter = NumberFormat('#,###');
@@ -123,60 +125,115 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
                         final est = _linkedEstimates[index];
                         final estId = est['id']?.toString() ?? '';
                         final totalSum = int.tryParse((est['payTotalSum'] ?? est['totalSum'] ?? 0).toString()) ?? 0;
+                        final supplySum = int.tryParse((est['supplySum'] ?? est['supplyTotal'] ?? (totalSum / 1.1).round()).toString()) ?? 0;
+                        final vatSum = int.tryParse((est['vatSum'] ?? est['vatTotal'] ?? (totalSum - supplySum)).toString()) ?? 0;
                         final dateStr = (est['createdAt'] ?? '').toString().split('T').first;
                         final customerName = est['customerName'] ?? '고객명 미지정';
+                        final lines = (est['estimateLines'] ?? est['items'] ?? est['lines'] ?? []) as List;
 
                         return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(16),
+                          margin: const EdgeInsets.only(bottom: 20),
+                          padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
                             color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFCBD5E1), width: 1),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              // 견적서 헤더 정보
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Row(
                                     children: [
-                                      const Icon(Icons.description_outlined, size: 16, color: Color(0xFF2563EB)),
+                                      const Icon(Icons.description, size: 18, color: Color(0xFF2563EB)),
                                       const SizedBox(width: 8),
-                                      Text('고객명: $customerName', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
-                                      const SizedBox(width: 12),
+                                      Text('고객명: $customerName', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.black87)),
+                                      const SizedBox(width: 16),
                                       Text('등록일: $dateStr', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                                     ],
                                   ),
-                                  const SizedBox(height: 6),
-                                  Text('총 견적금액: ${formatter.format(totalSum)}원 (부가세 포함)', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1E3A8A))),
-                                ],
-                              ),
-                              Row(
-                                children: [
-                                  ElevatedButton(
+                                  ElevatedButton.icon(
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: const Color(0xFF2563EB),
                                       foregroundColor: Colors.white,
+                                      minimumSize: const Size(100, 32),
                                     ),
                                     onPressed: () => widget.onOpenEstimateEdit?.call(estId),
-                                    child: const Text('견적서 보기 (수정)'),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  ElevatedButton(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF16A34A),
-                                      foregroundColor: Colors.white,
-                                    ),
-                                    onPressed: () {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('계약서 화면으로 연결됩니다.')),
-                                      );
-                                    },
-                                    child: const Text('계약서 보기'),
+                                    icon: const Icon(Icons.edit, size: 14),
+                                    label: const Text('견적서 수정하기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                                   ),
                                 ],
+                              ),
+                              const Divider(height: 24),
+                              // 네모 박스 안에 견적서 내역 테이블 직접 렌더링
+                              const Text('📋 견적 상세 내역', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A))),
+                              const SizedBox(height: 8),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                ),
+                                child: lines.isEmpty
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(20),
+                                        child: Center(child: Text('등록된 견적 상세 품목이 없습니다.', style: TextStyle(color: Colors.grey, fontSize: 12))),
+                                      )
+                                    : SingleChildScrollView(
+                                        scrollDirection: Axis.horizontal,
+                                        child: DataTable(
+                                          headingRowColor: WidgetStateProperty.all(const Color(0xFFF1F5F9)),
+                                          headingRowHeight: 36,
+                                          dataRowMinHeight: 32,
+                                          dataRowMaxHeight: 38,
+                                          columns: const [
+                                            DataColumn(label: Text('공종', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                                            DataColumn(label: Text('품명 / 규격', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                                            DataColumn(label: Text('수량', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                                            DataColumn(label: Text('단가', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                                            DataColumn(label: Text('공급가액', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                                          ],
+                                          rows: lines.map((l) {
+                                            final m = l is Map ? Map<String, dynamic>.from(l) : <String, dynamic>{};
+                                            final cat = _s(m['category'] ?? m['subCategory']);
+                                            final name = _s(m['name'] ?? m['itemName'] ?? m['title']);
+                                            final qty = double.tryParse(_s(m['qty'] ?? m['quantity'])) ?? 1.0;
+                                            final unitPrice = double.tryParse(_s(m['unitPrice'] ?? m['price'])) ?? 0.0;
+                                            final supply = (qty * unitPrice).round();
+
+                                            return DataRow(cells: [
+                                              DataCell(Text(cat, style: const TextStyle(fontSize: 12))),
+                                              DataCell(Text(name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                                              DataCell(Text(qty.toStringAsFixed(qty.truncate() == qty ? 0 : 1), style: const TextStyle(fontSize: 12))),
+                                              DataCell(Text(formatter.format(unitPrice), style: const TextStyle(fontSize: 12))),
+                                              DataCell(Text(formatter.format(supply), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)))),
+                                            ]);
+                                          }).toList(),
+                                        ),
+                                      ),
+                              ),
+                              const SizedBox(height: 14),
+                              // 합계 요약 영역
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    Text('공급가액: ${formatter.format(supplySum)}원', style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                                    const SizedBox(width: 16),
+                                    Text('부가세(VAT): ${formatter.format(vatSum)}원', style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                                    const SizedBox(width: 16),
+                                    Text('총 견적금액: ${formatter.format(totalSum)}원', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A))),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
