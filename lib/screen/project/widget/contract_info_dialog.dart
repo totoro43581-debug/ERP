@@ -19,8 +19,8 @@ class ContractInfoDialog extends StatefulWidget {
 }
 
 class _ContractInfoDialogState extends State<ContractInfoDialog> {
-  // ✅ 최초견적서(1차)로 픽스
-  late final String? _selectedEstId = widget.linkedEstimates.firstOrNull?['id']?.toString();
+  // ✅ 선택된 견적서 또는 1차 견적서 연동
+  late final String? _selectedEstId = widget.selectedEstimateId ?? widget.linkedEstimates.firstOrNull?['id']?.toString();
   bool _autoCalc = true;
   String _siteEstimatePublic = '불가능';
   String _sitePhotoPublic = '불가능';
@@ -215,6 +215,10 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
   }
 
   Map<String, dynamic>? get _currentEstimate {
+    if (widget.linkedEstimates.isEmpty) return null;
+    if (_selectedEstId != null) {
+      return widget.linkedEstimates.where((e) => e['id']?.toString() == _selectedEstId).firstOrNull ?? widget.linkedEstimates.firstOrNull;
+    }
     return widget.linkedEstimates.firstOrNull;
   }
 
@@ -242,9 +246,10 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
   Future<void> _saveContractData() async {
     setState(() => _saving = true);
     try {
-      final estId = _currentEstimate?['id']?.toString();
+      final est = _currentEstimate;
+      final estId = est?['id']?.toString();
       if (estId == null || estId.isEmpty) {
-        throw StateError('최초 견적서 ID를 찾을 수 없습니다.');
+        throw StateError('연동된 견적서가 없습니다. 견적서를 먼저 확인해 주세요.');
       }
 
       final contractMap = {
@@ -282,7 +287,7 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
       widget.projectData['contractData'] = contractMap;
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('계약 정보가 성공적으로 저장되었습니다.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('납부 확인 및 계약 정보가 성공적으로 저장되었습니다.')));
         Navigator.pop(context);
       }
     } catch (e) {
@@ -308,7 +313,6 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
           SizedBox(width: 115, child: TextField(controller: tCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
           const SizedBox(width: 6),
           if (dCtrl != null) ...[
-            // ✅ 납부예정일 선택형식 (캘린더 팝업)
             SizedBox(
               width: 145,
               child: TextField(
@@ -370,7 +374,6 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ✅ 계약일자 캘린더 선택형식 (고정)
                 Row(
                   children: [
                     const SizedBox(width: 130, child: Text('계약일자', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
@@ -454,7 +457,6 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
                   ),
                   child: Column(
                     children: [
-                      // 테이블 헤더
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 2),
                         child: Row(
