@@ -85,7 +85,7 @@ class _LimitDropdown extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFDCEEFF), width: 1),
+        border: Border.all(color: const Color(0xFFDDE5E3), width: 1),
       ),
       child: Center(
         child: DropdownButtonHideUnderline(
@@ -97,7 +97,7 @@ class _LimitDropdown extends StatelessWidget {
             icon: const Icon(Icons.arrow_drop_down, size: 20),
             style: const TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w500,
               color: Colors.black87,
             ),
             items: const [
@@ -145,10 +145,10 @@ class ListFilterGroup extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 7),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
                     side:
-                        BorderSide(color: isSelected[i] ? const Color(0xff92bce3) : const Color(0xffdceeff)),
-                    backgroundColor: isSelected[i] ? const Color(0xffdceeff) : Colors.white),
+                        BorderSide(color: isSelected[i] ? const Color(0xff829994) : const Color(0xffdde5e3)),
+                    backgroundColor: isSelected[i] ? const Color(0xffeaf0ee) : Colors.white),
                 onPressed: () => onChanged(i),
-                child: Text(labels[i], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)))));
+                child: Text(labels[i], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)))));
   }
 }
 
