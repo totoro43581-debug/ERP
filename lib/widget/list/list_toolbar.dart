@@ -45,22 +45,22 @@ class _ListToolbarState extends State<_ListToolbar> {
                       decoration: InputDecoration(
                           hintText: c.searchHint,
                           filled: true,
-                          fillColor: const Color(0xfff7fbff),
+                          fillColor: const Color(0xfff5f8f7),
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(vertical: 9),
                           prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Colors.black54),
                           prefixIconConstraints: const BoxConstraints(minWidth: 34),
                           enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(9),
-                              borderSide: const BorderSide(color: Color(0xffd1e5f8))),
+                              borderSide: const BorderSide(color: Color(0xffdde5e3))),
                           focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(9),
-                              borderSide: const BorderSide(color: Colors.black87)))))),
+                              borderSide: const BorderSide(color: Color(0xff35685f))))))),
           if (c.showRegisterButton) ...[
             const SizedBox(width: 8),
             FilledButton.icon(
                 style: FilledButton.styleFrom(
-                    backgroundColor: Colors.black,
+                    backgroundColor: const Color(0xff35685f),
                     foregroundColor: Colors.white,
                     minimumSize: const Size(72, 34),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
