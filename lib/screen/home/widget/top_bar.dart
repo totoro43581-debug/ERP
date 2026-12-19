@@ -22,25 +22,33 @@ class _WebTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 64,
+      height: 52,
       color: const Color(0xFF000000),
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Stack(
         alignment: Alignment.center,
         children: [
+          if (Scaffold.of(context).hasDrawer)
+            Positioned(
+                left: 0,
+                child: IconButton(
+                    tooltip: '메뉴 열기',
+                    onPressed: Scaffold.of(context).openDrawer,
+                    icon: const Icon(Icons.menu_rounded, color: Colors.white))),
           Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   title,
-                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(width: 8),
-                const Text(
-                  '버전 0.1',
-                  style: TextStyle(color: Colors.white70, fontSize: 11),
-                ),
+                if (MediaQuery.sizeOf(context).width >= 680)
+                  const Text(
+                    '버전 0.1',
+                    style: TextStyle(color: Colors.white70, fontSize: 11),
+                  ),
               ],
             ),
           ),
@@ -48,11 +56,16 @@ class _WebTopBar extends StatelessWidget {
             right: 0,
             child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(20)),
-                  child: Text(userName, style: const TextStyle(color: Colors.white)),
-                ),
+                if (MediaQuery.sizeOf(context).width >= 680)
+                  Container(
+                    constraints: const BoxConstraints(maxWidth: 150),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(20)),
+                    child: Text(userName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white)),
+                  ),
                 const SizedBox(width: 8),
                 PopupMenuButton<int>(
                   icon: const Icon(Icons.settings, color: Colors.white),

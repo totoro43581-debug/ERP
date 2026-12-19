@@ -2,14 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:hoho/widget/web_common_button.dart';
 import 'package:hoho/widget/list/web_list_utils.dart';
 
-typedef GridEntry = ({
-  String id,
-  Map<String, dynamic> data,
-  Map<String, String> values
-});
+typedef GridEntry = ({String id, Map<String, dynamic> data, Map<String, String> values});
 
 class ResponsiveGrid extends StatefulWidget {
-  final void Function(String,bool)? onSort;
+  final void Function(String, bool)? onSort;
   final double? width;
   final Map<String, double>? columnWidths;
   final List<String>? priority;
@@ -25,7 +21,8 @@ class ResponsiveGrid extends StatefulWidget {
   final Widget Function(String key, GridEntry entry)? customCell;
   const ResponsiveGrid(
       {super.key,
-      this.onSort, this.width,
+      this.onSort,
+      this.width,
       this.columnWidths,
       this.priority,
       this.actionWidth = 72,
@@ -47,7 +44,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
   bool _sortAscending = true;
 
   static const defaults = <String, double>{
-    '번호': 46,
+    '번호': 32,
     '지점': 72,
     '공실여부': 68,
     '상담예약일': 120,
@@ -66,29 +63,20 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
     return LayoutBuilder(builder: (context, box) {
       final w = box.hasBoundedWidth ? box.maxWidth : widget.width!;
       final widths = widget.columnWidths ?? defaults;
-      final controls =
-          (widget.selectable ? 42.0 : 0.0) + widget.actionWidth; // 선택, 수정
+      final controls = (widget.selectable ? 36.0 : 0.0) + widget.actionWidth; // 선택, 수정
       final hasHidden = w < controls + widths.values.reduce((a, b) => a + b);
-      double remaining = w - controls - (hasHidden ? 42 : 0);
+      double remaining = w - controls - (hasHidden ? 36 : 0);
       final visible = <String>{};
-      for (final name in widget.priority ??
-          const [
-            '고객명',
-            '프로젝트명',
-            '연락처',
-            '접수일자',
-            '번호',
-            '상담예약일',
-            '지점',
-            '접수유형',
-            '상담방법',
-            '상담/계약',
-            '공실여부',
-            '동/호수',
-            '평수'
-          ]) {
+      final order = <String>{
+        for (final key in ['고객명', '연락처', '프로젝트명', '접수일자', '상담예약일', '상담/계약'])
+          if (widths.containsKey(key)) key,
+        ...?widget.priority,
+        ...widths.keys,
+      };
+      for (final name in order) {
+        if (!widths.containsKey(name)) continue;
         final size = widths[name]!;
-        if (remaining < size && visible.isNotEmpty) break;
+        if (remaining < size && visible.isNotEmpty) continue;
         if (remaining < size) {
           visible.add(name);
           break;
@@ -99,7 +87,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
       final columns = widths.keys.where(visible.contains).toList();
 
       final entries = List<GridEntry>.from(widget.entries);
-      if (_sortKey != null && widget.onSort==null) {
+      if (_sortKey != null && widget.onSort == null) {
         entries.sort((a, b) {
           final valA = a.values[_sortKey!] ?? '';
           final valB = b.values[_sortKey!] ?? '';
@@ -120,7 +108,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
         final checked = item != null && widget.selected.contains(item.id);
         final assigned = item == null ? true : WebListUtils.isAssigned(item.data);
         return Container(
-            height: 42,
+            height: item == null ? 36 : 40,
             decoration: BoxDecoration(
                 color: item == null
                     ? const Color(0xffdceeff)
@@ -129,33 +117,24 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                         : assigned
                             ? Colors.white
                             : const Color(0xfff7fbff),
-                border:
-                    const Border(bottom: BorderSide(color: Color(0xffdceeff)))),
+                border: const Border(bottom: BorderSide(color: Color(0xffdceeff)))),
             child: Row(children: [
               if (hasHidden)
                 SizedBox(
-                    width: 42,
+                    width: 36,
                     child: item == null
                         ? null
                         : IconButton(
                             tooltip: expanded ? '숨은 열 접기' : '숨은 열 펼치기',
-                            icon: Icon(
-                                expanded
-                                    ? Icons.remove_circle_outline
-                                    : Icons.add_circle_outline,
-                                size: 19,
-                                color: Colors.black),
-                            onPressed: () => setState(
-                                () => open = expanded ? null : item.id))),
+                            icon: Icon(expanded ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                                size: 18, color: Colors.black),
+                            onPressed: () => setState(() => open = expanded ? null : item.id))),
               if (widget.selectable)
                 SizedBox(
-                    width: 42,
+                    width: 36,
                     child: item == null
                         ? null
-                        : Checkbox(
-                            value: checked,
-                            onChanged: (v) =>
-                                widget.onSelect(item.id, v ?? false))),
+                        : Checkbox(value: checked, onChanged: (v) => widget.onSelect(item.id, v ?? false))),
               Expanded(
                   child: InkWell(
                       onTap: item == null || widget.onDetail == null
@@ -166,19 +145,13 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                           Container(
                               alignment: Alignment.centerLeft,
                               decoration: const BoxDecoration(
-                                  border: Border(
-                                      right: BorderSide(
-                                          color: Color(0xffdceeff),
-                                          width: 0.5))),
+                                  border: Border(right: BorderSide(color: Color(0xffdceeff), width: 0.5))),
                               width: columns.length == 1
-                                  ? w - controls - (hasHidden ? 42 : 0)
+                                  ? w - controls - (hasHidden ? 36 : 0)
                                   : widths[key]! +
                                       remaining *
                                           (key == '프로젝트명' ? 3 : 1) /
-                                          (columns.length +
-                                              (visible.contains('프로젝트명')
-                                                  ? 2
-                                                  : 0)),
+                                          (columns.length + (visible.contains('프로젝트명') ? 2 : 0)),
                               child: item == null
                                   ? InkWell(
                                       onTap: () {
@@ -190,7 +163,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                             _sortAscending = true;
                                           }
                                         });
-                                        widget.onSort?.call(key,_sortAscending);
+                                        widget.onSort?.call(key, _sortAscending);
                                       },
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -210,9 +183,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                             ),
                                             if (_sortKey == key)
                                               Icon(
-                                                _sortAscending
-                                                    ? Icons.arrow_drop_up
-                                                    : Icons.arrow_drop_down,
+                                                _sortAscending ? Icons.arrow_drop_up : Icons.arrow_drop_down,
                                                 size: 16,
                                               ),
                                           ],
@@ -222,8 +193,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                   : (widget.customCell?.call(key, item) ??
                                       Padding(
                                           padding: const EdgeInsets.symmetric(horizontal: 4),
-                                          child: Text(
-                                              item.values[key] ?? '',
+                                          child: Text(item.values[key] ?? '',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               textAlign: TextAlign.left,
@@ -244,8 +214,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                     type: WebButtonType.edit,
                                     minWidth: 56,
                                     height: 28,
-                                    onPressed: () =>
-                                        widget.onEdit?.call(item.id))))
+                                    onPressed: () => widget.onEdit?.call(item.id))))
             ]));
       }
 
@@ -263,29 +232,18 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                     child: SelectionArea(
                         child: Wrap(runSpacing: 10, children: [
                       for (final field in item.values.entries)
-                        if (widths.containsKey(field.key) &&
-                            !visible.contains(field.key))
+                        if (widths.containsKey(field.key) && !visible.contains(field.key))
                           SizedBox(
-                              width: field.key == '프로젝트명'
-                                  ? w - 32
-                                  : (w - 32) / ((w - 32) ~/ 265).clamp(1, 4),
+                              width: field.key == '프로젝트명' ? w - 32 : (w - 32) / ((w - 32) ~/ 265).clamp(1, 4),
                               child: Padding(
                                   padding: const EdgeInsets.only(right: 10),
-                                  child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        SizedBox(
-                                            width: 88,
-                                            child: Text(field.key,
-                                                style: const TextStyle(
-                                                    fontWeight:
-                                                        FontWeight.w600))),
-                                        Expanded(
-                                            child: Text(field.value.isEmpty
-                                                ? '—'
-                                                : field.value))
-                                      ])))
+                                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    SizedBox(
+                                        width: 88,
+                                        child: Text(field.key,
+                                            style: const TextStyle(fontWeight: FontWeight.w600))),
+                                    Expanded(child: Text(field.value.isEmpty ? '—' : field.value))
+                                  ])))
                     ])))
             ]
           ]));

@@ -228,8 +228,13 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     return BackspaceRegion(onBack: _back, confirm: _editing, child: _frame());
   }
 
+  final _shellKey=GlobalKey<ScaffoldState>();
   Widget _frame() {
+    final width=MediaQuery.sizeOf(context).width;
+    final narrow=width<1140;
     return Scaffold(
+      key:_shellKey,
+      drawer:narrow?Drawer(width:224,backgroundColor:Colors.white,child:SafeArea(child:_buildSidebar())):null,
       backgroundColor: const Color(0xFFF8FAFC),
       body: Column(
         children: [
@@ -237,19 +242,19 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
           Expanded(
             child: Row(
               children: [
-                _buildSidebar(),
+                if(!narrow) _buildSidebar(),
                 Expanded(
                   child: Container(
                     color: const Color(0xFFF8FAFC),
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.all(width<720?4:10),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(12),
                       child: Container(
                         width: double.infinity,
                         height: double.infinity,
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(12),
                           boxShadow: const [
                             BoxShadow(
                               blurRadius: 12,

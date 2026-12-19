@@ -66,6 +66,7 @@ part 'widget/calendar/calendar_toolbar.dart';
 part 'widget/calendar/event_groups.dart';
 part 'widget/calendar/month_view.dart';
 part 'widget/calendar/week_view.dart';
+part 'widget/calendar/compact_calendar.dart';
 part 'widget/calendar/day_and_list_views.dart';
 part 'widget/calendar/schedule_models.dart';
 part 'widget/calendar/reception_loader.dart';
@@ -148,14 +149,19 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
 
         return Container(
           color: _bg,
-          child: Row(
-            children: [
-              _leftPanelWithSnap(receptionsSnap),
+          child: LayoutBuilder(builder:(_,box){
+            final compact=box.maxWidth<960;
+            return Row(children:[
+              if(!compact)_leftPanelWithSnap(receptionsSnap),
               Expanded(
                 child: Column(
                   children: [
-                    _topHeader(),
-                    _legendRow(),
+                    ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*.42),
+                      child:SingleChildScrollView(primary:false,child:Column(children:[
+                        if(compact) ExpansionTile(title:const Text('일정 필터 · 범례'),dense:true,children:[
+                          SizedBox(height:box.maxHeight*.26,child:_leftPanelWithSnap(receptionsSnap)),_legendRow()]),
+                        _topHeader(),if(!compact)_legendRow(),
+                      ]))),
                     const Divider(height: 1, color: _line),
                     Expanded(
                       child: Padding(
@@ -216,8 +222,7 @@ class _ScheduleScreenWebState extends State<ScheduleScreenWeb> {
                   ],
                 ),
               ),
-            ],
-          ),
+            ]);}),
         );
       },
     );

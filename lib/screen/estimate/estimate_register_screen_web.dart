@@ -108,7 +108,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
         padding: const EdgeInsets.only(top: 20, bottom: 30),
         child: Container(
           width: 640,
-          padding: const EdgeInsets.fromLTRB(26, 18, 26, 24),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(10),
@@ -142,8 +142,8 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
               const SizedBox(height: 18),
 
               // 라디오(주거/상업)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.center,crossAxisAlignment: WrapCrossAlignment.center,runSpacing:8,
                 children: [
                   Radio<String>(
                     value: '주거공간',
@@ -163,7 +163,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
               const SizedBox(height: 14),
 
               // 1행: 고객명 / 휴대폰
-              Row(
+              _FieldPair(
                 children: [
                   Expanded(
                     child: Column(
@@ -201,7 +201,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
               const SizedBox(height: 14),
 
               // 2행: 면적(2칸) / 이메일
-              Row(
+              _FieldPair(
                 children: [
                   Expanded(
                     child: Column(
@@ -251,7 +251,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
               const SizedBox(height: 14),
 
               // 3행: 년식(YYYY) / 주소
-              Row(
+              _FieldPair(
                 children: [
                   SizedBox(
                     width: 160,
@@ -290,7 +290,7 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
               const SizedBox(height: 14),
 
               // 4행: 공사 시작/마감 예정일
-              Row(
+              _FieldPair(
                 children: [
                   Expanded(
                     child: _dateField(
@@ -345,8 +345,8 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
               const SizedBox(height: 26),
 
               // 하단 버튼
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.center,crossAxisAlignment: WrapCrossAlignment.center,runSpacing:8,
                 children: [
                   SizedBox(
                     height: 42,

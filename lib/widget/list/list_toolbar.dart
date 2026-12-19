@@ -1,0 +1,88 @@
+part of '../web_list_scaffold.dart';
+
+class _ListToolbar extends StatefulWidget {
+  final WebListScaffold config;
+  const _ListToolbar({required this.config});
+  @override
+  State<_ListToolbar> createState() => _ListToolbarState();
+}
+
+class _ListToolbarState extends State<_ListToolbar> {
+  bool expanded = false;
+  final query = TextEditingController();
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final c = widget.config;
+        final compact = box.maxWidth < 720;
+        final inline = box.maxWidth >= 1160;
+        final actions = Row(mainAxisSize: MainAxisSize.min, children: [
+          if (c.showDeleteButton) ...[
+            WebCommonButton.pill(
+                text: '삭제', onPressed: c.onDeleteTap, type: WebButtonType.delete, minWidth: 54),
+            const SizedBox(width: 6)
+          ],
+          SizedBox(width: 66, height: 30, child: _LimitDropdown(value: c.limit, onChanged: c.onLimitChanged)),
+          if (compact && c.filters != null)
+            TextButton.icon(
+                onPressed: () => setState(() => expanded = !expanded),
+                icon: Icon(expanded ? Icons.expand_less : Icons.tune, size: 16),
+                label: Text(expanded ? '접기' : '필터'))
+        ]);
+        final search = Row(children: [
+          Expanded(
+              child: SizedBox(
+                  height: 34,
+                  child: TextField(
+                      controller: query,
+                      onChanged: c.onSearchChanged,
+                      style: const TextStyle(fontSize: 13),
+                      decoration: InputDecoration(
+                          hintText: c.searchHint,
+                          filled: true,
+                          fillColor: const Color(0xfff7fbff),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                          prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Colors.black54),
+                          prefixIconConstraints: const BoxConstraints(minWidth: 34),
+                          enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(9),
+                              borderSide: const BorderSide(color: Color(0xffd1e5f8))),
+                          focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(9),
+                              borderSide: const BorderSide(color: Colors.black87)))))),
+          if (c.showRegisterButton) ...[
+            const SizedBox(width: 8),
+            FilledButton.icon(
+                style: FilledButton.styleFrom(
+                    backgroundColor: Colors.black,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(72, 34),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+                onPressed: c.onRegisterTap,
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('등록', style: TextStyle(fontSize: 13)))
+          ]
+        ]);
+        return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                actions,
+                const SizedBox(width: 8),
+                Expanded(child: inline ? Center(child: c.filters) : const SizedBox.shrink()),
+                if (!compact) SizedBox(width: 284, child: search)
+              ]),
+              if (compact) search,
+              if (!inline && (!compact || expanded) && c.filters != null)
+                Padding(padding: const EdgeInsets.only(top: 7), child: c.filters)
+            ]));
+      });
+}

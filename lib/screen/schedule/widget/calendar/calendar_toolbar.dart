@@ -32,8 +32,10 @@ extension _CalendarToolbar on _ScheduleScreenWebState {
           borderRadius: BorderRadius.circular(18),
         ),
         child: Center(
+          widthFactor: 1,
           child: Text(text,
-              style: const TextStyle(color: _ScheduleScreenWebState._muted, fontWeight: FontWeight.w800, fontSize: 12)),
+              style: const TextStyle(
+                  color: _ScheduleScreenWebState._muted, fontWeight: FontWeight.w800, fontSize: 12)),
         ),
       ),
     );
@@ -67,6 +69,7 @@ extension _CalendarToolbar on _ScheduleScreenWebState {
           borderRadius: BorderRadius.circular(8),
         ),
         child: Center(
+          widthFactor: 1,
           child: Text(
             text,
             style: TextStyle(
@@ -84,17 +87,22 @@ extension _CalendarToolbar on _ScheduleScreenWebState {
     final title = DateFormat('yyyy년 M월').format(_month);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 6,
         children: [
-          _iconBtn(Icons.chevron_left, _prevMonth),
-          const SizedBox(width: 6),
-          _iconBtn(Icons.chevron_right, _nextMonth),
-          const SizedBox(width: 10),
-          _pillBtn('오늘', _today),
-          const Spacer(),
-          Text(title, style: const TextStyle(color: _ScheduleScreenWebState._text, fontSize: 20, fontWeight: FontWeight.w900)),
-          const Spacer(),
-          Row(
+          Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+            _iconBtn(Icons.chevron_left, _prevMonth),
+            const SizedBox(width: 6),
+            _iconBtn(Icons.chevron_right, _nextMonth),
+            const SizedBox(width: 10),
+            _pillBtn('오늘', _today)
+          ]),
+          Text(title,
+              style: const TextStyle(
+                  color: _ScheduleScreenWebState._text, fontSize: 20, fontWeight: FontWeight.w900)),
+          Wrap(
             children: [
               _modeToggle('월'),
               _modeToggle('주'),
@@ -124,7 +132,9 @@ extension _CalendarToolbar on _ScheduleScreenWebState {
       children: [
         _legendDot(dot),
         const SizedBox(width: 6),
-        Text(text, style: const TextStyle(color: _ScheduleScreenWebState._muted, fontSize: 12, fontWeight: FontWeight.w700)),
+        Text(text,
+            style: const TextStyle(
+                color: _ScheduleScreenWebState._muted, fontSize: 12, fontWeight: FontWeight.w700)),
       ],
     );
   }
@@ -132,28 +142,21 @@ extension _CalendarToolbar on _ScheduleScreenWebState {
   Widget _legendRow() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            const Text('※ 시공항목 체크여부 확인:',
-                style: TextStyle(color: _ScheduleScreenWebState._muted, fontWeight: FontWeight.w800, fontSize: 12)),
-            const SizedBox(width: 12),
-            _legendItem(const Color(0xFF000000), '아직 체크 안함'),
-            const SizedBox(width: 10),
-            _legendItem(const Color(0xFF000000), '시공전 체크완료'),
-            const SizedBox(width: 10),
-            _legendItem(const Color(0xFF000000), '시공후 체크완료'),
-            const SizedBox(width: 10),
-            _legendItem(const Color(0xFF000000), '모두 체크 완료'),
-            const SizedBox(width: 14),
-            _legendItem(const Color(0xFF000000), '시공전 확인요망'),
-            const SizedBox(width: 10),
-            _legendItem(const Color(0xFF000000), '시공후 확인요망'),
-            const SizedBox(width: 10),
-            _legendItem(const Color(0xFF000000), '시공진행 모두 확인요망'),
-          ],
-        ),
+      child: Wrap(
+        runSpacing: 6,
+        spacing: 10,
+        children: [
+          const Text('※ 시공항목 체크여부 확인:',
+              style: TextStyle(
+                  color: _ScheduleScreenWebState._muted, fontWeight: FontWeight.w800, fontSize: 12)),
+          _legendItem(const Color(0xFF000000), '아직 체크 안함'),
+          _legendItem(const Color(0xFF000000), '시공전 체크완료'),
+          _legendItem(const Color(0xFF000000), '시공후 체크완료'),
+          _legendItem(const Color(0xFF000000), '모두 체크 완료'),
+          _legendItem(const Color(0xFF000000), '시공전 확인요망'),
+          _legendItem(const Color(0xFF000000), '시공후 확인요망'),
+          _legendItem(const Color(0xFF000000), '시공진행 모두 확인요망'),
+        ],
       ),
     );
   }

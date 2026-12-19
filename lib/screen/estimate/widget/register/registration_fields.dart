@@ -86,3 +86,21 @@ extension _RegistrationFields on _EstimateRegisterScreenWebState {
   // Build
   // -----------------------------
 }
+
+class _FieldPair extends StatelessWidget {
+  final List<Widget> children;
+  const _FieldPair({required this.children});
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
+        if (box.maxWidth >= 480) return Row(children: children);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final widget in children)
+            if (widget is Expanded)
+              widget.child
+            else if (widget is SizedBox && widget.child == null)
+              const SizedBox(height: 12)
+            else
+              widget
+        ]);
+      });
+}

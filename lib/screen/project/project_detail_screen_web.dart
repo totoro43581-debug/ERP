@@ -289,9 +289,11 @@ class ProjectTabBar extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+            child: LayoutBuilder(builder:(context,box){
+            if(box.maxWidth<tabs.fold<double>(0,(sum,t)=>sum+40+t.length*16)){
+              return DropdownButton<int>(isExpanded:true,value:selectedIndex,items:[for(final (i,tab) in tabs.indexed)DropdownMenuItem(value:i,child:Text(tab,overflow:TextOverflow.ellipsis))],onChanged:(i){if(i!=null)onTabSelected(i);});
+            }
+            return Row(
                 children: [
                   for (final (i, tab) in tabs.indexed)
                     Padding(
@@ -320,8 +322,7 @@ class ProjectTabBar extends StatelessWidget {
                       ),
                     ),
                 ],
-              ),
-            ),
+              );}),
           ),
         ],
       ),

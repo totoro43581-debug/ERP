@@ -30,8 +30,7 @@ class _LineState extends State<EstimateLineEditor> {
   }
 
   void step(int delta) {
-    final n =
-        ((line.quantity + delta) * 1000).round().clamp(0, 999999999) / 1000;
+    final n = ((line.quantity + delta) * 1000).round().clamp(0, 999999999) / 1000;
     line.quantity = n == n.truncate() ? n.truncate() : n;
     qty.text = line.quantity.toString();
     widget.changed();
@@ -103,36 +102,37 @@ class _LineState extends State<EstimateLineEditor> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                 margin: const EdgeInsets.only(right: 6),
-                decoration: BoxDecoration(color: const Color(0xFF2563EB), borderRadius: BorderRadius.circular(4)),
-                child: const Text('추가', style: TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.bold)),
+                decoration:
+                    BoxDecoration(color: const Color(0xFF2563EB), borderRadius: BorderRadius.circular(4)),
+                child: const Text('추가',
+                    style: TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.bold)),
               ),
             ],
             Expanded(
                 flex: 3,
                 child: Text(line.name,
-                    style: TextStyle(fontWeight: FontWeight.w600, color: effectiveAdditional ? const Color(0xFF2563EB) : Colors.black87))),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: effectiveAdditional ? const Color(0xFF2563EB) : Colors.black87))),
             Expanded(
                 flex: 2,
                 child: Text(line.description, style: const TextStyle(fontSize: 12, color: Colors.grey))),
             SizedBox(
-                width: 80,
-                child: Text(line.unit.isEmpty ? '—' : line.unit, textAlign: TextAlign.center)),
+                width: 80, child: Text(line.unit.isEmpty ? '—' : line.unit, textAlign: TextAlign.center)),
             Text(won(line.amount),
-                style: TextStyle(fontWeight: FontWeight.bold, color: effectiveAdditional ? const Color(0xFF2563EB) : Colors.black87))
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: effectiveAdditional ? const Color(0xFF2563EB) : Colors.black87))
           ]));
     }
 
-    Widget input(String hint, String value, ValueChanged<String> update,
-            {bool numeric = false}) =>
+    Widget input(String hint, String value, ValueChanged<String> update, {bool numeric = false}) =>
         TextFormField(
             initialValue: value,
             enabled: !isExc,
             keyboardType: numeric ? TextInputType.number : TextInputType.text,
             inputFormatters: numeric
-                ? [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(9)
-                  ]
+                ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(9)]
                 : null,
             decoration: InputDecoration(
                 hintText: hint,
@@ -149,9 +149,7 @@ class _LineState extends State<EstimateLineEditor> {
     final name = Row(children: [
       if (custom) ...[
         IconButton(
-            tooltip: '추가 행 삭제',
-            onPressed: widget.remove,
-            icon: const Icon(Icons.remove_circle_outline)),
+            tooltip: '추가 행 삭제', onPressed: widget.remove, icon: const Icon(Icons.remove_circle_outline)),
       ],
       statusToggle,
       Expanded(
@@ -162,7 +160,8 @@ class _LineState extends State<EstimateLineEditor> {
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   decoration: isExc ? TextDecoration.lineThrough : null,
-                  color: isExc ? Colors.grey : (effectiveAdditional ? const Color(0xFF2563EB) : Colors.black87),
+                  color:
+                      isExc ? Colors.grey : (effectiveAdditional ? const Color(0xFF2563EB) : Colors.black87),
                 ),
               ),
       ),
@@ -173,17 +172,17 @@ class _LineState extends State<EstimateLineEditor> {
         ? input('단위', line.unit, (s) => line.unit = s)
         : Text(line.unit.isEmpty ? '—' : line.unit, textAlign: TextAlign.center);
     final price = custom
-        ? input('단가', line.price == 0 ? '' : line.price.toString(),
-            (s) => line.price = int.tryParse(s) ?? 0,
+        ? input('단가', line.price == 0 ? '' : line.price.toString(), (s) => line.price = int.tryParse(s) ?? 0,
             numeric: true)
         : Text(won(line.price), textAlign: TextAlign.right);
 
     final isNeg = line.amount < 0 || line.price < 0;
-    final amountColor = isNeg ? const Color(0xFFDC2626) : (isExc ? Colors.grey : (effectiveAdditional ? const Color(0xFF2563EB) : Colors.black87));
+    final amountColor = isNeg
+        ? const Color(0xFFDC2626)
+        : (isExc ? Colors.grey : (effectiveAdditional ? const Color(0xFF2563EB) : Colors.black87));
 
     final amount = Text(won(line.amount),
-        textAlign: TextAlign.right,
-        style: TextStyle(fontWeight: FontWeight.bold, color: amountColor));
+        textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, color: amountColor));
 
     final quantity = SizedBox(
         width: 140,
@@ -197,20 +196,16 @@ class _LineState extends State<EstimateLineEditor> {
                   controller: qty,
                   enabled: !isExc,
                   textAlign: TextAlign.center,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(
                       isDense: true,
                       hintText: '0',
                       contentPadding: EdgeInsets.symmetric(vertical: 9),
                       border: OutlineInputBorder()),
-                  onTap: () => qty.selection = TextSelection(
-                      baseOffset: 0, extentOffset: qty.text.length),
+                  onTap: () => qty.selection = TextSelection(baseOffset: 0, extentOffset: qty.text.length),
                   inputFormatters: [
-                    TextInputFormatter.withFunction((a, b) =>
-                        RegExp(r'^\d{0,6}(\.\d{0,3})?$').hasMatch(b.text)
-                            ? b
-                            : a)
+                    TextInputFormatter.withFunction(
+                        (a, b) => RegExp(r'^\d{0,6}(\.\d{0,3})?$').hasMatch(b.text) ? b : a)
                   ],
                   onChanged: (s) {
                     line.quantity = num.tryParse(s) ?? 0;
@@ -228,20 +223,48 @@ class _LineState extends State<EstimateLineEditor> {
             color: isExc ? Colors.grey[100] : (effectiveAdditional ? const Color(0xFFEFF6FF) : null),
             border: Border(
               bottom: const BorderSide(color: Color(0xffdceeff)),
-              left: isExc ? const BorderSide(color: Colors.grey, width: 3.5) : (effectiveAdditional ? const BorderSide(color: Color(0xFF2563EB), width: 3.5) : BorderSide.none),
+              left: isExc
+                  ? const BorderSide(color: Colors.grey, width: 3.5)
+                  : (effectiveAdditional
+                      ? const BorderSide(color: Color(0xFF2563EB), width: 3.5)
+                      : BorderSide.none),
             )),
-        child: Row(children: [
-          Expanded(flex: 3, child: name),
-          const SizedBox(width: 8),
-          Expanded(flex: 2, child: description),
-          const SizedBox(width: 8),
-          SizedBox(width: 80, child: unit),
-          const SizedBox(width: 8),
-          SizedBox(width: 100, child: price),
-          const SizedBox(width: 8),
-          quantity,
-          const SizedBox(width: 8),
-          SizedBox(width: 100, child: amount),
-        ]));
+        child: LayoutBuilder(builder: (_, box) {
+          if (box.maxWidth < 740) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              name,
+              const SizedBox(height: 6),
+              description,
+              const SizedBox(height: 6),
+              Row(children: [
+                Expanded(child: unit),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: price)
+              ]),
+              const SizedBox(height: 4),
+              Row(children: [
+                quantity,
+                const SizedBox(width: 6),
+                Expanded(
+                    child: Align(
+                        alignment: Alignment.centerRight,
+                        child: FittedBox(fit: BoxFit.scaleDown, child: amount)))
+              ])
+            ]);
+          }
+          return Row(children: [
+            Expanded(flex: 3, child: name),
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: description),
+            const SizedBox(width: 8),
+            SizedBox(width: 80, child: unit),
+            const SizedBox(width: 8),
+            SizedBox(width: 100, child: price),
+            const SizedBox(width: 8),
+            quantity,
+            const SizedBox(width: 8),
+            SizedBox(width: 100, child: amount),
+          ]);
+        }));
   }
 }

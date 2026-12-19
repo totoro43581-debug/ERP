@@ -5,11 +5,13 @@ extension _FormControls on _ReceptionRegisterScreenWebState {
   Widget _row(String label, TextStyle labelStyle, {required Widget child}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
+      child: LayoutBuilder(builder:(_,box){
+        if(box.maxWidth<620)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[Text(label,style:labelStyle),const SizedBox(height:6),child]);
+        return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 180,
+            width: 144,
             child: Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(label, style: labelStyle),
@@ -17,11 +19,11 @@ extension _FormControls on _ReceptionRegisterScreenWebState {
           ),
           Expanded(child: child),
         ],
-      ),
+      );}),
     );
   }
 
-  Widget _divider() => const Divider(height: 24, thickness: 1, color: Color(0xFFDCEEFF));
+  Widget _divider() => const Divider(height: 10, thickness: 1, color: Color(0xFFDCEEFF));
 
   Widget _tf(
       TextEditingController c, {

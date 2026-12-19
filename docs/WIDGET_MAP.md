@@ -68,3 +68,9 @@ flutter build web --no-wasm-dry-run --base-href /ERP/
 
 목록 필터와 집계 버튼은 `widget/reception_paging.dart`, 조회는 `lib/service/reception_queries.dart`에서 관리합니다.
 ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/202612190001_reception_query.sql`을 적용하면 서버에서 필터와 정렬 후 페이지 단위로 반환합니다. 함수가 없는 기존 환경에서는 전체 조회 후 브라우저에서 처리하므로 네트워크 사용량이 더 큽니다.
+
+### 반응형 화면 수정 위치
+- 메뉴와 본문 여백은 `lib/screen/home/home_screen_web.dart`, 상단과 메뉴 항목은 같은 폴더의 `widget/top_bar.dart`, `widget/sidebar.dart`에 있습니다. 창 너비가 1140 미만이면 메뉴 버튼으로 엽니다.
+- 네 업무 목록의 검색과 필터는 `lib/widget/list/list_toolbar.dart`에서 조절합니다. 본문 폭 720 미만에서 필터를 접고 1160 이상이면 검색 옆에 배치합니다.
+- 열 우선순위와 행 펼침은 `lib/widget/list/responsive_grid.dart`, 세로 스크롤은 `lib/widget/web_list_scaffold.dart`에서 관리합니다.
+- 견적 등록의 두 칸 배치는 `estimate/widget/register/registration_fields.dart`, 품목 편집은 `estimate/estimate_line_editor.dart`, 작은 달력은 `schedule/widget/calendar/compact_calendar.dart`에서 관리합니다.

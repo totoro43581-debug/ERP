@@ -42,6 +42,9 @@ extension _WeekView on _ScheduleScreenWebState {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        if(constraints.maxWidth<1050 || constraints.maxHeight<410){
+          return _compactCalendar(days,byDay);
+        }
         const headerH = 36.0;
         final bodyH = (constraints.maxHeight - headerH).clamp(0.0, double.infinity);
 

@@ -79,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('직접 입력 행 추가'));
     await tester.pumpAndSettle();
-    final custom = find.byType(TextFormField);
+    final custom = find.byWidgetPredicate((w)=>w is TextField && ['소분류','단위','단가'].contains(w.decoration?.hintText));
     await tester.enterText(custom.at(0), '추가 작업');
     await tester.enterText(custom.at(1), 'm');
     await tester.enterText(custom.at(2), '20000');

@@ -32,7 +32,7 @@ void main() {
                       ])))));
       await tester.pumpAndSettle();
       if (width == 1078) expect(find.text('상담예약일'), findsOneWidget);
-      if (width == 1920) {
+      if (width >= 1321) {
         expect(find.byIcon(Icons.add_circle_outline), findsNothing);
         expect(find.text('areaA'), findsOneWidget);
         expect(tester.takeException(), isNull);

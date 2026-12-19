@@ -13,6 +13,11 @@ extension _Sidebar on _HomeScreenWebState {
     );
   }
 
+  void _selectMenu(VoidCallback action){
+    _shellKey.currentState?.closeDrawer();
+    action();
+  }
+
   Widget _buildSidebar() {
     const icons = [
       Icons.inbox_outlined,
@@ -29,7 +34,7 @@ extension _Sidebar on _HomeScreenWebState {
     final isManagementActive = _selectedIndex == 7;
 
     return Container(
-      width: 200,
+      width: 184,
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(right: BorderSide(color: Color(0xFFDCEEFF))),
@@ -44,7 +49,7 @@ extension _Sidebar on _HomeScreenWebState {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
-                  height: 44,
+                  height: 40,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: _isCustomerDashboard && (_selectedIndex == 0 || _selectedIndex == 1)
@@ -58,10 +63,10 @@ extension _Sidebar on _HomeScreenWebState {
                       const SizedBox(width: 10),
                       Expanded(
                         child: InkWell(
-                          onTap: () => _updateView(() {
+                          onTap: () => _selectMenu(() => _updateView(() {
                             _isCustomerDashboard = true;
                             _selectedIndex = 0;
-                          }),
+                          })),
                           child: const Align(
                             alignment: Alignment.centerLeft,
                             child: Text(
@@ -93,13 +98,13 @@ extension _Sidebar on _HomeScreenWebState {
                     Padding(
                       padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
                       child: InkWell(
-                        onTap: () => _leaveEstimate(() {
+                        onTap: () => _selectMenu(() => _leaveEstimate(() {
                           _updateView(() => _isCustomerDashboard = false);
                           _onMenuTap(i);
-                        }),
+                        })),
                         borderRadius: BorderRadius.circular(8),
                         child: Container(
-                          height: 38,
+                          height: 36,
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
                             color: !_isCustomerDashboard && (_popupIndex == null) && _selectedIndex == i
@@ -145,10 +150,10 @@ extension _Sidebar on _HomeScreenWebState {
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: InkWell(
-                onTap: () => _leaveEstimate(() => _onMenuTap(i)),
+                onTap: () => _selectMenu(() => _leaveEstimate(() => _onMenuTap(i))),
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
-                  height: 44,
+                  height: 40,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: (_popupIndex == null) && _selectedIndex == i
@@ -192,7 +197,7 @@ extension _Sidebar on _HomeScreenWebState {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
-                  height: 44,
+                  height: 40,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: _selectedIndex == 7 && _managementSubScreen == 'dashboard'
@@ -206,10 +211,10 @@ extension _Sidebar on _HomeScreenWebState {
                       const SizedBox(width: 10),
                       Expanded(
                         child: InkWell(
-                          onTap: () => _updateView(() {
+                          onTap: () => _selectMenu(() => _updateView(() {
                             _selectedIndex = 7;
                             _managementSubScreen = 'dashboard';
-                          }),
+                          })),
                           child: const Align(
                             alignment: Alignment.centerLeft,
                             child: Text(
@@ -241,13 +246,13 @@ extension _Sidebar on _HomeScreenWebState {
                   Padding(
                     padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
                     child: InkWell(
-                      onTap: () => _updateView(() {
+                      onTap: () => _selectMenu(() => _updateView(() {
                         _selectedIndex = 7;
                         _managementSubScreen = 'vendors';
-                      }),
+                      })),
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
-                        height: 38,
+                        height: 36,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           color: _selectedIndex == 7 && _managementSubScreen == 'vendors'
@@ -269,13 +274,13 @@ extension _Sidebar on _HomeScreenWebState {
                   Padding(
                     padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
                     child: InkWell(
-                      onTap: () => _updateView(() {
+                      onTap: () => _selectMenu(() => _updateView(() {
                         _selectedIndex = 7;
                         _managementSubScreen = 'users';
-                      }),
+                      })),
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
-                        height: 38,
+                        height: 36,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           color: _selectedIndex == 7 && _managementSubScreen == 'users'
@@ -297,10 +302,10 @@ extension _Sidebar on _HomeScreenWebState {
                   Padding(
                     padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
                     child: InkWell(
-                      onTap: () => _runHolidaySync(),
+                      onTap: () => _selectMenu(() => _runHolidaySync()),
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
-                        height: 38,
+                        height: 36,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
@@ -319,13 +324,13 @@ extension _Sidebar on _HomeScreenWebState {
                   Padding(
                     padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
                     child: InkWell(
-                      onTap: () => _updateView(() {
+                      onTap: () => _selectMenu(() => _updateView(() {
                         _selectedIndex = 7;
                         _managementSubScreen = 'recycleBin';
-                      }),
+                      })),
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
-                        height: 38,
+                        height: 36,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           color: _selectedIndex == 7 && _managementSubScreen == 'recycleBin'

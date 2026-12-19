@@ -39,11 +39,22 @@ class _ContentState extends State<EstimateContent> {
       SizedBox(width: 100, child: c6),
     ]);
   }
+
   @override
   Widget build(BuildContext context) {
     final draft = widget.draft;
     final groups = draft.groups.keys.toList();
     return ListView(padding: const EdgeInsets.all(12), children: [
+      if (!widget.customerMode)
+        Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: TextField(
+                onChanged: (value) => setState(() => query = value.trim().toLowerCase()),
+                decoration: InputDecoration(
+                    isDense: true,
+                    hintText: '공종 · 품목 검색',
+                    prefixIcon: const Icon(Icons.search, size: 18),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))))),
       for (final (i, key) in groups.indexed) ...section(key, i),
     ]);
   }
@@ -54,13 +65,7 @@ class _ContentState extends State<EstimateContent> {
         ? list.where((l) => l.quantity > 0).toList()
         : (key.toLowerCase().contains(query)
             ? list
-            : list
-                .where((l) =>
-                    l.custom ||
-                    '${l.name} ${l.unit}'
-                        .toLowerCase()
-                        .contains(query))
-                .toList());
+            : list.where((l) => l.custom || '${l.name} ${l.unit}'.toLowerCase().contains(query)).toList());
     if (matches.isEmpty) return [];
     final show = query.isNotEmpty
         ? !expanded.contains('search:$key')
@@ -77,24 +82,21 @@ class _ContentState extends State<EstimateContent> {
                       }),
               leading: widget.customerMode
                   ? null
-                  : Icon(show ? Icons.expand_less : Icons.expand_more,
-                      color: Colors.black),
+                  : Icon(show ? Icons.expand_less : Icons.expand_more, color: Colors.black),
               title: Text('${index + 1}. $key',
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.bold)),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
               trailing: Text(won(widget.draft.subtotal(key)),
                   style: const TextStyle(fontWeight: FontWeight.bold)))),
       if (show) ...[
         if (!widget.customerMode)
           LayoutBuilder(
-              builder: (_, box) => box.maxWidth < 680
+              builder: (_, box) => box.maxWidth < 764
                   ? const SizedBox.shrink()
                   : Container(
                       color: Colors.black,
                       padding: const EdgeInsets.all(10),
                       child: DefaultTextStyle(
-                          style:
-                              const TextStyle(color: Colors.white, fontSize: 13),
+                          style: const TextStyle(color: Colors.white, fontSize: 13),
                           child: estimateColumns(
                               const Text('소분류'),
                               const Text('설명'),

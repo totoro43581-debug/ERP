@@ -30,6 +30,11 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(body: EstimateRegisterScreenWeb(onCancel: () {}))));
     await tester.pumpAndSettle();
+    for(final width in [320.0,390.0,1200.0]){
+      await tester.binding.setSurfaceSize(Size(width,1000));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(),isNull);
+    }
     final fields = find.byType(TextField);
     final save = find.widgetWithText(ElevatedButton, '저장하기');
     expect(tester.widget<ElevatedButton>(save).onPressed, isNull);

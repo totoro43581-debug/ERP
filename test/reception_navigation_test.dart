@@ -51,7 +51,7 @@ void main() {
           persistSession: false,
           autoRefreshToken: false,
           detectSessionInUri: false),
-      httpClient: MockClient((request) async => http.Response('[]', 200,
+      httpClient: MockClient((request) async => http.Response('[]', 200, request:request,
           headers: {'content-type': 'application/json'})),
     );
     addTearDown(db.dispose);
@@ -60,6 +60,8 @@ void main() {
         supportedLocales: [Locale('ko')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: HomeScreenWeb()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('접수 관리'));
     await tester.pumpAndSettle();
     expect(find.byType(ReceptionListScreenWeb), findsOneWidget);
     for (final width in [1321.0, 1920.0, 800.0, 390.0, 1304.0]) {
@@ -93,6 +95,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ReceptionRegisterScreenWeb), findsOneWidget);
     expect(find.byType(ReceptionListScreenWeb), findsNothing);
+    for (final width in [390.0,800.0,1304.0]) {
+      await tester.binding.setSurfaceSize(Size(width,850));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
     final address = find.byKey(const ValueKey('reception-address'));
     final field = tester.widget<TextField>(address);
     expect(field.readOnly, isTrue);

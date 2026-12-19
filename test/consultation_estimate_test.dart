@@ -64,7 +64,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap('상담');
+    await tap('상담 관리');
     await tap('Alice');
     await tap('텍스트 견적 생성');
     expect(find.text('서울 201호'), findsOneWidget);

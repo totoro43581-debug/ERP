@@ -73,6 +73,9 @@ extension _MonthView on _ScheduleScreenWebState {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        if(constraints.maxWidth<700 || constraints.maxHeight<410){
+          return _compactCalendar(cells,byDay);
+        }
         const headerH = 36.0;
         final gridH = (constraints.maxHeight - headerH).clamp(0.0, double.infinity);
 
@@ -146,7 +149,7 @@ extension _MonthView on _ScheduleScreenWebState {
                                         ),
                                         if (isHol)
                                           ConstrainedBox(
-                                            constraints: const BoxConstraints(maxWidth: 86),
+                                            constraints: const BoxConstraints(maxWidth: 46),
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(
