@@ -111,7 +111,7 @@ extension _ContactFields on _ReceptionRegisterScreenWebState {
   }
 
   Map<String, dynamic> get _contactData => {
-        'contactState': _isEdit ? _contact : '신규접수',
-        'callbackAt': _isEdit ? _callback?.toIso8601String() : null,
+        'contactState': _contact,
+        'callbackAt': _callback?.toIso8601String(),
       };
 }
