@@ -14,82 +14,49 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
     );
   }
 
-  // ===== 검증 =====
-  bool get _valid {
-    final phoneOk = _phone1.text.replaceAll(RegExp(r'[^0-9]'), '').length >= 9;
-
-    // 수정 시 담당자가 입력되어 있는 경우에만 사용자 존재 여부 확인 (필수 아님)
-    if (_isEdit && _managerId != null && _managerId!.trim().isNotEmpty && !_userById.containsKey(_managerId)) return false;
-
-    return (_receptionSource != null) &&
-        (_type != null) &&
-        phoneOk &&
-        (_region != null) &&
-        (_branch != null) &&
-        _projectNameController.text.trim().isNotEmpty &&
-        _address1Controller.text.trim().isNotEmpty &&
-        _address2Controller.text.trim().isNotEmpty &&
-        _area.text.trim().isNotEmpty &&
-        (_emptyStatus != null) &&
-        (_consultMethod != null) &&
-        (_reservationDate != null) &&
-        _memo.text.trim().isNotEmpty &&
-        _customerName.text.trim().isNotEmpty &&
-        (_siteMainId != null && _siteMainId!.trim().isNotEmpty);
-  }
-
-  // ===== 저장 =====
   Future<void> _submit() async {
-    final nameOk = _customerName.text.trim().isNotEmpty;
-    final phoneOk = _phone1.text.replaceAll(RegExp(r'[^0-9]'), '').length >= 9;
-    final projOk = _projectNameController.text.trim().isNotEmpty;
-    final addrOk = _address1Controller.text.trim().isNotEmpty;
-    final areaOk = _area.text.trim().isNotEmpty;
-    final managerOk = _siteMainId != null && _siteMainId!.trim().isNotEmpty;
-    final sourceOk = _receptionSource != null;
-    final typeOk = _type != null;
-    final regionOk = _region != null;
-    final branchOk = _branch != null;
-    final emptyOk = _emptyStatus != null;
-    final methodOk = _consultMethod != null;
-    final reserveOk = _reservationDate != null;
-
-    if (!nameOk || !phoneOk || !projOk || !addrOk || !areaOk || !managerOk || !sourceOk || !typeOk || !regionOk || !branchOk || !emptyOk || !methodOk || !reserveOk) {
-      List<String> missing = [];
-      if (!sourceOk) missing.add('접수경로');
-      if (!typeOk) missing.add('유형');
-      if (!nameOk) missing.add('고객명');
-      if (!phoneOk) missing.add('고객연락처 (최소 9자리 이상)');
-      if (!regionOk) missing.add('간편지역');
-      if (!branchOk) missing.add('지점');
-      if (!projOk) missing.add('프로젝트명');
-      if (!addrOk) missing.add('주소');
-      if (!areaOk) missing.add('면적');
-      if (!emptyOk) missing.add('공실여부');
-      if (!methodOk) missing.add('상담방법');
-      if (!reserveOk) missing.add('상담예약일');
-      if (!managerOk) missing.add('현장 정담당자');
-
-      _showError('필수 입력 항목이 누락되었거나 올바르지 않습니다.\n\n[누락/확인 필요 항목]\n- ${missing.join('\n- ')}');
+    if (_saving) return;
+    final issues = [
+      if (_customerName.text.trim().isEmpty) '고객명을 입력하세요.',
+      if (digits(_phone1.text).length < 9) '고객연락처는 숫자 9자리 이상으로 입력하세요.',
+      if (!_isEdit && _memo.text.replaceAll(RegExp(r'(공실여부|공실일정|시공일정|입주일정|시공예산):|\s'), '').isEmpty)
+        '상담요청에 문의 내용을 입력하세요.',
+      if ((_statusLabel == '상담' || _contact == '상담전환') && (_managerId ?? '').isEmpty)
+        '상담 전환 시 상담/계약담당자를 지정하세요.',
+      if (_contact == '상담예약' && _reservationDate == null) '상담 예약일을 선택하세요.',
+      if (_contact == '재연락예정' && _callback == null) '재연락 일시를 선택하세요.',
+      if (_budget.text.trim().isNotEmpty &&
+          !RegExp(r'^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$').hasMatch(_budget.text.trim()))
+        '예산은 원 단위 숫자로 입력하세요.',
+    ];
+    if (issues.isNotEmpty) {
+      _showError(issues.join('\n'));
       return;
     }
-
-    if (!_valid) {
-      _showError('입력 내용을 다시 확인해 주세요.');
-      return;
-    }
-
     _updateView(() => _saving = true);
-
-    final reservation = DateTime(
-      _reservationDate!.year,
-      _reservationDate!.month,
-      _reservationDate!.day,
-      _reservationHour,
-      _reservationMinute,
-    );
+    try {
+      if (!await _checkExisting()) {
+        _updateView(() => _saving = false);
+        return;
+      }
+    } catch (_) {
+      _updateView(() => _saving = false);
+      if (mounted) _showError('기존 접수 조회 실패. 연결을 확인하고 다시 시도하세요.');
+      return;
+    }
+    if (!mounted) return;
+    final reservation = _reservationDate == null
+        ? null
+        : DateTime(
+            _reservationDate!.year,
+            _reservationDate!.month,
+            _reservationDate!.day,
+            _reservationHour,
+            _reservationMinute,
+          );
 
     final map = <String, dynamic>{
+      ..._contactData,
       'receptionSource': _receptionSource,
       'type': _type,
       'phone1': _phone1.text,
@@ -108,7 +75,7 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
       'moveInDate': _moveInDate?.toIso8601String(),
 
       // 상담 예약
-      'reservationDateTime': reservation.toIso8601String(),
+      'reservationDateTime': reservation?.toIso8601String(),
       'consultMethod': _consultMethod,
 
       'memo': _memo.text.trim(),
@@ -118,13 +85,17 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
 
       // 담당자 저장 (id + name 복제 저장)
       'managerId': _managerId,
-      'managerName': _userById[_managerId]?.name,
+      'managerName': _userById[_managerId]?.name ??
+          (_managerId != null && _managerId == _original['managerId'] ? _original['managerName'] : null),
       'siteMainId': _siteMainId,
-      'siteMainName': _userById[_siteMainId]?.name,
+      'siteMainName': _userById[_siteMainId]?.name ??
+          (_siteMainId != null && _siteMainId == _original['siteMainId'] ? _original['siteMainName'] : null),
       'siteSubId': _siteSubId,
-      'siteSubName': _userById[_siteSubId]?.name,
+      'siteSubName': _userById[_siteSubId]?.name ??
+          (_siteSubId != null && _siteSubId == _original['siteSubId'] ? _original['siteSubName'] : null),
       'designerId': _designerId,
-      'designerName': _userById[_designerId]?.name,
+      'designerName': _userById[_designerId]?.name ??
+          (_designerId != null && _designerId == _original['designerId'] ? _original['designerName'] : null),
 
       // 삭제기능(소프트삭제)
       'isDeleted': false,
@@ -183,11 +154,7 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
 
     try {
       if (_isEdit) {
-        await ErpStore.instance.collection('receptions').doc(widget.editingDocId!).update({
-          ...map,
-          'updatedAt': ErpStore.serverTime,
-        });
-
+        await _saveEdit(map);
         if (widget.onSubmit != null) {
           await Future.sync(() => widget.onSubmit!({...map, 'id': widget.editingDocId}));
         }
@@ -199,7 +166,7 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
           'createdAtIso': DateTime.now().toIso8601String(),
         });
 
-        await docRef.update({'id': docRef.id});
+        _clearDraft();
         if (widget.onSubmit != null) {
           await Future.sync(() => widget.onSubmit!({...map, 'id': docRef.id}));
         }

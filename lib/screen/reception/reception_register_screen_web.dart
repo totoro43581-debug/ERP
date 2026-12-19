@@ -25,6 +25,9 @@
 // - “계약/시공중” 일 때만 상세영역 표시 (현재는 TODO 형태의 틀만 제공)
 // ============================================================================
 
+import 'dart:async';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+import 'package:hoho/service/reception_queries.dart';
 import 'dart:convert';
 import 'dart:html' as html;
 
@@ -44,6 +47,11 @@ import 'package:hoho/widget/calendar/calendar_datetime_picker.dart';
 import 'package:hoho/widget/list/web_list_utils.dart';
 
 part 'widget/register/reception_models.dart';
+part 'widget/register/customer_lookup.dart';
+part 'widget/register/draft.dart';
+part 'widget/register/change_log.dart';
+part 'widget/register/contact_fields.dart';
+
 part 'widget/register/estimate_selection.dart';
 part 'widget/register/bind_inputs.dart';
 part 'widget/register/release_inputs.dart';
@@ -83,7 +91,16 @@ class ReceptionRegisterScreenWeb extends StatefulWidget {
 
 class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb> {
   // 분리된 위젯 메서드도 원래 State의 갱신 주기를 사용합니다.
-  void _updateView(VoidCallback change) => setState(change);
+  void _updateView(VoidCallback change) {if(!mounted)return;setState(change);_remember();}
+  String _contact='신규접수',_scope='미정',_expansion='미정',_checkedPhone='',_draftNotice='현재 탭에 임시저장됩니다. 접수취소를 누르면 삭제됩니다.';
+  bool _draftReady=false;
+  final _budget=TextEditingController();
+  DateTime? _callback;
+  Timer? _lookupTimer;
+  final _queries=ReceptionQueries();
+  int _lookupVersion=0;
+  List<ErpData> _duplicates=[];
+  ErpData _original={};
 
   // == 편집 모드 여부
   bool get _isEdit => widget.editingDocId != null;
@@ -133,7 +150,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
 
   // 상담방법/상담자/고객명
   String? _consultMethod;
-  final String _firstCounselor = '지영환';
+  String get _firstCounselor=>_original['firstCounselor']?.toString()??_actor;
   final TextEditingController _customerName = TextEditingController();
   final TextEditingController _contractNoController = TextEditingController();
 
@@ -295,7 +312,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
 
   @override
   void dispose() {
-    _releaseInputs();
+    _lookupTimer?.cancel();_draftReady=false;_budget.dispose();_releaseInputs();
 
     super.dispose();
   }
@@ -334,7 +351,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
             ),
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: _form(labelStyle), // ✅ build에서는 _form만 렌더링 (문법 파손 방지)
+              child: AbsorbPointer(absorbing: _saving, child: _form(labelStyle)),
             ),
           ),
         ),

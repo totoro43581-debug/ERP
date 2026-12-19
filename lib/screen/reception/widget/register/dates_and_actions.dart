@@ -89,24 +89,6 @@ extension _DatesAndActions on _ReceptionRegisterScreenWebState {
         ),
         _divider(),
 
-        // 상담요청
-        _row(
-          '상담요청',
-          labelStyle,
-          child: SizedBox(
-            height: 240,
-            child: TextField(
-              controller: _memo,
-              expands: true,
-              maxLines: null,
-              minLines: null,
-              decoration: _decoration(),
-              onChanged: (_) => _updateView(() {}),
-            ),
-          ),
-        ),
-        _divider(),
-
         // (등록폼 전용) 상담 예약/방법
         if (!_isEdit) ...[
           _row(
@@ -179,12 +161,12 @@ extension _DatesAndActions on _ReceptionRegisterScreenWebState {
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             OutlinedButton(
-              onPressed: _saving ? null : widget.onCancel,
+              onPressed: _saving ? null : (){_clearDraft();widget.onCancel();},
               child: Text(_isEdit ? '수정취소' : '접수취소'),
             ),
             const SizedBox(width: 8),
             FilledButton(
-              onPressed: (!_saving && _valid) ? _submit : null,
+              onPressed: !_saving ? _submit : null,
               child: _saving
                   ? const SizedBox(
                 width: 18,

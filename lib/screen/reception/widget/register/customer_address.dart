@@ -23,40 +23,6 @@ extension _CustomerAddress on _ReceptionRegisterScreenWebState {
         ),
         _divider(),
 
-        // 고객연락처
-        _row(
-          '고객연락처',
-          labelStyle,
-          child: Row(
-            children: [
-              Expanded(
-                child: _tf(
-                  _phone1,
-                  hint: '고객연락처(000-0000-0000)',
-                  inputType: TextInputType.phone,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _tf(
-                  _phone2,
-                  hint: '부연락처(000-0000-0000)',
-                  inputType: TextInputType.phone,
-                ),
-              ),
-            ],
-          ),
-        ),
-        _divider(),
-
-        // 고객명
-        _row(
-          '고객명',
-          labelStyle,
-          child: _tf(_customerName, hint: '고객명'),
-        ),
-        _divider(),
-
         // 간편지역
         _row(
           '간편지역',

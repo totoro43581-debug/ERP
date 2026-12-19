@@ -3,36 +3,20 @@ part of '../../reception_register_screen_web.dart';
 extension _EstimateSelection on _ReceptionRegisterScreenWebState {
   Future<void> _loadEstimates() async {
     try {
-      final snap = await ErpStore.instance.collection('estimates').get();
-      final list = <({String id, String title, int total})>[];
-      final currentName = _customerName.text.trim().toLowerCase();
-      final currentPhone = _phone1.text.replaceAll(RegExp(r'[^0-9]'), '');
-
-      for (final doc in snap.docs) {
-        final data = doc.data();
-        if (data['isDeleted'] == true) continue;
-        final name = data['customerName']?.toString() ?? '고객미정';
-        final phone = (data['phone']?.toString() ?? data['phone1']?.toString() ?? '').replaceAll(RegExp(r'[^0-9]'), '');
-        final total = (data['estimateTotal'] as num?)?.toInt() ?? 0;
-
-        bool matches = true;
-        if (currentName.isNotEmpty || currentPhone.isNotEmpty) {
-          bool nameMatch = currentName.isNotEmpty && name.toLowerCase().contains(currentName);
-          bool phoneMatch = currentPhone.isNotEmpty && phone.contains(currentPhone);
-          matches = nameMatch || phoneMatch;
-        }
-
-        if (matches) {
-          final createdAt = WebListUtils.formatCreatedAt(data);
-          final title = '[$name / ${_nf.format(total)}원 / $createdAt]';
-          list.add((id: doc.id, title: title, total: total));
-        }
-      }
-      if (mounted) {
-        _updateView(() {
-          _estimateOptions = list;
-        });
-      }
+      final revision = _lookupVersion;
+      final name = _customerName.text.trim(), phone = digits(_phone1.text);
+      if (name.isEmpty && phone.isEmpty && _contractEstimate == null) return;
+      final matches = await _queries.lookup(phone, name: name, estimates: true, selected: _contractEstimate);
+      if (!mounted || revision != _lookupVersion) return;
+      _updateView(() => _estimateOptions = [
+            for (final d in matches)
+              (
+                id: d['id'].toString(),
+                title:
+                    '[${d['customerName'] ?? '고객미정'} / ${_nf.format(d['estimateTotal'] ?? 0)}원 / ${WebListUtils.formatCreatedAt(d)}]',
+                total: (d['estimateTotal'] as num?)?.toInt() ?? 0
+              )
+          ]);
     } catch (_) {}
   }
 

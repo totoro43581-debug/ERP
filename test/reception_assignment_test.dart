@@ -16,14 +16,15 @@ void main() {
         url: 'https://example.supabase.co',
         publishableKey: 'test',
         authOptions: const FlutterAuthClientOptions(
-            persistSession: false,
-            autoRefreshToken: false,
-            detectSessionInUri: false),
+            persistSession: false, autoRefreshToken: false, detectSessionInUri: false),
         httpClient: MockClient((r) async {
           final body = jsonDecode(r.body);
           final user = body['kind'] == 'users';
           final write = r.url.path.endsWith('hoho_write');
-          if (write) saved = body['actions'][0]['data'];
+          if (write) {
+            saved = body['actions'][0]['data'];
+            expect(body['actions'][1]['data']['event'], 'receptionChange');
+          }
           return http.Response.bytes(
               utf8.encode(jsonEncode(write
                   ? ['r']
@@ -62,20 +63,23 @@ void main() {
         locale: const Locale('ko'),
         supportedLocales: const [Locale('ko')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: Scaffold(
-            body: ReceptionRegisterScreenWeb(
-                onCancel: () {}, editingDocId: 'r'))));
+        home: Scaffold(body: ReceptionRegisterScreenWeb(onCancel: () {}, editingDocId: 'r'))));
     await tester.pumpAndSettle();
     final save = find.widgetWithText(FilledButton, '수정완료');
-    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await tester.tap(find.text('상담').first);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('상담/계약담당자를 지정'), findsOneWidget);
+    expect(saved, isNull);
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
     final fields = find.byType(DropdownButtonFormField<String>);
     expect(fields, findsNWidgets(4));
     for (int i = 0; i < 4; i++) {
       final button = tester.widget<DropdownButton<String>>(find.descendant(
-          of: fields.at(i),
-          matching:
-              find.byWidgetPredicate((w) => w is DropdownButton<String>)));
-      expect(button.items!.map((e) => e.value), i == 0 ? ['u'] : ['', 'u']);
+          of: fields.at(i), matching: find.byWidgetPredicate((w) => w is DropdownButton<String>)));
+      expect(button.items!.map((e) => e.value), ['', 'u']);
       if (i != 0) expect(button.value, 'u');
       button.onChanged!(i == 0 ? 'u' : '');
       await tester.pumpAndSettle();

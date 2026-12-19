@@ -235,6 +235,12 @@ class ReceptionDetailScreenWeb extends StatelessWidget {
         _calendar('상담예약일', TimelineUtils.fmt(data['reservationDateTime'])),
         _calendar('접수일자', TimelineUtils.fmt(data['createdAt'] ?? data['createdAtTs'])),
 
+        _sectionHeader('연락 및 요청사항'),
+        _row('연락 상태',_s(data['contactState'])),
+        if(data['callbackAt']!=null)_calendar('재연락',TimelineUtils.fmt(data['callbackAt'])),
+        if(data['budgetWon']!=null)_row('예산',"${data['budgetWon']}원"),
+        _row('시공 범위',_s(data['workScope'])),
+        _row('확장 여부',_s(data['expansion'])),
         _sectionHeader('상담 메모'),
         _row('메모', _s(data['memo']), maxLines: 999),
 

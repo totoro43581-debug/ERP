@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:hoho/service/reception_queries.dart';
 // lib/screen/reception/reception_list_screen_web.dart
 import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
@@ -6,8 +8,8 @@ import 'package:hoho/widget/web_list_scaffold.dart';
 import 'package:hoho/widget/web_common_button.dart';
 import 'package:hoho/service/soft_delete_service.dart';
 
-import 'package:hoho/widget/list/web_list_utils.dart';
 import 'reception_grid.dart';
+part 'widget/reception_paging.dart';
 
 class ReceptionListScreenWeb extends StatefulWidget {
   final VoidCallback? onRegisterTap;
@@ -39,7 +41,48 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
   DateTime? _fromDate;
   DateTime? _toDate;
 
-  String _s(dynamic v) => (v ?? '').toString();
+  final _db = ReceptionQueries();
+  int _page = 0, _queue = 0;
+  String _sort = '접수일자';
+  bool _ascending = false;
+  Timer? _timer, _search;
+  StreamSubscription<String>? _events;
+  late Future<ErpData> _result;
+  @override
+  void initState() {
+    super.initState();
+    _result = _db.page(_options());
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
+    _events = ErpStore.instance.changes.stream
+        .where((k) => k == 'receptions' || k == '*')
+        .listen((_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _search?.cancel();
+    _events?.cancel();
+    super.dispose();
+  }
+
+  void _refresh() {
+    _db.clear();
+    _change(() {}, reset: false);
+  }
+
+  void _change(VoidCallback change, {bool reset = true}) {
+    if (!mounted) return;
+    setState(() {
+      change();
+      if (reset) {
+        _page = 0;
+        _selectedDocs.clear();
+      }
+      _result = _db.page(_options());
+    });
+  }
+
   bool get _isDirectInput => _datePresetIndex == 5;
 
   void _toggleSelection(String docId, bool selected) {
@@ -50,57 +93,10 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
 
   Future<void> _deleteSelectedDocs() async {
     for (final docId in _selectedDocs) {
-      await SoftDeleteService.softDelete(
-          collection: 'receptions', docId: docId);
+      await SoftDeleteService.softDelete(collection: 'receptions', docId: docId);
     }
     if (!mounted) return;
     setState(() => _selectedDocs.clear());
-  }
-
-  bool _notDeleted(Map<String, dynamic> data) => data['isDeleted'] != true;
-
-  bool _matchQuery(Map<String, dynamic> data) {
-    return WebListUtils.matchQuery(
-      query: _query,
-      candidates: <String>[
-        _s(data['project']),
-        _s(data['projectName']),
-        _s(data['customerName']),
-        _s(data['phone1']),
-        _s(data['address1']),
-        _s(data['address2']),
-        _s(data['addressDetail']),
-        _s(data['branch']),
-        WebListUtils.assignedText(data),
-      ],
-    );
-  }
-
-  bool _matchFilters(Map<String, dynamic> data) {
-    if (!_matchQuery(data)) return false;
-
-    if (_spaceGroupIndex > 0) {
-      final space = _s(data['spaceType'] ?? data['type'] ?? data['space']);
-      if (_spaceGroupIndex == 1 && !space.contains('주거')) return false;
-      if (_spaceGroupIndex == 2 && !space.contains('상업')) return false;
-    }
-
-    if (_areaGroupIndex > 0) {
-      const branches = ['', '시지·경산', '월성', '수성못', '침산'];
-      if (_areaGroupIndex < branches.length) {
-        final target = branches[_areaGroupIndex];
-        final docBranch = _s(data['branch']).trim();
-        if (target == '시지·경산') {
-          if (docBranch != '시지·경산' && !docBranch.contains('시지') && !docBranch.contains('경산')) {
-            return false;
-          }
-        } else {
-          if (docBranch != target) return false;
-        }
-      }
-    }
-
-    return true;
   }
 
   Future<DateTime?> _pickDate(BuildContext context, DateTime? initial) async {
@@ -119,78 +115,91 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
   }
 
   Widget _buildTable(double screenWidth) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: ErpStore.instance
-          .collection('receptions')
-          .snapshots(includeMetadataChanges: true),
-      builder: (context, snapshot) {
-        if (snapshot.hasError) return const Center(child: Text('오류 발생'));
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        final raw = snapshot.data!.docs;
-        final visible = raw
-            .where((d) => _notDeleted(d.data() as Map<String, dynamic>))
-            .toList();
-
-        visible.sort((a, b) {
-          final A =
-              WebListUtils.pickCreatedAt(a.data() as Map<String, dynamic>);
-          final B =
-              WebListUtils.pickCreatedAt(b.data() as Map<String, dynamic>);
-          return B.compareTo(A);
-        });
-
-        final filteredAll = visible
-            .where((d) => _matchFilters(d.data() as Map<String, dynamic>))
-            .toList();
-        final rows = filteredAll.take(_limit).toList();
-        final total = filteredAll.length;
-
-        if (rows.isEmpty) {
-          return const Center(child: Text('표시할 접수 데이터가 없습니다.'));
-        }
-
-        return ReceptionGrid(
-            width: screenWidth,
-            selected: _selectedDocs,
-            onSelect: _toggleSelection,
-            onEdit: widget.onEditTap,
-            onDetail: widget.onDetailTap,
-            columnWidths: const {
-              '번호': 32,
-              '공실여부': 56,
-              '상담예약일': 110,
-              '상담방법': 76,
-              '접수일자': 110,
-              '접수유형': 76,
-              '프로젝트명': 120,
-              '동/호수': 56,
-              '평수': 42,
-              '고객명': 68,
-              '연락처': 100,
-              '상담/계약': 80,
-            },
-            priority: const [
-              '번호',
-              '공실여부',
-              '상담예약일',
-              '상담방법',
-              '접수일자',
-              '접수유형',
-              '프로젝트명',
-              '동/호수',
-              '평수',
-              '고객명',
-              '연락처',
-              '상담/계약',
-            ],
-            entries: List.generate(rows.length, (i) {
-              final doc = rows[i];
-              final data = doc.data() as Map<String, dynamic>;
-              return receptionEntry(doc.id, data, total - i);
-            }));
+    return FutureBuilder<ErpData>(
+      future: _result,
+      builder: (context, snap) {
+        if (snap.hasError) return TextButton(onPressed: _refresh, child: const Text('접수 조회 실패 · 다시 시도'));
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        final data = snap.data!;
+        final rows = (data['rows'] as List).cast<ErpData>();
+        final counts = (data['counts'] as List).cast<int>();
+        final total = counts[_queue];
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _summary(counts),
+          if (rows.isEmpty)
+            const Center(child: Text('표시할 접수 데이터가 없습니다.'))
+          else
+            ReceptionGrid(
+                onSort: (key, asc) => _change(() {
+                      _sort = key;
+                      _ascending = asc;
+                    }),
+                width: screenWidth,
+                selected: _selectedDocs,
+                onSelect: _toggleSelection,
+                onEdit: widget.onEditTap,
+                onDetail: widget.onDetailTap,
+                columnWidths: const {
+                  '번호': 32,
+                  '공실여부': 56,
+                  '상담예약일': 110,
+                  '상담방법': 76,
+                  '접수일자': 110,
+                  '접수유형': 76,
+                  '프로젝트명': 120,
+                  '동/호수': 56,
+                  '평수': 42,
+                  '고객명': 68,
+                  '연락처': 100,
+                  '상담/계약': 80,
+                  '연락상태': 82,
+                },
+                priority: const [
+                  '번호',
+                  '공실여부',
+                  '상담예약일',
+                  '상담방법',
+                  '접수일자',
+                  '접수유형',
+                  '프로젝트명',
+                  '동/호수',
+                  '평수',
+                  '고객명',
+                  '연락처',
+                  '상담/계약',
+                  '연락상태',
+                ],
+                entries: List.generate(rows.length, (i) {
+                  final row = rows[i];
+                  final n = _page * _limit + i;
+                  final entry =
+                      receptionEntry(row['id'], row, _sort == '번호' && _ascending ? n + 1 : total - n);
+                  entry.values['연락상태'] = contactOf(row);
+                  return entry;
+                })),
+          if (total > _limit || _page > 0)
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              IconButton(
+                  tooltip: '이전 페이지',
+                  onPressed: _page == 0
+                      ? null
+                      : () => _change(() {
+                            _selectedDocs.clear();
+                            _page--;
+                          }, reset: false),
+                  icon: const Icon(Icons.chevron_left)),
+              Text('${_page + 1} / ${(total / _limit).ceil()}'),
+              IconButton(
+                  tooltip: '다음 페이지',
+                  onPressed: (_page + 1) * _limit >= total
+                      ? null
+                      : () => _change(() {
+                            _selectedDocs.clear();
+                            _page++;
+                          }, reset: false),
+                  icon: const Icon(Icons.chevron_right))
+            ])
+        ]);
       },
     );
   }
@@ -203,9 +212,12 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
         return WebListScaffold(
           fitColumns: true,
           limit: _limit,
-          onLimitChanged: (v) => setState(() => _limit = v),
+          onLimitChanged: (v) => _change(() => _limit = v),
           searchHint: '검색',
-          onSearchChanged: (v) => setState(() => _query = v),
+          onSearchChanged: (v) {
+            _search?.cancel();
+            _search = Timer(const Duration(milliseconds: 350), () => _change(() => _query = v));
+          },
           onDeleteTap: _selectedDocs.isEmpty ? null : _deleteSelectedDocs,
           showRegisterButton: true,
           onRegisterTap: widget.onRegisterTap,
@@ -225,18 +237,18 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
         ListFilterGroup(
           labels: const ['전체', '주거', '상업'],
           selectedIndex: _spaceGroupIndex,
-          onChanged: (i) => setState(() => _spaceGroupIndex = i),
+          onChanged: (i) => _change(() => _spaceGroupIndex = i),
         ),
         ListFilterGroup(
           labels: const ['전체', '시지·경산', '월성', '수성못', '침산'],
           selectedIndex: _areaGroupIndex,
-          onChanged: (i) => setState(() => _areaGroupIndex = i),
+          onChanged: (i) => _change(() => _areaGroupIndex = i),
         ),
         ListFilterGroup(
           labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
           selectedIndex: _datePresetIndex,
           onChanged: (i) {
-            setState(() {
+            _change(() {
               _datePresetIndex = i;
               if (!_isDirectInput) {
                 _fromDate = null;
@@ -251,7 +263,11 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
             enabled: true,
             onTap: () async {
               final d = await _pickDate(context, _fromDate);
-              if (d != null) setState(() => _fromDate = d);
+              if (mounted && d != null)
+                _change(() {
+                  _fromDate = d;
+                  if (_toDate?.isBefore(d) == true) _toDate = d;
+                });
             },
           ),
           _MiniBoxButton(
@@ -259,12 +275,16 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
             enabled: true,
             onTap: () async {
               final d = await _pickDate(context, _toDate);
-              if (d != null) setState(() => _toDate = d);
+              if (mounted && d != null)
+                _change(() {
+                  _toDate = d;
+                  if (_fromDate?.isAfter(d) == true) _fromDate = d;
+                });
             },
           ),
           WebCommonButton.pill(
             text: '조회',
-            onPressed: () {},
+            onPressed: _refresh,
             type: WebButtonType.neutral,
             minWidth: 56,
             height: 28,

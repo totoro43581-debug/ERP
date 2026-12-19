@@ -13,6 +13,7 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:hoho/service/erp_store.dart';
 
 import 'package:hoho/widget/common/date_parse_utils.dart';
 import 'package:hoho/widget/timeline/timeline_list_view.dart';
@@ -40,7 +41,7 @@ class ReceptionTimelineScreenWeb extends StatelessWidget {
         TimelineItem(
           date: createdAt,
           title: '접수 등록',
-          description: '접수가 시스템에 등록되었습니다.',
+          description: '최초상담자 · ${data['firstCounselor']??'-'}',
         ),
       );
     }
@@ -160,7 +161,15 @@ class ReceptionTimelineScreenWeb extends StatelessWidget {
                     ],
                   ),
                   child: SingleChildScrollView(
-                    child: TimelineListView(items: items),
+                    child: FutureBuilder(future: ErpStore.instance.collection('receptions').doc(_s(data['id'])).collection('consultationLogs').get(),builder:(context,snap){
+ final list=[...items];
+ for(final doc in snap.data?.docs??<RecordSnapshot<ErpData>>[]){
+ final d=doc.data();final date=DateParseUtils.asDate(d['createdAt']);
+ if(date!=null&&d['event']=='receptionChange')list.add(TimelineItem(date:date,title:'접수 수정 · ${d['actor']}',description:_s(d['changes'])));
+ }
+ list.sort((a,b)=>b.date.compareTo(a.date));
+ return Column(children:[if(snap.hasError)const Text('수정 이력을 불러오지 못했습니다.'),TimelineListView(items:list)]);
+ }),
                   ),
                 ),
               ),

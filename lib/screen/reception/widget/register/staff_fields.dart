@@ -13,10 +13,13 @@ extension _StaffFields on _ReceptionRegisterScreenWebState {
               requiredManager: false,
               onChanged: (v) {
                 _managerId = v;
+                if (!['접수', '상담'].contains(_statusLabel)) return;
                 if (v != null && v.trim().isNotEmpty) {
                   _statusLabel = '상담';
+                  if (_contact == '신규접수') _contact = '상담전환';
                 } else {
                   _statusLabel = '접수';
+                  if (_contact == '상담전환') _contact = '신규접수';
                 }
               },
             ),

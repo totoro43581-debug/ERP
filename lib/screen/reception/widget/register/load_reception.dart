@@ -17,7 +17,7 @@ extension _LoadReception on _ReceptionRegisterScreenWebState {
         return;
       }
 
-      final d = snap.data()!;
+      final d = snap.data()!; if(!mounted)return; _original=d; _restoreContact(d); _contact=contactOf(d);
 
       // ✅ 진행상태 로드
       final code = (d['status'] ?? 'new').toString();
@@ -141,9 +141,6 @@ extension _LoadReception on _ReceptionRegisterScreenWebState {
             _roundKeys.add(GlobalKey());
           }
         }
-      }
-      if (_rounds.isEmpty) {
-        _addRound(); // 기본 1차
       }
 
       if (mounted) _updateView(() => _loadingEdit = false);

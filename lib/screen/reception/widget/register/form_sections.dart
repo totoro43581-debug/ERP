@@ -79,7 +79,7 @@ extension _FormSections on _ReceptionRegisterScreenWebState {
 
         ..._staffFields(labelStyle),
 
-        ..._customerAddress(labelStyle),
+        ..._quickFields(labelStyle), ..._contactFields(labelStyle), ..._customerAddress(labelStyle),
 
         ..._datesAndActions(labelStyle),
       ],

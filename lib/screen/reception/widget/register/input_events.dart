@@ -75,10 +75,6 @@ extension _InputEvents on _ReceptionRegisterScreenWebState {
         _userOptions = dedup;
         _userById = {for (final u in dedup) u.id: u};
 
-        if (_managerId != null && !_userById.containsKey(_managerId!)) _managerId = null;
-        if (_siteMainId != null && !_userById.containsKey(_siteMainId!)) _siteMainId = null;
-        if (_siteSubId != null && !_userById.containsKey(_siteSubId!)) _siteSubId = null;
-        if (_designerId != null && !_userById.containsKey(_designerId!)) _designerId = null;
       });
     } catch (e) {
       if (!mounted) return;

@@ -9,6 +9,7 @@ typedef GridEntry = ({
 });
 
 class ResponsiveGrid extends StatefulWidget {
+  final void Function(String,bool)? onSort;
   final double? width;
   final Map<String, double>? columnWidths;
   final List<String>? priority;
@@ -24,7 +25,7 @@ class ResponsiveGrid extends StatefulWidget {
   final Widget Function(String key, GridEntry entry)? customCell;
   const ResponsiveGrid(
       {super.key,
-      this.width,
+      this.onSort, this.width,
       this.columnWidths,
       this.priority,
       this.actionWidth = 72,
@@ -98,7 +99,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
       final columns = widths.keys.where(visible.contains).toList();
 
       final entries = List<GridEntry>.from(widget.entries);
-      if (_sortKey != null) {
+      if (_sortKey != null && widget.onSort==null) {
         entries.sort((a, b) {
           final valA = a.values[_sortKey!] ?? '';
           final valB = b.values[_sortKey!] ?? '';
@@ -189,6 +190,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                             _sortAscending = true;
                                           }
                                         });
+                                        widget.onSort?.call(key,_sortAscending);
                                       },
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(horizontal: 4),

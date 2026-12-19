@@ -52,3 +52,19 @@ dart analyze lib
 flutter test --platform chrome
 flutter build web --no-wasm-dry-run --base-href /ERP/
 ```
+
+### 접수 기능별 수정 위치
+
+`lib/screen/reception/widget/register/` 아래에서 해당 기능을 수정합니다.
+
+| 파일 | 기능 |
+| --- | --- |
+| contact_fields.dart | 빠른 입력, 연락 상태, 재연락 일시, 예산, 시공 범위 및 확장 |
+| customer_lookup.dart | 전화번호 중복 조회 및 확인 |
+| draft.dart | 신규 접수 임시저장 및 복구. 사용자별 현재 브라우저 탭에서 저장되며 등록·취소 시 삭제 |
+| validation_and_save.dart | 필수 항목 및 저장 |
+| change_log.dart | 접수 수정과 함께 기록하는 변경 이력 |
+| estimate_selection.dart | 수정 화면 견적 선택 |
+
+목록 필터와 집계 버튼은 `widget/reception_paging.dart`, 조회는 `lib/service/reception_queries.dart`에서 관리합니다.
+ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/202612190001_reception_query.sql`을 적용하면 서버에서 필터와 정렬 후 페이지 단위로 반환합니다. 함수가 없는 기존 환경에서는 전체 조회 후 브라우저에서 처리하므로 네트워크 사용량이 더 큽니다.

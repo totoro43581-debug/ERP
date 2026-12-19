@@ -39,16 +39,8 @@ extension _BindInputs on _ReceptionRegisterScreenWebState {
 
     // ✅ 사용자 목록 로딩 1회
     _loadUserOptions();
-    _loadEstimates().then((_) {
-      if (_contractEstimate != null) {
-        _applyEstimateById(_contractEstimate);
-      }
-    });
-    _customerName.addListener(_loadEstimates);
-    _phone1.addListener(_loadEstimates);
-    _phone1.addListener(_loadEstimates);
-
-    // 수정 모드면 기존 데이터 로드
-    if (_isEdit) _loadEditDocument();
+    _phone1.addListener(_queueLookup);
+    if(_isEdit){_customerName.addListener(_queueLookup);_loadEditDocument();}
+    else {_startDraft();}
   }
 }
