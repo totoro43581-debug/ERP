@@ -52,6 +52,46 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
             _reservationMinute,
           );
 
+    // Warn about another active booking for the same manager and time.
+    if (reservation != null && (_managerId ?? '').isNotEmpty) {
+      try {
+        final records = await ErpStore.instance.collection('receptions').get();
+        final conflicts = records.docs.where((doc) {
+          final d = doc.data();
+          if (doc.id == widget.editingDocId || !customerRecord(d) ||
+              d['managerId'] != _managerId ||
+              ['cancel', 'hold', 'done', 'contract', 'construct'].contains(d['status']) ||
+              ['취소', '보류'].contains(contactOf(d))) return false;
+          final date = DateTime.tryParse('${d['reservationDateTime'] ?? ''}');
+          return date != null && date.difference(reservation).inMinutes.abs() < 1;
+        }).toList();
+        if (!mounted) return;
+        if (conflicts.isNotEmpty) {
+          final proceed = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('상담 일정 중복 안내'),
+              content: Text('같은 담당자의 동일 시간 상담예약이 있습니다.\n${conflicts.map((d) => d.data()['customerName'] ?? '').join(', ')}\n그래도 저장하시겠습니까?'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('일정 수정')),
+                TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('저장')),
+              ],
+            ),
+          );
+          if (!mounted) return;
+          if (proceed != true) {
+            _updateView(() => _saving = false);
+            return;
+          }
+        }
+      } catch (_) {
+        if (!mounted) return;
+        _updateView(() => _saving = false);
+        _showError('상담 일정 조회에 실패했습니다. 다시 시도하세요.');
+        return;
+      }
+    }
+
     final map = <String, dynamic>{
       ..._contactData,
       'receptionSource': _receptionSource,
