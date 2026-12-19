@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:hoho/service/reception_queries.dart';
 // lib/screen/reception/reception_list_screen_web.dart
 import 'package:hoho/service/erp_store.dart';
@@ -114,6 +115,90 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
     return '${d.year % 100}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 
+  bool _contactBusy = false;
+
+  Widget _contactCell(ErpData row) => InkWell(
+    onTap: _contactBusy ? null : () => _changeContact(row),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(children: [
+        Expanded(child: Text(contactOf(row), maxLines: 1,
+          overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
+        const Icon(Icons.arrow_drop_down, size: 16),
+      ]),
+    ),
+  );
+
+  Future<void> _changeContact(ErpData row) async {
+    if (_contactBusy) return;
+    final id = row['id'].toString();
+    final before = contactOf(row);
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text('${row['customerName'] ?? ''} 연락 상태 변경'),
+        children: [
+          for (final state in ['신규접수', '연락대기', '부재중', '재연락예정', '상담예약', '상담전환', '보류', '취소'])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, state),
+              child: Text(state == before ? '$state (현재)' : state),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || selected == null || selected == before) return;
+    // Complex status changes retain the existing full-form validation.
+    if (!['신규접수', '연락대기', '부재중', '재연락예정'].contains(selected) ||
+        ['상담전환', '보류', '취소'].contains(before) ||
+        !['new', 'consult'].contains(row['status'] ?? 'new')) {
+      widget.onEditTap?.call(id);
+      return;
+    }
+    DateTime? callback;
+    if (selected == '재연락예정') {
+      final day = await _pickDate(context, DateTime.now());
+      if (!mounted || day == null) return;
+      final time = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+      if (!mounted || time == null) return;
+      callback = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    }
+    if (_contactBusy) return;
+    setState(() => _contactBusy = true);
+    try {
+      final doc = ErpStore.instance.collection('receptions').doc(id);
+      final snap = await doc.get();
+      final latest = snap.data();
+      if (latest == null || latest['isDeleted'] == true ||
+          contactOf(latest) != before || latest['status'] != row['status'] ||
+          latest['callbackAt'] != row['callbackAt']) {
+        throw StateError('다른 직원이 변경한 접수입니다. 최신 목록을 확인하세요.');
+      }
+      await ErpStore.instance.commit([
+        {...doc.action('update', {
+          'contactState': selected,
+          'callbackAt': callback?.toIso8601String(),
+          'updatedAt': ErpStore.serverTime,
+        }), 'expectedPayload': latest},
+        {'op': 'add', 'kind': 'consultationLogs', 'parent': id,
+          'data': {'event': 'receptionChange',
+            'actorId': Supabase.instance.client.auth.currentUser?.id,
+            'actor': Supabase.instance.client.auth.currentUser?.userMetadata?['name']?.toString() ?? Supabase.instance.client.auth.currentUser?.id ?? '미확인',
+            'changes': '연락 상태 $before → $selected',
+            'createdAt': ErpStore.serverTime}},
+      ]);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('연락 상태 변경 완료')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('연락 상태 변경 실패: $e')));
+    } finally {
+      if (mounted) {
+        setState(() => _contactBusy = false);
+        _refresh();
+      }
+    }
+  }
+
   Widget _buildTable(double screenWidth) {
     return FutureBuilder<ErpData>(
       future: _result,
@@ -130,6 +215,9 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
             const Center(child: Text('표시할 접수 데이터가 없습니다.'))
           else
             ReceptionGrid(
+                customCell: (key, entry) => key == '연락상태'
+                    ? _contactCell(entry.data)
+                    : Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(entry.values[key] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Colors.black))),
                 onSort: (key, asc) => _change(() {
                       _sort = key;
                       _ascending = asc;
