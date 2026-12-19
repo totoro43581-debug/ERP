@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
 
 class ContractInfoDialog extends StatefulWidget {
@@ -25,6 +26,7 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
   String _sitePhotoPublic = '불가능';
   bool _saving = false;
 
+  // ✅ 계약일자 픽스 고정
   final _contractDateController = TextEditingController(text: DateTime.now().toLocal().toIso8601String().split('T').first);
 
   final _minPaySupply = TextEditingController(text: '1,095,910');
@@ -34,33 +36,34 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
   final _contractSupply = TextEditingController(text: '109,591');
   final _contractVat = TextEditingController(text: '10,959');
   final _contractTotal = TextEditingController(text: '120,550');
-  final _contractDate = TextEditingController(text: '2026-12-01');
+  final _contractDate = TextEditingController(text: '2026-12-01'); // ✅ 납부예정일 날짜 지정 가능
   bool _contractConfirm = false;
 
   final _startSupply = TextEditingController(text: '328,773');
   final _startVat = TextEditingController(text: '32,877');
   final _startTotal = TextEditingController(text: '361,650');
-  final _startDate = TextEditingController(text: '2026-12-10');
+  final _startDate = TextEditingController(text: '2026-12-10'); // ✅ 납부예정일 날짜 지정 가능
   bool _startConfirm = false;
 
   final _mid1Supply = TextEditingController(text: '438,364');
   final _mid1Vat = TextEditingController(text: '43,836');
   final _mid1Total = TextEditingController(text: '482,200');
-  final _mid1Date = TextEditingController(text: '2026-12-20');
+  final _mid1Date = TextEditingController(text: '2026-12-20'); // ✅ 납부예정일 날짜 지정 가능
   bool _mid1Confirm = false;
 
   final _mid2Supply = TextEditingController(text: '');
   final _mid2Vat = TextEditingController(text: '');
   final _mid2Total = TextEditingController(text: '');
-  final _mid2Date = TextEditingController(text: '');
+  final _mid2Date = TextEditingController(text: ''); // ✅ 납부예정일 날짜 지정 가능
   bool _mid2Confirm = false;
 
   final _finalSupply = TextEditingController(text: '219,182');
   final _finalVat = TextEditingController(text: '21,918');
   final _finalTotal = TextEditingController(text: '241,100');
-  final _finalDate = TextEditingController(text: '2026-12-31');
+  final _finalDate = TextEditingController(text: '2026-12-31'); // ✅ 납부예정일 날짜 지정 가능
   bool _finalConfirm = false;
 
+  // ✅ 추가금 (견적서에서 추가사항 금액 자동 계산)
   final _extraSupply = TextEditingController(text: '0');
   final _extraVat = TextEditingController(text: '0');
   final _extraTotal = TextEditingController(text: '0');
@@ -76,6 +79,8 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
   @override
   void initState() {
     super.initState();
+    _calculateExtraFromEstimate();
+
     final est = _currentEstimate;
     if (est != null && est['contractData'] is Map) {
       final contract = est['contractData'] as Map;
@@ -120,6 +125,45 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
     }
   }
 
+  void _calculateExtraFromEstimate() {
+    final est = _currentEstimate;
+    if (est == null) return;
+    int extraSup = 0;
+    int extraV = 0;
+    final groups = est['groups'];
+    if (groups is Map) {
+      for (final groupEntry in groups.entries) {
+        final rows = groupEntry.value;
+        if (rows is List) {
+          for (final r in rows) {
+            if (r is Map && r['isAdditional'] == true) {
+              final isExcluded = r['isExcluded'] == true;
+              if (!isExcluded) {
+                final sup = int.tryParse((r['supply'] ?? r['amount'] ?? 0).toString()) ?? 0;
+                final v = int.tryParse((r['vat'] ?? 0).toString()) ?? 0;
+                extraSup += sup;
+                extraV += v;
+              }
+            }
+          }
+        }
+      }
+    }
+    final formatter = NumberFormat('#,###');
+    _extraSupply.text = formatter.format(extraSup);
+    _extraVat.text = formatter.format(extraV);
+    _extraTotal.text = formatter.format(extraSup + extraV);
+
+    // ✅ 막대금 + 추가금 합산 계산
+    final finalSup = int.tryParse(_finalSupply.text.replaceAll(',', '')) ?? 0;
+    final finalV = int.tryParse(_finalVat.text.replaceAll(',', '')) ?? 0;
+    final sumSup = finalSup + extraSup;
+    final sumV = finalV + extraV;
+    _sumSupply.text = formatter.format(sumSup);
+    _sumVat.text = formatter.format(sumV);
+    _sumTotal.text = formatter.format(sumSup + sumV);
+  }
+
   @override
   void dispose() {
     _contractDateController.dispose();
@@ -159,7 +203,7 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
   }
 
   Map<String, dynamic>? get _currentEstimate {
-    return widget.linkedEstimates.firstOrNull; // 최초(1차) 견적서 픽스
+    return widget.linkedEstimates.firstOrNull;
   }
 
   String get _currentEstimateText {
@@ -245,27 +289,27 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
         children: [
           SizedBox(width: 85, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Color(0xFF334155)))),
           const SizedBox(width: 4),
-          SizedBox(width: 115, child: TextField(controller: sCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
+          SizedBox(width: 108, child: TextField(controller: sCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
           const SizedBox(width: 4),
-          SizedBox(width: 115, child: TextField(controller: vCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
+          SizedBox(width: 108, child: TextField(controller: vCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
           const SizedBox(width: 4),
-          SizedBox(width: 115, child: TextField(controller: tCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
+          SizedBox(width: 108, child: TextField(controller: tCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
           const SizedBox(width: 6),
           if (dCtrl != null) ...[
-            SizedBox(width: 145, child: TextField(controller: dCtrl, decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6), hintText: '날짜', suffixIcon: Icon(Icons.calendar_today, size: 11)))),
+            SizedBox(width: 155, child: TextField(controller: dCtrl, decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6), hintText: '날짜', suffixIcon: Icon(Icons.calendar_today, size: 11)))),
           ] else ...[
-            const SizedBox(width: 149),
+            const SizedBox(width: 159),
           ],
           const SizedBox(width: 6),
           if (confirmVal != null && onConfirm != null) ...[
             SizedBox(
-              width: 52,
+              width: 32,
               child: Center(
                 child: Checkbox(value: confirmVal, onChanged: onConfirm, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
               ),
             ),
           ] else ...[
-            const SizedBox(width: 52),
+            const SizedBox(width: 45),
           ]
         ],
       ),
@@ -296,13 +340,15 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // ✅ 계약일자 픽스 고정
                 Row(
                   children: [
                     const SizedBox(width: 130, child: Text('계약일자', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
                     Expanded(
                       child: TextField(
                         controller: _contractDateController,
-                        decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8), suffixIcon: Icon(Icons.calendar_today, size: 13)),
+                        readOnly: true, // ✅ 계약일자 고정 픽스
+                        decoration: const InputDecoration(isDense: true, filled: true, fillColor: Color(0xFFF1F5F9), border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8), suffixIcon: Icon(Icons.calendar_today, size: 13)),
                       ),
                     ),
                   ],
@@ -367,22 +413,22 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
                   ),
                   child: Column(
                     children: [
-                      // ✅ 1. 수납확인 한 줄로 만들기, 2. 수납확인 여백 줄이고, 3. 공급가액·부가세·합계 늘리기
+                      // 테이블 헤더
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 2),
                         child: Row(
                           children: [
                             SizedBox(width: 85, child: Text('구분', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey))),
                             const SizedBox(width: 4),
-                            SizedBox(width: 115, child: Text('공급가액', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                            SizedBox(width: 108, child: Text('공급가액', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
                             const SizedBox(width: 4),
-                            SizedBox(width: 115, child: Text('부가세', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                            SizedBox(width: 108, child: Text('부가세', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
                             const SizedBox(width: 4),
-                            SizedBox(width: 115, child: Text('합계', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                            SizedBox(width: 108, child: Text('합계', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
                             const SizedBox(width: 6),
-                            SizedBox(width: 145, child: Text('납부예정일', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                            SizedBox(width: 155, child: Text('납부예정일', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
                             const SizedBox(width: 6),
-                            SizedBox(width: 52, child: Text('수납확인', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                            SizedBox(width: 32, child: Text('수납확인', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
                           ],
                         ),
                       ),
@@ -393,8 +439,8 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
                       _buildRow('중도금1차', _mid1Supply, _mid1Vat, _mid1Total, dCtrl: _mid1Date, confirmVal: _mid1Confirm, onConfirm: (v) => setState(() => _mid1Confirm = v!)),
                       _buildRow('중도금2차', _mid2Supply, _mid2Vat, _mid2Total, dCtrl: _mid2Date, confirmVal: _mid2Confirm, onConfirm: (v) => setState(() => _mid2Confirm = v!)),
                       _buildRow('막대금', _finalSupply, _finalVat, _finalTotal, dCtrl: _finalDate, confirmVal: _finalConfirm, onConfirm: (v) => setState(() => _finalConfirm = v!)),
-                      _buildRow('추가금', _extraSupply, _extraVat, _extraTotal),
-                      _buildRow('막대금+추가금', _sumSupply, _sumVat, _sumTotal, readOnly: true),
+                      _buildRow('추가금', _extraSupply, _extraVat, _extraTotal, readOnly: true), // ✅ 추가금 견적서에서 자동계산
+                      _buildRow('막대금+추가금', _sumSupply, _sumVat, _sumTotal, readOnly: true), // ✅ 막대금 + 추가금 합산
                       _buildRow('최종합계', _totalSumSupply, _totalSumVat, _totalSumTotal, readOnly: true),
                     ],
                   ),
