@@ -37,7 +37,7 @@ extension _Sidebar on _HomeScreenWebState {
       width: 184,
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(right: BorderSide(color: Color(0xFFDCEEFF))),
+        border: Border(right: BorderSide(color: Color(0xFFDDE5E3))),
       ),
       child: ListView(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
@@ -53,7 +53,7 @@ extension _Sidebar on _HomeScreenWebState {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: _isCustomerDashboard && (_selectedIndex == 0 || _selectedIndex == 1)
-                        ? const Color(0xFFDCEEFF)
+                        ? const Color(0xFFEAF0EE)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -108,7 +108,7 @@ extension _Sidebar on _HomeScreenWebState {
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
                             color: !_isCustomerDashboard && (_popupIndex == null) && _selectedIndex == i
-                                ? const Color(0xFFDCEEFF)
+                                ? const Color(0xFFEAF0EE)
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -118,7 +118,7 @@ extension _Sidebar on _HomeScreenWebState {
                                 icons[i],
                                 size: 16,
                                 color: !_isCustomerDashboard && (_popupIndex == null) && _selectedIndex == i
-                                    ? Colors.black
+                                    ? const Color(0xFF183D37)
                                     : Colors.black54,
                               ),
                               const SizedBox(width: 10),
@@ -127,10 +127,10 @@ extension _Sidebar on _HomeScreenWebState {
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: !_isCustomerDashboard && (_popupIndex == null) && _selectedIndex == i
-                                      ? FontWeight.bold
+                                      ? FontWeight.w600
                                       : FontWeight.w500,
                                   color: !_isCustomerDashboard && (_popupIndex == null) && _selectedIndex == i
-                                      ? Colors.black
+                                      ? const Color(0xFF183D37)
                                       : Colors.black87,
                                 ),
                               ),
@@ -157,7 +157,7 @@ extension _Sidebar on _HomeScreenWebState {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: (_popupIndex == null) && _selectedIndex == i
-                        ? const Color(0xFFDCEEFF)
+                        ? const Color(0xFFEAF0EE)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -167,7 +167,7 @@ extension _Sidebar on _HomeScreenWebState {
                         icons[i],
                         size: 18,
                         color: (_popupIndex == null) && _selectedIndex == i
-                            ? Colors.black
+                            ? const Color(0xFF183D37)
                             : Colors.black54,
                       ),
                       const SizedBox(width: 10),
@@ -176,10 +176,10 @@ extension _Sidebar on _HomeScreenWebState {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: (_popupIndex == null) && _selectedIndex == i
-                              ? FontWeight.bold
+                              ? FontWeight.w600
                               : FontWeight.w500,
                           color: (_popupIndex == null) && _selectedIndex == i
-                              ? Colors.black
+                              ? const Color(0xFF183D37)
                               : Colors.black87,
                         ),
                       ),
@@ -201,7 +201,7 @@ extension _Sidebar on _HomeScreenWebState {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: _selectedIndex == 7 && _managementSubScreen == 'dashboard'
-                        ? const Color(0xFFDCEEFF)
+                        ? const Color(0xFFEAF0EE)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -256,7 +256,7 @@ extension _Sidebar on _HomeScreenWebState {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           color: _selectedIndex == 7 && _managementSubScreen == 'vendors'
-                              ? const Color(0xFFDCEEFF)
+                              ? const Color(0xFFEAF0EE)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -284,7 +284,7 @@ extension _Sidebar on _HomeScreenWebState {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           color: _selectedIndex == 7 && _managementSubScreen == 'users'
-                              ? const Color(0xFFDCEEFF)
+                              ? const Color(0xFFEAF0EE)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -334,7 +334,7 @@ extension _Sidebar on _HomeScreenWebState {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           color: _selectedIndex == 7 && _managementSubScreen == 'recycleBin'
-                              ? const Color(0xFFDCEEFF)
+                              ? const Color(0xFFEAF0EE)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
