@@ -4,7 +4,7 @@ import '../widget/list/web_list_utils.dart';
 
 String digits(Object? value) => (value ?? '').toString().replaceAll(RegExp('[^0-9]'), '');
 bool customerRecord(ErpData d) => d['isVendor'] != true && d['isDeleted'] != true;
-const queues = ['전체', '신규', '미배정', '오늘상담', '재연락'];
+const queues = ['전체', '신규', '미배정', '오늘상담', '재연락', '일정경과'];
 const receptionKeys = {
   '번호': 'createdAt',
   '공실여부': 'emptyStatus',
@@ -75,8 +75,11 @@ class ReceptionQueries {
   }
 
   Future<ErpData> page(ErpData o) async {
-    final result = await _rpc(o);
-    if (result != null) return result;
+    // Keep the existing RPC for its supported queues. Calculate overdue
+    // using the existing cached read path, without requiring a DB migration.
+    final overdueOnly = o['queue'] == queues.length - 1;
+    final result = overdueOnly ? null : await _rpc(o);
+    final now = DateTime.now();
     final all = await _read('receptions');
     final counts = List.filled(queues.length, 0);
     final rows = <ErpData>[];
@@ -104,17 +107,29 @@ class ReceptionQueries {
       ].any((k) => (d[k] ?? '').toString().toLowerCase().contains(o['q']))) continue;
       final active = !['취소', '보류'].contains(contact) &&
           !['cancel', 'hold', 'done', 'contract', 'construct'].contains(d['status']);
+      bool elapsed(Object? value) {
+        final date = value is Timestamp ? value.toDate() : DateTime.tryParse('${value ?? ''}');
+        return date != null && date.isBefore(now);
+      }
+      final overdue = active && (
+          (contact == '상담예약' && elapsed(d['reservationDateTime'])) ||
+          (contact == '재연락예정' && elapsed(d['callbackAt'])));
       final flags = [
         true,
         active && contact == '신규접수' && !WebListUtils.isAssigned(d),
         active && !WebListUtils.isAssigned(d),
         active && '${d['reservationDateTime']}'.startsWith(o['today']),
-        active && contact == '재연락예정'
+        active && contact == '재연락예정',
+        overdue
       ];
       for (int i = 0; i < flags.length; i++) {
         if (flags[i]) counts[i]++;
       }
       if (flags[o['queue']]) rows.add({...d, 'contactState': contact});
+    }
+    if (result != null) {
+      final existing = (result['counts'] as List).take(queues.length - 1).toList();
+      return {...result, 'counts': [...existing, counts.last]};
     }
     final key = o['sort'];
     String value(ErpData d) =>
