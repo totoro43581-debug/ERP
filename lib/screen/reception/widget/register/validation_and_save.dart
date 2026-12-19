@@ -174,8 +174,12 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
       widget.onCancel();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('저장 실패: $e')));
       _updateView(() => _saving = false);
+      if (e.toString().contains('RECEPTION_CONFLICT')) {
+        _showError('다른 직원이 접수 정보를 수정했거나 삭제했습니다. 저장을 중단했습니다. 현재 입력 내용을 확인한 뒤 수정 화면을 다시 열어 최신 정보를 확인하세요.');
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('저장 실패: $e')));
     }
   }
 }
