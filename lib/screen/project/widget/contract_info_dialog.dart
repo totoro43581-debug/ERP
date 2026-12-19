@@ -291,7 +291,7 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('납부 확인 및 계약 정보가 성공적으로 저장되었습니다.')),
         );
-        Navigator.pop(context);
+        // ✅ 저장 후 팝업창 닫히지 않고 유지
       }
     } catch (e) {
       if (mounted) {
