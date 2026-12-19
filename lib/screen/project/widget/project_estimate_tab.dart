@@ -136,44 +136,7 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('견적 및 계약 관리', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
-              Row(
-                children: [
-                  if (_linkedEstimates.isNotEmpty)
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onPressed: () {
-                        if (_selectedEstimateId != null) {
-                          _openPreview(_selectedEstimateId!);
-                        }
-                      },
-                      icon: const Icon(Icons.visibility, size: 16),
-                      label: const Text('견적서보기', style: TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                  const SizedBox(width: 8),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF16A34A),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: _openContractDialog,
-                    icon: const Icon(Icons.description, size: 16),
-                    label: const Text('계약정보 불러오기', style: TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ),
-            ],
-          ),
+          const Text('견적 및 계약 관리', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
           const SizedBox(height: 16),
           _loading
               ? const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()))
