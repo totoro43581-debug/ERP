@@ -59,7 +59,7 @@ flutter build web --no-wasm-dry-run --base-href /ERP/
 
 | 파일 | 기능 |
 | --- | --- |
-| contact_fields.dart | 빠른 입력, 연락 상태, 재연락 일시, 예산, 시공 범위 및 확장 |
+| contact_fields.dart | 연락처, 상담요청, 고객명, 수정용 연락 상태 및 재연락 일시 |
 | customer_lookup.dart | 전화번호 중복 조회 및 확인 |
 | draft.dart | 신규 접수 임시저장 및 복구. 사용자별 현재 브라우저 탭에서 저장되며 등록·취소 시 삭제 |
 | validation_and_save.dart | 필수 항목 및 저장 |
@@ -74,3 +74,21 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - 네 업무 목록의 검색과 필터는 `lib/widget/list/list_toolbar.dart`에서 조절합니다. 본문 폭 720 미만에서 필터를 접고 1160 이상이면 검색 옆에 배치합니다.
 - 열 우선순위와 행 펼침은 `lib/widget/list/responsive_grid.dart`, 세로 스크롤은 `lib/widget/web_list_scaffold.dart`에서 관리합니다.
 - 견적 등록의 두 칸 배치는 `estimate/widget/register/registration_fields.dart`, 품목 편집은 `estimate/estimate_line_editor.dart`, 작은 달력은 `schedule/widget/calendar/compact_calendar.dart`에서 관리합니다.
+
+### 신규 접수 데이터
+공통 글꼴은 `lib/core/erp_typography.dart`에서 관리합니다. 접수 입력과 저장은 `lib/screen/reception/widget/register/`에 분리했습니다. 입력 순서는 `form_sections.dart`, `customer_address.dart`, `dates_and_actions.dart`에서 구성하고 저장은 `validation_and_save.dart`에서 처리합니다.
+
+| 항목 | receptions 필드 |
+|---|---|
+| 접수유형 · 유형 | receptionSource · type |
+| 고객연락처 · 부연락처 | phone1 · phone2 |
+| 프로젝트명 | project |
+| 주소 · 상세주소 | address1 · address2 |
+| 평수 · 공실여부 | area · emptyStatus |
+| 시공 시작 · 종료 | constructStart · constructEnd |
+| 입주예정일 | moveInDate |
+| 상담요청 | memo |
+| 상담방법 · 상담예약일 | consultMethod · reservationDateTime |
+| 고객명 | customerName |
+
+신규 접수 시 contactState는 신규접수로 초기화합니다. 최초상담자는 firstCounselor에 자동 기록합니다. 기존 region, branch, budgetWon, workScope, expansion은 수정 요청에서 제외합니다.

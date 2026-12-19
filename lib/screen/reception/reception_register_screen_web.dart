@@ -92,9 +92,8 @@ class ReceptionRegisterScreenWeb extends StatefulWidget {
 class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb> {
   // 분리된 위젯 메서드도 원래 State의 갱신 주기를 사용합니다.
   void _updateView(VoidCallback change) {if(!mounted)return;setState(change);_remember();}
-  String _contact='신규접수',_scope='미정',_expansion='미정',_checkedPhone='',_draftNotice='현재 탭에 임시저장됩니다. 접수취소를 누르면 삭제됩니다.';
+  String _contact='신규접수',_checkedPhone='',_draftNotice='현재 탭에 임시저장됩니다. 접수취소를 누르면 삭제됩니다.';
   bool _draftReady=false;
-  final _budget=TextEditingController();
   DateTime? _callback;
   Timer? _lookupTimer;
   final _queries=ReceptionQueries();
@@ -120,8 +119,6 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
   String? _type;
   final TextEditingController _phone1 = TextEditingController();
   final TextEditingController _phone2 = TextEditingController();
-  String? _region;
-  String? _branch = '미지정';
   final TextEditingController _project = TextEditingController();
 
   // 주소
@@ -312,7 +309,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
 
   @override
   void dispose() {
-    _lookupTimer?.cancel();_draftReady=false;_budget.dispose();_releaseInputs();
+    _lookupTimer?.cancel();_draftReady=false;_releaseInputs();
 
     super.dispose();
   }
@@ -327,7 +324,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     }
 
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final labelStyle = TextStyle(
+    final labelStyle = TextStyle(fontSize:14, height:1.45,
       fontWeight: FontWeight.w600,
       color: dark ? const Color(0xFFDCEEFF) : Colors.black,
     );
@@ -368,8 +365,6 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     '인터넷검색',
   ];
   final List<String> _types = const ['주거공간', '상업공간'];
-  final List<String> _regions = const ['대구/경북', '부산/경남', '그외지역'];
-  final List<String> _branches = const ['미지정', '시지·경산', '월성', '수성못', '침산'];
   final List<String> _emptyOptions = const ['공실', '주거중', '세입자', '계약전'];
   final List<String> _consultMethods = const [
     '전화상담',

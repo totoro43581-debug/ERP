@@ -15,18 +15,14 @@ extension _Draft on _ReceptionRegisterScreenWebState {
         'detail': _addr2,
         'area': _area,
         'memo': _memo,
-        'budget': _budget
       };
   void _remember() {
     if (!_draftReady || _saving || _draftKey == null) return;
     try {
       html.window.sessionStorage[_draftKey!] = jsonEncode({
-        ..._contactData,
         for (final entry in _draftInputs.entries) entry.key: entry.value.text,
         'source': _receptionSource,
         'type': _type,
-        'region': _region,
-        'branch': _branch,
         'empty': _emptyStatus,
         'method': _consultMethod,
         'start': _constructRange?.start.toIso8601String(),
@@ -54,14 +50,12 @@ extension _Draft on _ReceptionRegisterScreenWebState {
       final raw = html.window.sessionStorage[_draftKey!];
       if (raw != null) {
         final d = jsonDecode(raw) as Map;
-        _restoreContact(d);
+
         for (final entry in _draftInputs.entries) {
           entry.value.text = d[entry.key] ?? '';
         }
         _receptionSource = d['source'];
         _type = d['type'];
-        _region = d['region'];
-        _branch = d['branch'];
         _emptyStatus = d['empty'];
         _consultMethod = d['method'];
         DateTime? date(String k) => DateTime.tryParse('${d[k]}');

@@ -28,8 +28,6 @@ extension _LoadReception on _ReceptionRegisterScreenWebState {
       _type = d['type'];
       _phone1.text = (d['phone1'] ?? '').toString();
       _phone2.text = (d['phone2'] ?? '').toString();
-      _region = d['region'];
-      _branch = d['branch'];
       _project.text = (d['project'] ?? '').toString();
       _addr1.text = (d['address1'] ?? '').toString();
       _addr2.text = (d['address2'] ?? '').toString();

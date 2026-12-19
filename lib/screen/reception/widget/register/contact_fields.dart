@@ -28,32 +28,6 @@ extension _ContactFields on _ReceptionRegisterScreenWebState {
         ),
         _divider(),
 
-        // 고객명
-        _row(
-          '고객명',
-          labelStyle,
-          child: _tf(_customerName, hint: '고객명'),
-        ),
-        _divider(),
-
-        // 상담요청
-        _row(
-          '상담요청',
-          labelStyle,
-          child: SizedBox(
-            height: 126,
-            child: TextField(
-              controller: _memo,
-              expands: true,
-              maxLines: null,
-              minLines: null,
-              decoration: _decoration(),
-              onChanged: (_) => _updateView(() {}),
-            ),
-          ),
-        ),
-        _divider(),
-
         if (_checkedPhone == digits(_phone1.text) && _duplicates.isNotEmpty)
           TextButton(
               onPressed: () => showDialog(
@@ -67,11 +41,38 @@ extension _ContactFields on _ReceptionRegisterScreenWebState {
                       ])),
               child: Text('같은 연락처 ${_duplicates.length}건 · 기존 접수 보기')),
       ];
+  List<Widget> _customerFields(TextStyle labelStyle) => [
+        // 고객명
+        _row(
+          '고객명',
+          labelStyle,
+          child: _tf(_customerName, hint: '고객명'),
+        ),
+        _divider(),
+      ];
+  List<Widget> _requestFields(TextStyle labelStyle) => [
+        // 상담요청
+        _row(
+          '상담요청',
+          labelStyle,
+          child: SizedBox(
+            height: 228,
+            child: TextField(
+              key: const ValueKey('reception-request'),
+              controller: _memo,
+              textAlignVertical: TextAlignVertical.top,
+              style: const TextStyle(fontSize: 14, height: 1.55),
+              expands: true,
+              maxLines: null,
+              minLines: null,
+              decoration: _decoration(),
+              onChanged: (_) => _updateView(() {}),
+            ),
+          ),
+        ),
+        _divider(),
+      ];
   List<Widget> _contactFields(TextStyle style) => [
-        if (!_isEdit)
-          const Text('빠른 접수  ·  고객명, 고객연락처, 상담요청만 입력해도 등록할 수 있습니다.',
-              style: TextStyle(fontWeight: FontWeight.bold)),
-        if (!_isEdit) Text(_draftNotice, style: const TextStyle(fontSize: 12)),
         _row('연락 상태', style,
             child: Wrap(spacing: 8, runSpacing: 4, children: [
               for (final name in ['신규접수', '연락대기', '부재중', '재연락예정', '상담예약', if (_isEdit) '상담전환', '보류', '취소'])
@@ -104,35 +105,13 @@ extension _ContactFields on _ReceptionRegisterScreenWebState {
                   child: Text(
                       _callback == null ? '날짜와 시간 선택' : DateFormat('yyyy-MM-dd HH:mm').format(_callback!)))),
         _divider(),
-        _row('예산 (원)', style, child: _tf(_budget, hint: '선택 입력', inputType: TextInputType.number)),
-        _row('시공 범위', style, child: _options(['미정', '전체', '부분'], _scope, (s) => _scope = s)),
-        _row('확장 여부', style, child: _options(['미정', '확장', '비확장'], _expansion, (s) => _expansion = s)),
-        _divider(),
       ];
-  Widget _options(List<String> options, String current, ValueChanged<String> set) =>
-      Wrap(spacing: 8, children: [
-        for (final s in options)
-          ChoiceChip(
-              label: Text(s),
-              selected: current == s,
-              selectedColor: const Color(0xffdceeff),
-              backgroundColor: Colors.white,
-              onSelected: (_) => _updateView(() => set(s)))
-      ]);
-
   void _restoreContact(Map d) {
-    _contact = d['contactState'] ?? '신규접수';
     _callback = DateTime.tryParse('${d['callbackAt']}');
-    _scope = d['workScope'] ?? '미정';
-    _expansion = d['expansion'] ?? '미정';
-    _budget.text = (d['budgetWon'] ?? '').toString();
   }
 
   Map<String, dynamic> get _contactData => {
-        'contactState': _contact,
-        'callbackAt': _callback?.toIso8601String(),
-        'budgetWon': int.tryParse(_budget.text.replaceAll(',', '').trim()),
-        'workScope': _scope,
-        'expansion': _expansion
+        'contactState': _isEdit ? _contact : '신규접수',
+        'callbackAt': _isEdit ? _callback?.toIso8601String() : null,
       };
 }

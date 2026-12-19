@@ -70,7 +70,13 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  fonts:
+    - family: Pretendard
+      fonts:
+        - asset: assets/fonts/PretendardVariable.ttf
+
   assets:
+    - assets/fonts/Pretendard-LICENSE.txt
     - assets/images/
     - assets/kakao_postcode.html
 

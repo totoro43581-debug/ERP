@@ -1,3 +1,4 @@
+import 'core/erp_typography.dart';
 import 'widget/backspace_region.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -61,6 +62,7 @@ class MyApp extends StatelessWidget {
         scaffoldBackgroundColor: Colors.white,
         elevatedButtonTheme: ElevatedButtonThemeData(style:ElevatedButton.styleFrom(foregroundColor:Colors.white,backgroundColor:Colors.black)),
         fontFamily: 'Pretendard',
+        textTheme: erpTypography,
 
         // ============================================================
         // 수정1차(누적): 팝업/다이얼로그 배경을 항상 White로 고정(에러 없는 안전 버전)

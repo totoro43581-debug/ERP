@@ -25,12 +25,12 @@ extension _DatesAndActions on _ReceptionRegisterScreenWebState {
             children: _emptyOptions
                 .map(
                   (e) => _radioChip(
-                groupValue: _emptyStatus,
-                value: e,
-                onChanged: (v) => _updateView(() => _emptyStatus = v),
-                label: e,
-              ),
-            )
+                    groupValue: _emptyStatus,
+                    value: e,
+                    onChanged: (v) => _updateView(() => _emptyStatus = v),
+                    label: e,
+                  ),
+                )
                 .toList(),
           ),
         ),
@@ -48,7 +48,7 @@ extension _DatesAndActions on _ReceptionRegisterScreenWebState {
                   text: _constructRange == null
                       ? ''
                       : '${DateFormat('yyyy-MM-dd').format(_constructRange!.start)} ~ '
-                      '${DateFormat('yyyy-MM-dd').format(_constructRange!.end)}',
+                          '${DateFormat('yyyy-MM-dd').format(_constructRange!.end)}',
                   hint: '시공예정일(시작~종료)',
                   onTap: () => _showRangePopoverSynced(
                     anchorKey: _keyConstruct,
@@ -89,10 +89,30 @@ extension _DatesAndActions on _ReceptionRegisterScreenWebState {
         ),
         _divider(),
 
+        ..._requestFields(labelStyle),
         // (등록폼 전용) 상담 예약/방법
         if (!_isEdit) ...[
           _row(
-            '상담 예약일',
+            '상담방법',
+            labelStyle,
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              children: _consultMethods
+                  .map(
+                    (e) => _radioChip(
+                      groupValue: _consultMethod,
+                      value: e,
+                      onChanged: (v) => _updateView(() => _consultMethod = v),
+                      label: e,
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+          _divider(),
+          _row(
+            '상담예약일',
             labelStyle,
             child: Row(
               children: [
@@ -102,7 +122,7 @@ extension _DatesAndActions on _ReceptionRegisterScreenWebState {
                     text: _reservationDate == null
                         ? ''
                         : '${DateFormat('yyyy-MM-dd').format(_reservationDate!)} '
-                        '${CalendarUtils.two(_reservationHour)}:${CalendarUtils.two(_reservationMinute)}',
+                            '${CalendarUtils.two(_reservationHour)}:${CalendarUtils.two(_reservationMinute)}',
                     hint: '상담예약일시',
                     onTap: () => _openDateTimePicker(
                       anchorKey: _keyReserve,
@@ -133,35 +153,23 @@ extension _DatesAndActions on _ReceptionRegisterScreenWebState {
             ),
           ),
           _divider(),
-          _row(
-            '상담방법',
-            labelStyle,
-            child: Wrap(
-              spacing: 16,
-              runSpacing: 12,
-              children: _consultMethods
-                  .map(
-                    (e) => _radioChip(
-                  groupValue: _consultMethod,
-                  value: e,
-                  onChanged: (v) => _updateView(() => _consultMethod = v),
-                  label: e,
-                ),
-              )
-                  .toList(),
-            ),
-          ),
-          _divider(),
         ],
 
-        _row('최초상담자', labelStyle, child: Text(_firstCounselor)),
+        ..._customerFields(labelStyle),
+        if (!_isEdit) Text(_draftNotice, style: Theme.of(context).textTheme.bodySmall),
+        if (_isEdit) _row('최초상담자', labelStyle, child: Text(_firstCounselor)),
         const SizedBox(height: 18),
 
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             OutlinedButton(
-              onPressed: _saving ? null : (){_clearDraft();widget.onCancel();},
+              onPressed: _saving
+                  ? null
+                  : () {
+                      _clearDraft();
+                      widget.onCancel();
+                    },
               child: Text(_isEdit ? '수정취소' : '접수취소'),
             ),
             const SizedBox(width: 8),
@@ -169,10 +177,10 @@ extension _DatesAndActions on _ReceptionRegisterScreenWebState {
               onPressed: !_saving ? _submit : null,
               child: _saving
                   ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : Text(_isEdit ? '수정완료' : '접수등록'),
             ),
           ],

@@ -65,6 +65,7 @@ void main() {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: Scaffold(body: ReceptionRegisterScreenWeb(onCancel: () {}, editingDocId: 'r'))));
     await tester.pumpAndSettle();
+    expect(find.text('연락 상태'), findsOneWidget);
     final save = find.widgetWithText(FilledButton, '수정완료');
     await tester.tap(find.text('상담').first);
     await tester.pumpAndSettle();
@@ -89,6 +90,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpWidget(const SizedBox.shrink());
+    for (final key in ['region', 'branch', 'budgetWon', 'workScope', 'expansion']) {
+      expect(saved!.containsKey(key), isFalse);
+    }
     expect(saved?['managerId'], 'u');
     for (final k in [
       'siteMainId',

@@ -42,6 +42,7 @@ extension _ChangeLog on _ReceptionRegisterScreenWebState {
     final changed = <String>[];
     for (final entry in fields.entries) {
       final k = entry.key;
+      if (!map.containsKey(k)) continue;
       final before = (_original[k] ?? '').toString(), after = (map[k] ?? '').toString();
       if (before == after) continue;
       changed.add(

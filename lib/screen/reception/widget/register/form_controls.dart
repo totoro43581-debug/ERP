@@ -4,33 +4,38 @@ extension _FormControls on _ReceptionRegisterScreenWebState {
   // ---------------- 공용 입력/레이블 ----------------
   Widget _row(String label, TextStyle labelStyle, {required Widget child}) {
     return Padding(
+      key: ValueKey("reception-field-$label"),
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: LayoutBuilder(builder:(_,box){
-        if(box.maxWidth<620)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[Text(label,style:labelStyle),const SizedBox(height:6),child]);
+      child: LayoutBuilder(builder: (_, box) {
+        if (box.maxWidth < 620)
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [Text(label, style: labelStyle), const SizedBox(height: 6), child]);
         return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 144,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(label, style: labelStyle),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 144,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(label, style: labelStyle),
+              ),
             ),
-          ),
-          Expanded(child: child),
-        ],
-      );}),
+            Expanded(child: child),
+          ],
+        );
+      }),
     );
   }
 
   Widget _divider() => const Divider(height: 10, thickness: 1, color: Color(0xFFDCEEFF));
 
   Widget _tf(
-      TextEditingController c, {
-        String? hint,
-        TextInputType? inputType,
-        List<TextInputFormatter>? inputFormatters,
-      }) {
+    TextEditingController c, {
+    String? hint,
+    TextInputType? inputType,
+    List<TextInputFormatter>? inputFormatters,
+  }) {
     return TextField(
       controller: c,
       keyboardType: inputType,
@@ -47,7 +52,14 @@ extension _FormControls on _ReceptionRegisterScreenWebState {
 
   InputDecoration _decoration({String? hintText}) {
     return const InputDecoration(
-      border: OutlineInputBorder(),
+      border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))),
+      enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(8)),
+          borderSide: BorderSide(color: Color(0xffcddbe9))),
+      focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(8)),
+          borderSide: BorderSide(color: Colors.black87, width: 1.4)),
+      hintStyle: TextStyle(fontSize: 14, color: Color(0xff66768a)),
       isDense: true,
       contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
     ).copyWith(hintText: hintText);
@@ -73,7 +85,7 @@ extension _FormControls on _ReceptionRegisterScreenWebState {
             color: selected ? (selectedColor ?? Colors.black) : Colors.black45,
           ),
           const SizedBox(width: 6),
-          Text(label),
+          Text(label, style: const TextStyle(fontSize: 14)),
         ],
       ),
     );
@@ -109,14 +121,19 @@ extension _FormControls on _ReceptionRegisterScreenWebState {
       isExpanded: true,
       decoration: const InputDecoration(
         isDense: true,
-        border: OutlineInputBorder(),
+        border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(8)),
+            borderSide: BorderSide(color: Color(0xffcddbe9))),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(8)),
+            borderSide: BorderSide(color: Colors.black87, width: 1.4)),
+        hintStyle: TextStyle(fontSize: 14, color: Color(0xff66768a)),
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       ).copyWith(labelText: label),
       items: [
-        if (!requiredManager)
-          const DropdownMenuItem(value: '', child: Text('-')),
-        for (final user in _userOptions)
-          DropdownMenuItem(value: user.id, child: Text(user.name)),
+        if (!requiredManager) const DropdownMenuItem(value: '', child: Text('-')),
+        for (final user in _userOptions) DropdownMenuItem(value: user.id, child: Text(user.name)),
       ],
       onChanged: (v) => _updateView(() => onChanged(v == '' ? null : v)),
     );
@@ -160,5 +177,4 @@ extension _FormControls on _ReceptionRegisterScreenWebState {
       child: OutlinedButton(onPressed: onPressed, child: const Text('초기화')),
     );
   }
-
 }

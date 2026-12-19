@@ -59,6 +59,33 @@ void main() {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: Scaffold(body: ReceptionRegisterScreenWeb(onCancel: () {}))));
     await tester.pumpAndSettle();
+    const fields = [
+      '접수유형',
+      '유형',
+      '고객연락처',
+      '프로젝트명',
+      '주소',
+      '평수',
+      '공실여부',
+      '시공예정일',
+      '입주예정일',
+      '상담요청',
+      '상담방법',
+      '상담예약일',
+      '고객명'
+    ];
+    double last = -1;
+    for (final name in fields) {
+      final row = find.byKey(ValueKey('reception-field-$name'));
+      expect(row, findsOneWidget);
+      final top = tester.getTopLeft(row).dy;
+      expect(top, greaterThan(last));
+      last = top;
+    }
+    for (final name in ['연락 상태', '간편지역', '지점', '예산 (원)', '시공 범위', '확장 여부']) {
+      expect(find.text(name), findsNothing);
+    }
+    expect(tester.getSize(find.byKey(const ValueKey('reception-request'))).height, greaterThanOrEqualTo(220));
     Future<void> tap(String label) async {
       await tester.tap(find.text(label).last);
       for (int i = 0; i < 6; i++) {
@@ -85,6 +112,27 @@ void main() {
     await tap('신규 접수 계속');
     expect(writes.length, 1);
     expect(writes.single['reservationDateTime'], isNull);
+    expect(writes.single['contactState'], '신규접수');
+    expect(
+        writes.single.keys,
+        containsAll([
+          'receptionSource',
+          'type',
+          'phone1',
+          'phone2',
+          'project',
+          'address1',
+          'address2',
+          'area',
+          'emptyStatus',
+          'constructStart',
+          'constructEnd',
+          'moveInDate',
+          'memo',
+          'consultMethod',
+          'reservationDateTime',
+          'customerName'
+        ]));
     expect(writes.single['memo'], '주방 문의');
     await tester.pumpWidget(const SizedBox.shrink());
     final query = ReceptionQueries();

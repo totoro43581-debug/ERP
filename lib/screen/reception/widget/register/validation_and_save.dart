@@ -25,9 +25,6 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
         '상담 전환 시 상담/계약담당자를 지정하세요.',
       if (_contact == '상담예약' && _reservationDate == null) '상담 예약일을 선택하세요.',
       if (_contact == '재연락예정' && _callback == null) '재연락 일시를 선택하세요.',
-      if (_budget.text.trim().isNotEmpty &&
-          !RegExp(r'^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$').hasMatch(_budget.text.trim()))
-        '예산은 원 단위 숫자로 입력하세요.',
     ];
     if (issues.isNotEmpty) {
       _showError(issues.join('\n'));
@@ -61,8 +58,6 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
       'type': _type,
       'phone1': _phone1.text,
       'phone2': _phone2.text,
-      'region': _region,
-      'branch': _branch,
       'project': _projectNameController.text.trim(),
       'address1': _address1Controller.text.trim(),
       'address2': _address2Controller.text.trim(),
@@ -156,7 +151,7 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
       if (_isEdit) {
         await _saveEdit(map);
         if (widget.onSubmit != null) {
-          await Future.sync(() => widget.onSubmit!({...map, 'id': widget.editingDocId}));
+          await Future.sync(() => widget.onSubmit!({..._original, ...map, 'id': widget.editingDocId}));
         }
       } else {
         final docRef = await ErpStore.instance.collection('receptions').add({

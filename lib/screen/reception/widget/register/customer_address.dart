@@ -12,60 +12,18 @@ extension _CustomerAddress on _ReceptionRegisterScreenWebState {
             children: _types
                 .map(
                   (e) => _radioChip(
-                groupValue: _type,
-                value: e,
-                onChanged: (v) => _updateView(() => _type = v),
-                label: e,
-              ),
-            )
+                    groupValue: _type,
+                    value: e,
+                    onChanged: (v) => _updateView(() => _type = v),
+                    label: e,
+                  ),
+                )
                 .toList(),
           ),
         ),
         _divider(),
 
-        // 간편지역
-        _row(
-          '간편지역',
-          labelStyle,
-          child: Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            children: _regions
-                .map(
-                  (e) => _radioChip(
-                groupValue: _region,
-                value: e,
-                onChanged: (v) => _updateView(() => _region = v),
-                label: e,
-              ),
-            )
-                .toList(),
-          ),
-        ),
-        _divider(),
-
-        // 지점
-        _row(
-          '지점',
-          labelStyle,
-          child: Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            children: _branches
-                .map(
-                  (e) => _radioChip(
-                groupValue: _branch,
-                value: e,
-                onChanged: (v) => _updateView(() => _branch = v),
-                label: e,
-                selectedColor: Colors.black,
-              ),
-            )
-                .toList(),
-          ),
-        ),
-        _divider(),
-
+        ..._quickFields(labelStyle),
         // 프로젝트명
         _row(
           '프로젝트명',
