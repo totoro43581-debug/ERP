@@ -243,6 +243,7 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
     return '[$cust / ${tot}원 / $dStr] ($vStr차)';
   }
 
+  // ✅ 납부 체크 및 계약 정보 저장 기능 활성화
   Future<void> _saveContractData() async {
     setState(() => _saving = true);
     try {
@@ -279,26 +280,24 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
       };
 
       final docRef = ErpStore.instance.collection('estimates').doc(estId);
-      final currentDoc = await docRef.get();
-      final Map<String, dynamic> currentData = currentDoc.exists && currentDoc.data() != null
-          ? Map<String, dynamic>.from(currentDoc.data()!)
-          : {};
-
-      await docRef.set({
-        ...currentData,
+      await docRef.update({
         'contractData': contractMap,
         'updatedAt': ErpStore.serverTime,
-      }, SetOptions(merge: true));
+      });
 
       widget.projectData['contractData'] = contractMap;
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('납부 확인 및 계약 정보가 성공적으로 저장되었습니다.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('납부 확인 및 계약 정보가 성공적으로 저장되었습니다.')),
+        );
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('저장 실패: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('저장 실패: $e')),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
