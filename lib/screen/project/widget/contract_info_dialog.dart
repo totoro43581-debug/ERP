@@ -159,10 +159,7 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
   }
 
   Map<String, dynamic>? get _currentEstimate {
-    if (widget.selectedEstimateId != null) {
-      return widget.linkedEstimates.where((e) => e['id']?.toString() == widget.selectedEstimateId).firstOrNull ?? widget.linkedEstimates.firstOrNull;
-    }
-    return widget.linkedEstimates.lastOrNull ?? widget.linkedEstimates.firstOrNull;
+    return widget.linkedEstimates.firstOrNull; // 최초(1차) 견적서 픽스
   }
 
   String get _currentEstimateText {
@@ -248,27 +245,27 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
         children: [
           SizedBox(width: 85, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Color(0xFF334155)))),
           const SizedBox(width: 4),
-          SizedBox(width: 108, child: TextField(controller: sCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
+          SizedBox(width: 115, child: TextField(controller: sCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
           const SizedBox(width: 4),
-          SizedBox(width: 108, child: TextField(controller: vCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
+          SizedBox(width: 115, child: TextField(controller: vCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
           const SizedBox(width: 4),
-          SizedBox(width: 108, child: TextField(controller: tCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
+          SizedBox(width: 115, child: TextField(controller: tCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
           const SizedBox(width: 6),
           if (dCtrl != null) ...[
-            SizedBox(width: 155, child: TextField(controller: dCtrl, decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6), hintText: '날짜', suffixIcon: Icon(Icons.calendar_today, size: 11)))),
+            SizedBox(width: 145, child: TextField(controller: dCtrl, decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6), hintText: '날짜', suffixIcon: Icon(Icons.calendar_today, size: 11)))),
           ] else ...[
-            const SizedBox(width: 159),
+            const SizedBox(width: 149),
           ],
           const SizedBox(width: 6),
           if (confirmVal != null && onConfirm != null) ...[
             SizedBox(
-              width: 32,
+              width: 52,
               child: Center(
                 child: Checkbox(value: confirmVal, onChanged: onConfirm, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
               ),
             ),
           ] else ...[
-            const SizedBox(width: 45),
+            const SizedBox(width: 52),
           ]
         ],
       ),
@@ -370,21 +367,22 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
                   ),
                   child: Column(
                     children: [
+                      // ✅ 1. 수납확인 한 줄로 만들기, 2. 수납확인 여백 줄이고, 3. 공급가액·부가세·합계 늘리기
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 2),
                         child: Row(
                           children: [
                             SizedBox(width: 85, child: Text('구분', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey))),
                             const SizedBox(width: 4),
-                            SizedBox(width: 108, child: Text('공급가액', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                            SizedBox(width: 115, child: Text('공급가액', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
                             const SizedBox(width: 4),
-                            SizedBox(width: 108, child: Text('부가세', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                            SizedBox(width: 115, child: Text('부가세', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
                             const SizedBox(width: 4),
-                            SizedBox(width: 108, child: Text('합계', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                            SizedBox(width: 115, child: Text('합계', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
                             const SizedBox(width: 6),
-                            SizedBox(width: 155, child: Text('납부예정일', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                            SizedBox(width: 145, child: Text('납부예정일', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
                             const SizedBox(width: 6),
-                            SizedBox(width: 32, child: Text('수납확인', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                            SizedBox(width: 52, child: Text('수납확인', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
                           ],
                         ),
                       ),
