@@ -19,7 +19,7 @@ class ContractInfoDialog extends StatefulWidget {
 }
 
 class _ContractInfoDialogState extends State<ContractInfoDialog> {
-  // ✅ 선택된 견적서 또는 1차 견적서 연동
+  // ✅ 선택된 견적서 또는 최초 1차 견적서 연동
   late final String? _selectedEstId = widget.selectedEstimateId ?? widget.linkedEstimates.firstOrNull?['id']?.toString();
   bool _autoCalc = true;
   String _siteEstimatePublic = '불가능';
@@ -249,7 +249,13 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
       final est = _currentEstimate;
       final estId = est?['id']?.toString();
       if (estId == null || estId.isEmpty) {
-        throw StateError('연동된 견적서가 없습니다. 견적서를 먼저 확인해 주세요.');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('이 현장과 연동된 견적서가 없습니다. 견적서를 먼저 생성해 주세요.')),
+          );
+        }
+        setState(() => _saving = false);
+        return;
       }
 
       final contractMap = {
