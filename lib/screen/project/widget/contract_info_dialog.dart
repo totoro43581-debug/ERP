@@ -159,7 +159,10 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
   }
 
   Map<String, dynamic>? get _currentEstimate {
-    return widget.linkedEstimates.firstOrNull; // 최초(1차) 견적서 픽스
+    if (widget.selectedEstimateId != null) {
+      return widget.linkedEstimates.where((e) => e['id']?.toString() == widget.selectedEstimateId).firstOrNull ?? widget.linkedEstimates.firstOrNull;
+    }
+    return widget.linkedEstimates.lastOrNull ?? widget.linkedEstimates.firstOrNull;
   }
 
   String get _currentEstimateText {
