@@ -50,8 +50,15 @@ extension _ChangeLog on _ReceptionRegisterScreenWebState {
               ? '${entry.value} ${before.isEmpty ? "-" : before} → ${after.isEmpty ? "-" : after}'
               : entry.value);
     }
+    // Compare the original payload before saving, including legacy records
+    // without updatedAt. The server-side check must also run atomically.
+    final latest = await doc.get();
+    if (!latest.exists || jsonEncode(latest.data()) != jsonEncode(_original)) {
+      throw StateError('RECEPTION_CONFLICT');
+    }
     await ErpStore.instance.commit([
-      doc.action('update', {...map, 'updatedAt': ErpStore.serverTime}),
+      {...doc.action('update', {...map, 'updatedAt': ErpStore.serverTime}),
+        'expectedPayload': _original},
       {
         'op': 'add',
         'parent': doc.id,
