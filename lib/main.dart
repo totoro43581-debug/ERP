@@ -60,7 +60,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: Colors.white,
-        elevatedButtonTheme: ElevatedButtonThemeData(style:ElevatedButton.styleFrom(foregroundColor:Colors.white,backgroundColor:Colors.black)),
+        elevatedButtonTheme: ElevatedButtonThemeData(style:ElevatedButton.styleFrom(foregroundColor:Colors.white,backgroundColor:const Color(0xFF35685F))),
         fontFamily: 'Pretendard',
         textTheme: erpTypography,
 
@@ -68,10 +68,10 @@ class MyApp extends StatelessWidget {
         // 수정1차(누적): 팝업/다이얼로그 배경을 항상 White로 고정(에러 없는 안전 버전)
         // ============================================================
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFDCEEFF),
+          seedColor: const Color(0xFF35685F),
           brightness: Brightness.light,
         ).copyWith(
-          secondary: Colors.black, error: Colors.black, onError: Colors.white, surfaceContainerHighest: const Color(0xFFDCEEFF), surfaceContainerLow:Colors.white, surfaceContainer:Colors.white, surface: Colors.white, surfaceTint: Colors.transparent, primary: Colors.black, onPrimary: Colors.white, primaryContainer: const Color(0xFFDCEEFF), onPrimaryContainer: Colors.black, onSurface: Colors.black,
+          secondary: const Color(0xFF35685F), error: const Color(0xFFB42318), onError: Colors.white, surfaceContainerHighest: const Color(0xFFEAF0EE), surfaceContainerLow:Colors.white, surfaceContainer:Colors.white, surface: Colors.white, surfaceTint: Colors.transparent, primary: const Color(0xFF35685F), onPrimary: Colors.white, primaryContainer: const Color(0xFFEAF0EE), onPrimaryContainer: const Color(0xFF183D37), onSurface: const Color(0xFF202826), outline: const Color(0xFF829994), outlineVariant: const Color(0xFFDDE5E3),
         ),
 
         dialogTheme: const DialogThemeData(
