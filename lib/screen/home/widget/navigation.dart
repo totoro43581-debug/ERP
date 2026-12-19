@@ -6,7 +6,28 @@ extension _Navigation on _HomeScreenWebState {
       _selectedIndex == 1 && _consultationSubScreen == 'edit' ||
       _selectedIndex == 2 && _estimateSubScreen != 'list';
 
-  void _back() {
+  Future<bool> _confirmReceptionExit() async {
+    if (_selectedIndex != 0 ||
+        !{'register', 'edit'}.contains(_receptionSubScreen)) return true;
+    final registering = _receptionSubScreen == 'register';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('접수 화면 이동 확인'),
+        content: Text(registering
+            ? '작성 내용은 현재 탭에 임시저장됩니다. 이동하시겠습니까?'
+            : '저장하지 않은 수정 내용이 사라질 수 있습니다. 이동하시겠습니까?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('계속 작성')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('이동')),
+        ],
+      ),
+    );
+    return confirmed == true && mounted;
+  }
+
+  void _back() async {
+    if (!await _confirmReceptionExit() || !mounted) return;
     _updateView(() {
       if (_popupIndex != null) {
         if (_popupIndex == 98 && _userSubScreen == 'edit') {
@@ -50,7 +71,8 @@ extension _Navigation on _HomeScreenWebState {
     _saveWorkingState();
   }
 
-  void _onMenuTap(int index, {bool remember = true}) {
+  void _onMenuTap(int index, {bool remember = true}) async {
+    if (!await _confirmReceptionExit() || !mounted) return;
     if (remember && _selectedIndex >= 0 && _selectedIndex != index) {
       _previousMenus.add(_selectedIndex);
       if (_previousMenus.length > 64) _previousMenus.removeAt(0);
@@ -86,7 +108,8 @@ extension _Navigation on _HomeScreenWebState {
     _saveWorkingState();
   }
 
-  void _onPopupTap(int index) {
+  void _onPopupTap(int index) async {
+    if (!await _confirmReceptionExit() || !mounted) return;
     _updateView(() {
       if (_selectedIndex >= 0) _beforePopup = _selectedIndex;
       _popupIndex = index;
