@@ -1,0 +1,200 @@
+part of '../../reception_register_screen_web.dart';
+
+extension _PaymentFields on _ReceptionRegisterScreenWebState {
+  // ===================================================================
+  // ✅ 수정4차(계약상세) helpers
+  // ===================================================================
+
+  Widget _twoRadio({
+    required String left,
+    required String right,
+    required String value,
+    required ValueChanged<String> onChanged,
+  }) {
+    return Row(
+      children: [
+        _miniRadio(left, value, onChanged),
+        const SizedBox(width: 18),
+        _miniRadio(right, value, onChanged, checkedIcon: true),
+      ],
+    );
+  }
+
+  Widget _miniRadio(
+      String label,
+      String group,
+      ValueChanged<String> onChanged, {
+        bool checkedIcon = false,
+      }) {
+    final selected = group == label;
+    return InkWell(
+      onTap: () => onChanged(label),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            selected ? Icons.check_circle : Icons.radio_button_unchecked,
+            size: 18,
+            color: selected ? Colors.black : Colors.black45,
+          ),
+          const SizedBox(width: 6),
+          Text(label),
+        ],
+      ),
+    );
+  }
+
+  // 공급가/부가세/합계 3칸(스크린샷 스타일)
+  Widget _money3({
+    required TextEditingController supply,
+    required TextEditingController vat,
+    required TextEditingController sum,
+    required VoidCallback onChanged,
+  }) {
+    return Row(
+      children: [
+        Expanded(child: _moneyTf(supply, onChanged)),
+        const SizedBox(width: 8),
+        Expanded(child: _moneyTf(vat, onChanged, readOnlyIfAuto: true)),
+        const SizedBox(width: 8),
+        Expanded(child: _moneyTf(sum, onChanged, readOnlyIfAuto: true)),
+      ],
+    );
+  }
+
+  Widget _payRow({
+    required TextEditingController supply,
+    required TextEditingController vat,
+    required TextEditingController sum,
+    required GlobalKey dateKey,
+    required DateTime? date,
+    required ValueChanged<DateTime> onPickDate,
+    required bool checked,
+    required ValueChanged<bool> onChecked,
+    required VoidCallback onChanged,
+  }) {
+    return Row(
+      children: [
+        Expanded(child: _moneyTf(supply, onChanged)),
+        const SizedBox(width: 8),
+        Expanded(child: _moneyTf(vat, onChanged, readOnlyIfAuto: true)),
+        const SizedBox(width: 8),
+        Expanded(child: _moneyTf(sum, onChanged, readOnlyIfAuto: true)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _dateFieldAnchor(
+            anchorKey: dateKey,
+            text: date == null ? '' : DateFormat('yyyy-MM-dd').format(date),
+            hint: '날짜 선택',
+            onTap: () => _openSingleDatePicker(
+              anchorKey: dateKey,
+              initial: date,
+              onPicked: onPickDate,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 74,
+          child: Row(
+            children: [
+              Checkbox(value: checked, onChanged: (v) => onChecked(v ?? false)),
+              const Text('확인'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _moneyTf(
+      TextEditingController c,
+      VoidCallback onChanged, {
+        bool readOnlyIfAuto = false,
+      }) {
+    return TextField(
+      controller: c,
+      readOnly: readOnlyIfAuto ? _autoCalc : false,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: _decoration(),
+      onChanged: (_) {
+        _formatMoney(c);
+        onChanged();
+      },
+    );
+  }
+
+  void _formatMoney(TextEditingController c) {
+    final raw = c.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (raw.isEmpty) return;
+    final n = int.tryParse(raw) ?? 0;
+    final formatted = _nf.format(n);
+    if (c.text != formatted) {
+      c.value = TextEditingValue(
+        text: formatted,
+        selection: TextSelection.collapsed(offset: formatted.length),
+      );
+    }
+  }
+
+  int _moneyToInt(TextEditingController c) {
+    final raw = c.text.replaceAll(RegExp(r'[^0-9]'), '');
+    return int.tryParse(raw) ?? 0;
+  }
+
+  void _setMoney(TextEditingController c, int v) {
+    c.text = v <= 0 ? '' : _nf.format(v);
+  }
+
+  // 한 줄(공급가) 기준으로 vat/합계 자동계산
+  void _recalcRow(TextEditingController supply, TextEditingController vat, TextEditingController sum) {
+    final s = _moneyToInt(supply);
+    final v = (s * 0.1).round();
+    final t = s + v;
+    _setMoney(vat, v);
+    _setMoney(sum, t);
+  }
+
+  void _recalcAll() {
+    if (!_autoCalc) return;
+    _recalcRow(_totalSupply, _totalVat, _totalSum);
+    _recalcRow(_depositSupply, _depositVat, _depositSum);
+    _recalcRow(_startSupply, _startVat, _startSum);
+    _recalcRow(_mid1Supply, _mid1Vat, _mid1Sum);
+    _recalcRow(_mid2Supply, _mid2Vat, _mid2Sum);
+    _recalcRow(_finalSupply, _finalVat, _finalSum);
+    _recalcTotalFromParts();
+  }
+
+  // 분할금(계약금~막대금) 합계로 최초 결제금액 자동 반영(원하신 화면 느낌 유지)
+  void _recalcTotalFromParts() {
+    if (!_autoCalc) return;
+
+    final supplySum =
+        _moneyToInt(_depositSupply) +
+            _moneyToInt(_startSupply) +
+            _moneyToInt(_mid1Supply) +
+            _moneyToInt(_mid2Supply) +
+            _moneyToInt(_finalSupply);
+
+    final vatSum =
+        _moneyToInt(_depositVat) +
+            _moneyToInt(_startVat) +
+            _moneyToInt(_mid1Vat) +
+            _moneyToInt(_mid2Vat) +
+            _moneyToInt(_finalVat);
+
+    final totalSum =
+        _moneyToInt(_depositSum) +
+            _moneyToInt(_startSum) +
+            _moneyToInt(_mid1Sum) +
+            _moneyToInt(_mid2Sum) +
+            _moneyToInt(_finalSum);
+
+    _setMoney(_totalSupply, supplySum);
+    _setMoney(_totalVat, vatSum);
+    _setMoney(_totalSum, totalSum);
+  }
+
+}

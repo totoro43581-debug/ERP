@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
 
+part 'contract/contract_actions.dart';
+part 'contract/payment_row.dart';
+
 class ContractInfoDialog extends StatefulWidget {
   final List<Map<String, dynamic>> linkedEstimates;
   final String? selectedEstimateId;
@@ -19,6 +22,9 @@ class ContractInfoDialog extends StatefulWidget {
 }
 
 class _ContractInfoDialogState extends State<ContractInfoDialog> {
+  // 분리된 위젯 메서드도 원래 State의 갱신 주기를 사용합니다.
+  void _updateView(VoidCallback change) => setState(change);
+
   // ✅ 선택된 견적서 또는 최초 1차 견적서 연동
   late final String? _selectedEstId = widget.selectedEstimateId ?? widget.linkedEstimates.firstOrNull?['id']?.toString();
   bool _autoCalc = true;
@@ -212,147 +218,6 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
     _totalSumVat.dispose();
     _totalSumTotal.dispose();
     super.dispose();
-  }
-
-  Map<String, dynamic>? get _currentEstimate {
-    if (widget.linkedEstimates.isEmpty) return null;
-    if (_selectedEstId != null) {
-      return widget.linkedEstimates.where((e) => e['id']?.toString() == _selectedEstId).firstOrNull ?? widget.linkedEstimates.firstOrNull;
-    }
-    return widget.linkedEstimates.firstOrNull;
-  }
-
-  String get _currentEstimateText {
-    final est = _currentEstimate;
-    if (est == null) return '연동된 견적서 없음';
-    final vNum = est['version'] ?? est['revision'] ?? 1;
-    final vStr = vNum is Map ? (vNum['value'] ?? '1') : vNum.toString();
-    final cust = est['customerName']?.toString() ?? '';
-    final tot = est['estimateTotal'] ?? est['payTotalSum'] ?? 0;
-    final rawDate = est['createdAt'];
-    String dStr = '';
-    if (rawDate is String) {
-      dStr = rawDate.split('T').first;
-    } else if (rawDate is Map && rawDate['_hoho_date'] is String) {
-      try {
-        dStr = rawDate['_hoho_date'].toString().split('T').first;
-      } catch (_) {}
-    } else {
-      dStr = DateTime.now().toLocal().toIso8601String().split('T').first;
-    }
-    return '[$cust / ${tot}원 / $dStr] ($vStr차)';
-  }
-
-  // ✅ 납부 체크 및 계약 정보 저장 기능 활성화
-  Future<void> _saveContractData() async {
-    setState(() => _saving = true);
-    try {
-      final est = _currentEstimate;
-      final estId = est?['id']?.toString();
-      if (estId == null || estId.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('이 현장과 연동된 견적서가 없습니다. 견적서를 먼저 생성해 주세요.')),
-          );
-        }
-        setState(() => _saving = false);
-        return;
-      }
-
-      final contractMap = {
-        'contractDate': _contractDateController.text.trim(),
-        'estimateId': estId,
-        'siteEstimatePublic': _siteEstimatePublic,
-        'sitePhotoPublic': _sitePhotoPublic,
-        'autoCalc': _autoCalc,
-        'milestones': [
-          {'name': '최초 결제금액', 'supply': _minPaySupply.text, 'vat': _minPayVat.text, 'total': _minPayTotal.text},
-          {'name': '계약금', 'supply': _contractSupply.text, 'vat': _contractVat.text, 'total': _contractTotal.text, 'date': _contractDate.text, 'confirm': _contractConfirm},
-          {'name': '시작금', 'supply': _startSupply.text, 'vat': _startVat.text, 'total': _startTotal.text, 'date': _startDate.text, 'confirm': _startConfirm},
-          {'name': '중도금1차', 'supply': _mid1Supply.text, 'vat': _mid1Vat.text, 'total': _mid1Total.text, 'date': _mid1Date.text, 'confirm': _mid1Confirm},
-          {'name': '중도금2차', 'supply': _mid2Supply.text, 'vat': _mid2Vat.text, 'total': _mid2Total.text, 'date': _mid2Date.text, 'confirm': _mid2Confirm},
-          {'name': '막대금', 'supply': _finalSupply.text, 'vat': _finalVat.text, 'total': _finalTotal.text, 'date': _finalDate.text, 'confirm': _finalConfirm},
-          {'name': '추가금', 'supply': _extraSupply.text, 'vat': _extraVat.text, 'total': _extraTotal.text},
-          {'name': '막대금+추가금', 'supply': _sumSupply.text, 'vat': _sumVat.text, 'total': _sumTotal.text},
-          {'name': '최종합계', 'supply': _totalSumSupply.text, 'vat': _totalSumVat.text, 'total': _totalSumTotal.text},
-        ],
-        'updatedAt': ErpStore.serverTime,
-      };
-
-      final docRef = ErpStore.instance.collection('estimates').doc(estId);
-      await docRef.update({
-        'contractData': contractMap,
-        'updatedAt': ErpStore.serverTime,
-      });
-
-      widget.projectData['contractData'] = contractMap;
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('납부 확인 및 계약 정보가 성공적으로 저장되었습니다.')),
-        );
-        // ✅ 저장 후 팝업창 닫히지 않고 유지
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('저장 실패: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  Widget _buildRow(String label, TextEditingController sCtrl, TextEditingController vCtrl, TextEditingController tCtrl, {TextEditingController? dCtrl, bool? confirmVal, ValueChanged<bool?>? onConfirm, bool readOnly = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          SizedBox(width: 85, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Color(0xFF334155)))),
-          const SizedBox(width: 4),
-          SizedBox(width: 115, child: TextField(controller: sCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
-          const SizedBox(width: 4),
-          SizedBox(width: 115, child: TextField(controller: vCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
-          const SizedBox(width: 4),
-          SizedBox(width: 115, child: TextField(controller: tCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
-          const SizedBox(width: 6),
-          if (dCtrl != null) ...[
-            SizedBox(
-              width: 145,
-              child: TextField(
-                controller: dCtrl,
-                readOnly: true,
-                onTap: () => _pickDate(dCtrl),
-                decoration: InputDecoration(
-                  isDense: true,
-                  border: const OutlineInputBorder(),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                  hintText: '날짜선택',
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.calendar_today, size: 11),
-                    onPressed: () => _pickDate(dCtrl),
-                  ),
-                ),
-              ),
-            ),
-          ] else ...[
-            const SizedBox(width: 149),
-          ],
-          const SizedBox(width: 6),
-          if (confirmVal != null && onConfirm != null) ...[
-            SizedBox(
-              width: 52,
-              child: Center(
-                child: Checkbox(value: confirmVal, onChanged: onConfirm, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
-              ),
-            ),
-          ] else ...[
-            const SizedBox(width: 52),
-          ]
-        ],
-      ),
-    );
   }
 
   @override

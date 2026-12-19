@@ -1,0 +1,162 @@
+part of '../../reception_register_screen_web.dart';
+
+extension _FormControls on _ReceptionRegisterScreenWebState {
+  // ---------------- 공용 입력/레이블 ----------------
+  Widget _row(String label, TextStyle labelStyle, {required Widget child}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 180,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(label, style: labelStyle),
+            ),
+          ),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+
+  Widget _divider() => const Divider(height: 24, thickness: 1, color: Color(0xFFDCEEFF));
+
+  Widget _tf(
+      TextEditingController c, {
+        String? hint,
+        TextInputType? inputType,
+        List<TextInputFormatter>? inputFormatters,
+      }) {
+    return TextField(
+      controller: c,
+      keyboardType: inputType,
+      inputFormatters: inputFormatters,
+      decoration: _decoration(hintText: hint),
+      onChanged: (_) => _updateView(() {
+        // 사용자가 프로젝트명 직접 수정했는지 체크
+        if (c == _projectNameController && !_settingProject) {
+          _projectUserEdited = true;
+        }
+      }),
+    );
+  }
+
+  InputDecoration _decoration({String? hintText}) {
+    return const InputDecoration(
+      border: OutlineInputBorder(),
+      isDense: true,
+      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    ).copyWith(hintText: hintText);
+  }
+
+  Widget _radioChip({
+    required String? groupValue,
+    required String value,
+    required ValueChanged<String?> onChanged,
+    required String label,
+    Color? selectedColor,
+  }) {
+    final selected = groupValue == value;
+    return InkWell(
+      onTap: () => onChanged(value),
+      borderRadius: BorderRadius.circular(16),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            selected ? Icons.radio_button_checked : Icons.radio_button_off,
+            size: 18,
+            color: selected ? (selectedColor ?? Colors.black) : Colors.black45,
+          ),
+          const SizedBox(width: 6),
+          Text(label),
+        ],
+      ),
+    );
+  }
+
+  // ✅ 공통 MenuField 래퍼
+  Widget _menuField<T>({
+    required String label,
+    required T value,
+    required List<T> items,
+    required String Function(T) toText,
+    required ValueChanged<T> onSelected,
+  }) {
+    return MenuField<T>(
+      label: label,
+      value: value,
+      items: items,
+      toText: toText,
+      onSelected: onSelected,
+    );
+  }
+
+  // == 담당자 드롭다운 공용 위젯 (value, items 모두 String id)
+  Widget _userDropdown({
+    required String label,
+    required String? valueId,
+    required ValueChanged<String?> onChanged,
+    bool requiredManager = false,
+  }) {
+    final selected = _userById.containsKey(valueId) ? valueId : null;
+    return DropdownButtonFormField<String>(
+      initialValue: selected ?? (requiredManager ? null : ''),
+      isExpanded: true,
+      decoration: const InputDecoration(
+        isDense: true,
+        border: OutlineInputBorder(),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      ).copyWith(labelText: label),
+      items: [
+        if (!requiredManager)
+          const DropdownMenuItem(value: '', child: Text('-')),
+        for (final user in _userOptions)
+          DropdownMenuItem(value: user.id, child: Text(user.name)),
+      ],
+      onChanged: (v) => _updateView(() => onChanged(v == '' ? null : v)),
+    );
+  }
+
+  // ---------------- 팝오버/캘린더 ----------------
+  Widget _dateFieldAnchor({
+    required GlobalKey anchorKey,
+    required String text,
+    required String hint,
+    required VoidCallback onTap,
+  }) {
+    final showPlaceholder = text.isEmpty;
+    return InkWell(
+      key: anchorKey,
+      onTap: onTap,
+      child: InputDecorator(
+        decoration: _decoration().copyWith(hintText: null),
+        isEmpty: showPlaceholder,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                showPlaceholder ? hint : text,
+                style: TextStyle(
+                  color: showPlaceholder ? Colors.black45 : null,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const Icon(Icons.calendar_today, size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _resetButton({required VoidCallback onPressed}) {
+    return SizedBox(
+      height: 40,
+      child: OutlinedButton(onPressed: onPressed, child: const Text('초기화')),
+    );
+  }
+
+}

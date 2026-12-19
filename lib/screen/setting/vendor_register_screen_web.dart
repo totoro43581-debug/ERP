@@ -4,6 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/widget/common/snack_utils.dart';
 
+part 'widget/vendor/vendor_formatters.dart';
+part 'widget/vendor/vendor_actions.dart';
+part 'widget/vendor/vendor_fields.dart';
+
 class VendorRegisterScreenWeb extends StatefulWidget {
   final VoidCallback onCancel;
   final String? editingVendorId;
@@ -18,59 +22,10 @@ class VendorRegisterScreenWeb extends StatefulWidget {
   State<VendorRegisterScreenWeb> createState() => _VendorRegisterScreenWebState();
 }
 
-class _PhoneAutoDashFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) {
-      return newValue.copyWith(text: '');
-    }
-
-    String formatted;
-    if (digits.length <= 3) {
-      formatted = digits;
-    } else if (digits.length <= 7) {
-      formatted = '${digits.substring(0, 3)}-${digits.substring(3)}';
-    } else if (digits.length <= 11) {
-      formatted = '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
-    } else {
-      final cut = digits.substring(0, 11);
-      formatted = '${cut.substring(0, 3)}-${cut.substring(3, 7)}-${cut.substring(7)}';
-    }
-
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
-    );
-  }
-}
-
-class _ResidentNoAutoDashFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) {
-      return newValue.copyWith(text: '');
-    }
-
-    String formatted;
-    if (digits.length <= 6) {
-      formatted = digits;
-    } else if (digits.length <= 13) {
-      formatted = '${digits.substring(0, 6)}-${digits.substring(6)}';
-    } else {
-      final cut = digits.substring(0, 13);
-      formatted = '${cut.substring(0, 6)}-${cut.substring(6)}';
-    }
-
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
-    );
-  }
-}
-
 class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
+  // 분리된 위젯 메서드도 원래 State의 갱신 주기를 사용합니다.
+  void _updateView(VoidCallback change) => setState(change);
+
   bool get _isEdit => widget.editingVendorId != null;
 
   String _selectedCategory = '철거';
@@ -119,146 +74,6 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
     _phoneController.dispose();
     _noteController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadUsers() async {
-    try {
-      final qs = await ErpStore.instance.collection('users').get();
-      setState(() {
-        _users = qs.docs.map((d) => {'id': d.id, ...d.data()}).toList();
-      });
-    } catch (_) {}
-  }
-
-  Future<void> _loadVendor() async {
-    setState(() => _loadingEdit = true);
-    try {
-      final doc = await ErpStore.instance.collection('receptions').doc(widget.editingVendorId!).get();
-      if (doc.exists && doc.data() != null) {
-        final data = doc.data()!;
-        setState(() {
-          _selectedCategory = (data['category'] ?? '철거').toString();
-          if (!_categories.contains(_selectedCategory)) {
-            _categories.add(_selectedCategory);
-          }
-          _vendorNameController.text = (data['vendorName'] ?? '').toString();
-          _nameController.text = (data['name'] ?? '').toString();
-          _bankName = (data['bankName'] ?? '국민은행').toString();
-          _bankAccountController.text = (data['bankAccount'] ?? '').toString();
-          _depositorController.text = (data['depositor'] ?? '').toString();
-          _residentNoController.text = (data['residentNo'] ?? '').toString();
-          _bizNoController.text = (data['bizNo'] ?? '').toString();
-          _phoneController.text = (data['phone'] ?? '').toString();
-          _noteController.text = (data['note'] ?? '').toString();
-          _rating = (data['rating'] as num?)?.toInt() ?? 0;
-          _approvalStatus = (data['status'] ?? '승인').toString();
-          _requestingManager = data['managerUid']?.toString();
-        });
-      }
-    } catch (_) {}
-    if (mounted) setState(() => _loadingEdit = false);
-  }
-
-  Future<void> _showAddCategoryDialog() async {
-    final controller = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('새 카테고리 추가'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(labelText: '카테고리 이름', border: OutlineInputBorder()),
-          autofocus: true,
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('추가')),
-        ],
-      ),
-    );
-
-    if (name != null && name.isNotEmpty) {
-      setState(() {
-        if (!_categories.contains(name)) {
-          _categories.add(name);
-        }
-        _selectedCategory = name;
-      });
-    }
-  }
-
-  Future<void> _save() async {
-    if (_vendorNameController.text.trim().isEmpty) {
-      SnackUtils.show(context, '업체명을 입력해주세요.');
-      return;
-    }
-
-    setState(() => _loading = true);
-    try {
-      final selectedUser = _users.firstWhere(
-        (u) => u['id']?.toString() == _requestingManager,
-        orElse: () => {},
-      );
-      final managerName = (selectedUser['name'] ?? '').toString();
-
-      final data = {
-        'category': _selectedCategory,
-        'vendorName': _vendorNameController.text.trim(),
-        'name': _nameController.text.trim(),
-        'bankName': _bankName,
-        'bankAccount': _bankAccountController.text.trim(),
-        'depositor': _depositorController.text.trim(),
-        'residentNo': _residentNoController.text.trim(),
-        'bizNo': _bizNoController.text.trim(),
-        'phone': _phoneController.text.trim(),
-        'note': _noteController.text.trim(),
-        'rating': _rating,
-        'status': _approvalStatus,
-        'managerUid': _requestingManager,
-        'managerName': managerName,
-        'isVendor': true,
-        'updatedAt': ErpStore.serverTime,
-      };
-
-      if (_isEdit) {
-        await ErpStore.instance.collection('receptions').doc(widget.editingVendorId!).update(data);
-      } else {
-        final docRef = await ErpStore.instance.collection('receptions').add({
-          ...data,
-          'createdAt': ErpStore.serverTime,
-          'isDeleted': false,
-        });
-        await docRef.update({'id': docRef.id});
-      }
-
-      if (!mounted) return;
-      SnackUtils.show(context, _isEdit ? '업체 정보가 수정되었습니다.' : '업체가 등록되었습니다.');
-      widget.onCancel();
-    } catch (e) {
-      if (mounted) SnackUtils.show(context, '저장 실패: $e');
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Widget _sectionRow(String label, Widget child) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 130,
-            child: Text(
-              label,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87),
-            ),
-          ),
-          Expanded(child: child),
-        ],
-      ),
-    );
   }
 
   @override

@@ -19,6 +19,10 @@ import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+part 'widget/register/registration_actions.dart';
+part 'widget/register/registration_fields.dart';
+part 'widget/register/phone_formatter.dart';
+
 class EstimateRegisterScreenWeb extends StatefulWidget {
   final VoidCallback onCancel;
   final ConsultationEstimate? source;
@@ -38,6 +42,9 @@ class EstimateRegisterScreenWeb extends StatefulWidget {
 }
 
 class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
+  // 분리된 위젯 메서드도 원래 State의 갱신 주기를 사용합니다.
+  void _updateView(VoidCallback change) => setState(change);
+
   // -----------------------------
   // 컨트롤러
   // -----------------------------
@@ -92,237 +99,6 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
     super.dispose();
   }
 
-  // -----------------------------
-  // ✅ 수정1차: 담당자명 로드
-  // - users/{uid}.displayName 우선
-  // - 없으면 Auth displayName fallback
-  // -----------------------------
-  Future<void> _loadManagerName() async {
-    try {
-      final user = Supabase.instance.client.auth.currentUser;
-      final assigned = widget.source?.managerId ?? '';
-      final uid = assigned.isEmpty ? user?.id : assigned;
-      if (uid == null) return;
-      final doc = await ErpStore.instance.collection('users').doc(uid).get();
-      final dn = (doc.data() ?? const {})['displayName'];
-
-      setState(() {
-        _managerName = (dn is String && dn.trim().isNotEmpty)
-            ? dn.trim()
-            : (assigned.isEmpty ? (user?.userMetadata?['name'] ?? '') : '').toString();
-      });
-    } catch (_) {
-      // 조용히 무시(필드만 빈값)
-    }
-  }
-
-  // -----------------------------
-  // 유틸: 날짜 포맷
-  // -----------------------------
-  String _fmtDate(DateTime? d) {
-    if (d == null) return '';
-    final y = d.year.toString().padLeft(4, '0');
-    final m = d.month.toString().padLeft(2, '0');
-    final dd = d.day.toString().padLeft(2, '0');
-    return '$y-$m-$dd';
-  }
-
-  // -----------------------------
-  // ✅ 수정1차: 필수값 검증
-  // 고객명, 휴대폰, 주소, 면적 중 한 칸은 필수. 공사 예정일은 선택.
-  // -----------------------------
-  bool get _canSave {
-    final nameOk = _customerName.text.trim().isNotEmpty;
-    final phoneOk = _phone.text.replaceAll(RegExp(r'[^0-9]'), '').length >= 10;
-    final addrOk = _address.text.trim().isNotEmpty;
-    final areaOk = _area1.text.trim().isNotEmpty || _area2.text.trim().isNotEmpty;
-    return nameOk && phoneOk && addrOk && areaOk && !_saving;
-  }
-
-  // -----------------------------
-  // ✅ 수정1차: 저장
-  // -----------------------------
-  Future<void> _save() async {
-    if (!_canSave) return;
-
-    setState(() => _saving = true);
-
-    try {
-      final user = Supabase.instance.client.auth.currentUser;
-      final uid = user?.id ?? '';
-
-      final phoneDigits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
-
-      final data = <String, dynamic>{
-        'spaceType': _spaceType, // 주거/상업
-        'customerName': _customerName.text.trim(),
-        'phone': phoneDigits,
-        'phoneFormatted': _phone.text.trim(),
-        'area1': _area1.text.trim(),
-        'area2': _area2.text.trim(),
-        'email': _email.text.trim(),
-        'year': _year.text.trim(),
-        'address': _address.text.trim(),
-        'startDate': _startDate == null ? null : Timestamp.fromDate(_startDate!),
-        'endDate': _endDate == null ? null : Timestamp.fromDate(_endDate!),
-        if (widget.source != null) 'receptionId': widget.source!.id,
-        'managerUid': (widget.source?.managerId.isNotEmpty ?? false) ||
-                (widget.source?.managerName.isNotEmpty ?? false)
-            ? widget.source!.managerId
-            : uid,
-        'managerName': _managerName,
-        'createdAt': ErpStore.serverTime,
-        'updatedAt': ErpStore.serverTime,
-      };
-
-      final record = await ErpStore.instance.collection(kCollection).add(data);
-      if (!mounted) return;
-      widget.onCreated?.call(record.id);
-
-      widget.onSaved?.call();
-    } catch (e) {
-      if (mounted) {
-        _showError('저장 중 오류가 발생했습니다.\n$e');
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  void _showError(String msg) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('안내'),
-        content: Text(msg),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('확인')),
-        ],
-      ),
-    );
-  }
-
-  // -----------------------------
-  // 날짜 선택(기본 showDatePicker)
-  // ※ 추후 원하시면 2개월(2패널) 커스텀 다이얼로그로 동일 UI로 맞춰드리겠습니다.
-  // -----------------------------
-  Future<void> _pickDate({required bool isStart}) async {
-    final now = DateTime.now();
-    final init = isStart ? (_startDate ?? now) : (_endDate ?? now);
-
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: init,
-      firstDate: DateTime(now.year - 10, 1, 1),
-      lastDate: DateTime(now.year + 10, 12, 31),
-    );
-
-    if (picked == null) return;
-
-    setState(() {
-      if (isStart) {
-        _startDate = picked;
-        // 시작일 선택 후, 마감일이 시작일보다 이전이면 자동 보정
-        if (_endDate != null && _endDate!.isBefore(picked)) {
-          _endDate = picked;
-        }
-      } else {
-        _endDate = picked;
-        // 마감일 선택 후, 시작일이 마감일보다 이후이면 자동 보정
-        if (_startDate != null && _startDate!.isAfter(picked)) {
-          _startDate = picked;
-        }
-      }
-    });
-  }
-
-  // -----------------------------
-  // UI 컴포넌트
-  // -----------------------------
-  Widget _label(String text, {bool required = false}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          Text(
-            required ? '*$text' : text,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _textField({
-    required TextEditingController controller,
-    String? hint,
-    List<TextInputFormatter>? inputFormatters,
-    TextInputType? keyboardType,
-    bool enabled = true,
-  }) {
-    return SizedBox(
-      height: 38,
-      child: TextField(
-        onChanged: (_) => setState(() {}),
-        controller: controller,
-        enabled: enabled,
-        keyboardType: keyboardType,
-        inputFormatters: inputFormatters,
-        decoration: InputDecoration(
-          hintText: hint,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: const BorderSide(color: Color(0xFFDCEEFF)),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _dateField({
-    required String label,
-    required bool required,
-    required DateTime? value,
-    required VoidCallback onTap,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _label(label, required: required),
-        SizedBox(
-          height: 38,
-          child: InkWell(
-            onTap: onTap,
-            child: InputDecorator(
-              decoration: InputDecoration(
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  borderSide: const BorderSide(color: Color(0xFFDCEEFF)),
-                ),
-              ),
-              child: Text(
-                _fmtDate(value),
-                style: TextStyle(
-                  fontSize: 13,
-                  color: value == null ? Colors.black38 : Colors.black87,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // -----------------------------
-  // Build
-  // -----------------------------
   @override
   Widget build(BuildContext context) {
     // 메인 컨텐츠 영역 안에서 “중앙 정렬 + 고정 폭” 느낌
@@ -602,39 +378,6 @@ class _EstimateRegisterScreenWebState extends State<EstimateRegisterScreenWeb> {
           ),
         ),
       ),
-    );
-  }
-}
-
-// ===================================================================
-// ✅ 수정1차: 휴대폰 자동 하이픈 포맷터 (010-1234-5678 / 011-123-4567 등)
-// - digitsOnly와 함께 사용
-// ===================================================================
-class _PhoneAutoDashFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) {
-      return newValue.copyWith(text: '');
-    }
-
-    String formatted;
-    if (digits.length <= 3) {
-      formatted = digits;
-    } else if (digits.length <= 7) {
-      formatted = '${digits.substring(0, 3)}-${digits.substring(3)}';
-    } else if (digits.length <= 11) {
-      // 010-1234-5678
-      formatted = '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
-    } else {
-      // 너무 길면 11자리까지만
-      final cut = digits.substring(0, 11);
-      formatted = '${cut.substring(0, 3)}-${cut.substring(3, 7)}-${cut.substring(7)}';
-    }
-
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }
