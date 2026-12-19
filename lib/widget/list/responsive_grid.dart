@@ -111,13 +111,13 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
             height: item == null ? 36 : 40,
             decoration: BoxDecoration(
                 color: item == null
-                    ? const Color(0xffdceeff)
+                    ? const Color(0xffeaf0ee)
                     : expanded || checked
-                        ? const Color(0xffeff7ff)
+                        ? const Color(0xffeaf0ee)
                         : assigned
                             ? Colors.white
-                            : const Color(0xfff7fbff),
-                border: const Border(bottom: BorderSide(color: Color(0xffdceeff)))),
+                            : const Color(0xfff5f8f7),
+                border: const Border(bottom: BorderSide(color: Color(0xffdde5e3)))),
             child: Row(children: [
               if (hasHidden)
                 SizedBox(
@@ -127,7 +127,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                         : IconButton(
                             tooltip: expanded ? '숨은 열 접기' : '숨은 열 펼치기',
                             icon: Icon(expanded ? Icons.remove_circle_outline : Icons.add_circle_outline,
-                                size: 18, color: Colors.black),
+                                size: 18, color: Color(0xff202826)),
                             onPressed: () => setState(() => open = expanded ? null : item.id))),
               if (widget.selectable)
                 SizedBox(
@@ -145,7 +145,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                           Container(
                               alignment: Alignment.centerLeft,
                               decoration: const BoxDecoration(
-                                  border: Border(right: BorderSide(color: Color(0xffdceeff), width: 0.5))),
+                                  border: Border(right: BorderSide(color: Color(0xffdde5e3), width: 0.5))),
                               width: columns.length == 1
                                   ? w - controls - (hasHidden ? 36 : 0)
                                   : widths[key]! +
@@ -177,7 +177,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                                 textAlign: TextAlign.left,
                                                 style: const TextStyle(
                                                     fontSize: 13,
-                                                    color: Colors.black,
+                                                    color: Color(0xff202826),
                                                     fontWeight: FontWeight.w600),
                                               ),
                                             ),
@@ -199,7 +199,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                               textAlign: TextAlign.left,
                                               style: const TextStyle(
                                                   fontSize: 13,
-                                                  color: Colors.black,
+                                                  color: Color(0xff202826),
                                                   fontWeight: FontWeight.normal)))))
                       ]))),
               if (widget.actionWidth > 0)
@@ -228,7 +228,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                 Container(
                     width: w,
                     padding: const EdgeInsets.all(16),
-                    color: const Color(0xfff3f9ff),
+                    color: const Color(0xfff5f8f7),
                     child: SelectionArea(
                         child: Wrap(runSpacing: 10, children: [
                       for (final field in item.values.entries)
