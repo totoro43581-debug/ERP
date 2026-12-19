@@ -166,7 +166,21 @@ extension _DatesAndActions on _ReceptionRegisterScreenWebState {
             OutlinedButton(
               onPressed: _saving
                   ? null
-                  : () {
+                  : () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('작성 취소 확인'),
+                          content: Text(_isEdit
+                              ? '저장하지 않은 수정 내용이 사라집니다. 취소하시겠습니까?'
+                              : '작성 내용과 임시저장이 삭제됩니다. 취소하시겠습니까?'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('계속 작성')),
+                            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('작성 취소')),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true || !mounted || _saving) return;
                       _clearDraft();
                       widget.onCancel();
                     },
