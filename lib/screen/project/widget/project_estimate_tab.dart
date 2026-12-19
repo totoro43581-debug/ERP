@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
-import 'package:hoho/screen/estimate/estimate_pdf_export.dart';
+import 'package:hoho/screen/estimate/estimate_form_screen_web.dart';
 
 class ProjectEstimateTabContent extends StatefulWidget {
   final Map<String, dynamic> projectData;
@@ -89,25 +88,13 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
         setState(() {
           _linkedEstimates = matched;
           if (_linkedEstimates.isNotEmpty && (_selectedEstimateId == null || !_linkedEstimates.any((e) => e['id'] == _selectedEstimateId))) {
-            _selectedEstimateId = _linkedEstimates.first['id']?.toString();
+            _selectedEstimateId = _linkedEstimates.last['id']?.toString();
           }
           _loading = false;
         });
       }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _openPreview(String estimateId) async {
-    try {
-      await openEstimatePdfWindow(estimateId: estimateId, customerMode: false);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('견적서 미리보기 오류: $e')),
-        );
-      }
     }
   }
 
@@ -124,8 +111,6 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
 
   @override
   Widget build(BuildContext context) {
-    final formatter = NumberFormat('#,###');
-
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -136,7 +121,22 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('견적 및 계약 관리', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('견적 및 계약 관리', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF16A34A),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                ),
+                onPressed: _openContractDialog,
+                icon: const Icon(Icons.assignment_outlined, size: 16),
+                label: const Text('계약서 보기', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
           _loading
               ? const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()))
@@ -149,8 +149,6 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
                             const Icon(Icons.request_quote_outlined, size: 48, color: Colors.grey),
                             const SizedBox(height: 12),
                             const Text('이 현장과 연동된 기존 견적서가 없습니다.', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.black87)),
-                            const SizedBox(height: 4),
-                            Text('우측 상단의 [계약정보 불러오기]를 눌러 연동된 견적서를 불러오세요.', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
                           ],
                         ),
                       ),
@@ -193,78 +191,22 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        // ✅ 견적서 카드 뷰 (견적서보기 / 계약정보 불러오기 버튼 포함)
-                        ListView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: _linkedEstimates.where((e) => e['id']?.toString() == _selectedEstimateId).length,
-                          itemBuilder: (context, index) {
-                            final est = _linkedEstimates.firstWhere((e) => e['id']?.toString() == _selectedEstimateId, orElse: () => _linkedEstimates.last);
-                            final estId = est['id']?.toString() ?? '';
-                            final vNum = est['version'] ?? est['revision'] ?? 1;
-                            final totalSum = int.tryParse((est['estimateTotal'] ?? est['payTotalSum'] ?? est['totalSum'] ?? 0).toString()) ?? 0;
-                            final dateStr = _parseDateStr(est['createdAt']);
-                            final customerName = est['customerName'] ?? '고객명 미지정';
-
-                            return Container(
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFCBD5E1), width: 1),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          const Icon(Icons.description_outlined, size: 18, color: Color(0xFF2563EB)),
-                                          const SizedBox(width: 8),
-                                          Text('$vNum차 견적서 (고객명: $customerName)', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.black87)),
-                                          const SizedBox(width: 16),
-                                          Text('등록일: $dateStr', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text('총 견적금액: ${formatter.format(totalSum)}원 (부가세 포함)', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1E3A8A))),
-                                    ],
-                                  ),
-                                  Row(
-                                    children: [
-                                      ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: const Color(0xFF2563EB),
-                                          foregroundColor: Colors.white,
-                                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                        ),
-                                        onPressed: () {
-                                          if (widget.onOpenEstimateEdit != null) {
-                                            widget.onOpenEstimateEdit!(estId);
-                                          } else {
-                                            _openPreview(estId);
-                                          }
-                                        },
-                                        child: const Text('견적서 보기', style: TextStyle(fontWeight: FontWeight.bold)),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: const Color(0xFF16A34A),
-                                          foregroundColor: Colors.white,
-                                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                        ),
-                                        onPressed: _openContractDialog,
-                                        child: const Text('계약서 보기', style: TextStyle(fontWeight: FontWeight.bold)),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
+                        // ✅ 수정견적서 폼(EstimateFormScreenWeb)을 탭 내부에 직접 인라인으로 렌더링!
+                        Container(
+                          height: 720,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFCBD5E1), width: 1),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: EstimateFormScreenWeb(
+                              key: ValueKey(_selectedEstimateId),
+                              estimateId: _selectedEstimateId!,
+                              onBack: _loadLinkedEstimates,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -518,18 +460,18 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
         children: [
           SizedBox(width: 85, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Color(0xFF334155)))),
           const SizedBox(width: 4),
-          SizedBox(width: 100, child: TextField(controller: sCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
+          SizedBox(width: 108, child: TextField(controller: sCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
           const SizedBox(width: 4),
-          SizedBox(width: 100, child: TextField(controller: vCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
+          SizedBox(width: 108, child: TextField(controller: vCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
           const SizedBox(width: 4),
-          SizedBox(width: 100, child: TextField(controller: tCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
-          const SizedBox(width: 8),
+          SizedBox(width: 108, child: TextField(controller: tCtrl, readOnly: readOnly, decoration: InputDecoration(isDense: true, filled: readOnly, fillColor: readOnly ? const Color(0xFFF1F5F9) : Colors.white, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6)))),
+          const SizedBox(width: 6),
           if (dCtrl != null) ...[
             SizedBox(width: 155, child: TextField(controller: dCtrl, decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6), hintText: '날짜', suffixIcon: Icon(Icons.calendar_today, size: 11)))),
           ] else ...[
             const SizedBox(width: 159),
           ],
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           if (confirmVal != null && onConfirm != null) ...[
             SizedBox(
               width: 32,
@@ -552,7 +494,7 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       insetPadding: const EdgeInsets.all(24),
       child: Container(
-        width: 760, // ✅ 가로 크기 축소
+        width: 780,
         height: 760,
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -640,7 +582,7 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Container(
-                        width: 700,
+                        width: 720,
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF8FAFC),
@@ -656,14 +598,14 @@ class _ContractInfoDialogState extends State<ContractInfoDialog> {
                                 children: [
                                   SizedBox(width: 85, child: Text('구분', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey))),
                                   const SizedBox(width: 4),
-                                  SizedBox(width: 100, child: Text('공급가액', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                                  SizedBox(width: 108, child: Text('공급가액', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
                                   const SizedBox(width: 4),
-                                  SizedBox(width: 100, child: Text('부가세', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                                  SizedBox(width: 108, child: Text('부가세', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
                                   const SizedBox(width: 4),
-                                  SizedBox(width: 100, child: Text('합계', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
-                                  const SizedBox(width: 8),
-                                  SizedBox(width: 145, child: Text('납부예정일', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
-                                  const SizedBox(width: 8),
+                                  SizedBox(width: 108, child: Text('합계', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                                  const SizedBox(width: 6),
+                                  SizedBox(width: 155, child: Text('납부예정일', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
+                                  const SizedBox(width: 6),
                                   SizedBox(width: 32, child: Text('수납확인', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.grey), textAlign: TextAlign.center)),
                                 ],
                               ),
