@@ -1350,9 +1350,19 @@ class _WebTopBar extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           Center(
-            child: Text(
-              title,
-              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  '버전 0.1',
+                  style: TextStyle(color: Colors.white70, fontSize: 11),
+                ),
+              ],
             ),
           ),
           Positioned(
