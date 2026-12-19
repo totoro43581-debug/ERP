@@ -31,6 +31,9 @@ extension _Draft on _ReceptionRegisterScreenWebState {
         'date': _reservationDate?.toIso8601String(),
         'hour': _reservationHour,
         'minute': _reservationMinute,
+        'contact': _contact,
+        'callback': _callback?.toIso8601String(),
+        'projectUserEdited': _projectUserEdited,
       });
     } catch (_) {
       _draftNotice = '이 브라우저에서는 임시저장이 제한됩니다.';
@@ -63,8 +66,11 @@ extension _Draft on _ReceptionRegisterScreenWebState {
           _constructRange = DateTimeRange(start: date('start')!, end: date('end')!);
         _moveInDate = date('move');
         _reservationDate = date('date');
-        _reservationHour = d['hour'];
-        _reservationMinute = d['minute'];
+        _reservationHour = d['hour'] as int? ?? 14;
+        _reservationMinute = d['minute'] as int? ?? 30;
+        _contact = d['contact'] as String? ?? '신규접수';
+        _callback = date('callback');
+        _projectUserEdited = d['projectUserEdited'] as bool? ?? _project.text.trim().isNotEmpty;
         _draftNotice = '이 탭에서 작성하던 접수를 복구했습니다. 접수취소를 누르면 삭제됩니다.';
       }
       _draftReady = true;
