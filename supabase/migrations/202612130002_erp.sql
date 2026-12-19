@@ -119,8 +119,15 @@ begin
      values(k,p,i,d||jsonb_build_object('id',i),auth.uid())
      on conflict(category,parent_id,record_id) do update set payload=public.hoho_records.payload||excluded.payload;
    elsif op='update' then
-    update public.hoho_records set payload=payload||(d-'id') where category=k and parent_id=p and record_id=i;
-    if not found then raise exception 'missing record'; end if;
+    update public.hoho_records set payload=payload||(d-'id')
+    where category=k and parent_id=p and record_id=i
+      and (k<>'receptions' or not (a ? 'expectedPayload') or payload=a->'expectedPayload');
+    if not found then
+      if k='receptions' and a ? 'expectedPayload' then
+        raise exception 'RECEPTION_CONFLICT';
+      end if;
+      raise exception 'missing record';
+    end if;
    elsif op='delete' and actor in ('최고관리자','부관리자') then
     delete from public.hoho_records where category=k and parent_id=p and record_id=i and payload->'isDeleted'='true'::jsonb;
     if not found then raise exception '휴지통에서만 삭제할 수 있습니다'; end if;
