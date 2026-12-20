@@ -236,9 +236,10 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
             const Center(child: Text('표시할 접수 데이터가 없습니다.'))
           else
             ReceptionGrid(
+                strongHeader: true,
                 customCell: (key, entry) => key == '연락상태'
                     ? _contactCell(entry.data)
-                    : Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(entry.values[key] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Colors.black))),
+                    : Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(entry.values[key] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xff202826)))),
                 onSort: (key, asc) => _change(() {
                       _sort = key;
                       _ascending = asc;
