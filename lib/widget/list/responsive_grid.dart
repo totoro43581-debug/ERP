@@ -12,6 +12,7 @@ class ResponsiveGrid extends StatefulWidget {
   final double actionWidth;
   final Widget Function(String)? actions;
   final bool selectable;
+  final bool strongHeader;
 
   final List<GridEntry> entries;
   final Set<String> selected;
@@ -28,6 +29,7 @@ class ResponsiveGrid extends StatefulWidget {
       this.actionWidth = 72,
       this.actions,
       this.selectable = true,
+      this.strongHeader = false,
       required this.entries,
       required this.selected,
       required this.onSelect,
@@ -111,13 +113,13 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
             height: item == null ? 36 : 40,
             decoration: BoxDecoration(
                 color: item == null
-                    ? const Color(0xffeaf0ee)
+                    ? (widget.strongHeader ? const Color(0xff285b51) : const Color(0xffeaf0ee))
                     : expanded || checked
                         ? const Color(0xffeaf0ee)
                         : assigned
                             ? Colors.white
                             : const Color(0xfff5f8f7),
-                border: const Border(bottom: BorderSide(color: Color(0xffdde5e3)))),
+                border: Border(bottom: BorderSide(color: widget.strongHeader ? const Color(0xffb9cdc6) : const Color(0xffdde5e3)))),
             child: Row(children: [
               if (hasHidden)
                 SizedBox(
@@ -175,9 +177,9 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 textAlign: TextAlign.left,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                     fontSize: 13,
-                                                    color: Color(0xff202826),
+                                                    color: widget.strongHeader ? Colors.white : const Color(0xff202826),
                                                     fontWeight: FontWeight.w600),
                                               ),
                                             ),
@@ -185,6 +187,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                               Icon(
                                                 _sortAscending ? Icons.arrow_drop_up : Icons.arrow_drop_down,
                                                 size: 16,
+                                                color: widget.strongHeader ? Colors.white : null,
                                               ),
                                           ],
                                         ),
@@ -207,7 +210,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                     width: widget.actionWidth,
                     child: Center(
                         child: item == null
-                            ? const Text('관리')
+                            ? Text('관리', style: TextStyle(color: widget.strongHeader ? Colors.white : null))
                             : widget.actions?.call(item.id) ??
                                 WebCommonButton.pill(
                                     text: '수정',
