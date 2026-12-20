@@ -17,11 +17,12 @@ class _MiniBoxButton extends StatelessWidget {
       onTap: enabled ? onTap : null,
       child: Container(
         height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        width: 106,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          color: enabled ? Colors.white : const Color(0xFFDCEEFF),
+          color: enabled ? Colors.white : const Color(0xFFB9CDC6),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: const Color(0xFFDCEEFF), width: 1),
+          border: Border.all(color: const Color(0xFFB9CDC6), width: 1),
         ),
         alignment: Alignment.center,
         child: Row(
