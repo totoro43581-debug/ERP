@@ -36,6 +36,7 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
   static const String kCollection = 'estimates';
 
   final Set<String> _selectedDocs = {};
+  late final _stream = ErpStore.instance.collection(kCollection).snapshots(includeMetadataChanges: true);
 
   int _limit = 25;
   String _query = '';
@@ -99,6 +100,7 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
   Widget build(BuildContext context) {
     return WebListScaffold(
       fitColumns: true,
+      compactToolbar: true,
       limit: _limit,
       onLimitChanged: (v) => setState(() => _limit = v),
       searchHint: '검색',
