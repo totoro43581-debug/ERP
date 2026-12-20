@@ -69,6 +69,10 @@ extension _LoadReception on _ReceptionRegisterScreenWebState {
         _reservationMinute = rdt.minute;
       }
 
+      _statusReason = (d['statusReason'] ?? '').toString();
+      if (_contact == '연락대기') _contact = '신규접수';
+      _setProgress(_statusLabel);
+
       // ===== 담당자 id =====
       _managerId = d['managerId']?.toString();
       _siteMainId = d['siteMainId']?.toString();
