@@ -65,6 +65,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     _saveWorkingState();
   }
   bool _workingReady = false;
+  SharedPreferences? _workingPrefs;
 
   static const List<String> _menuItems = [
     '접수',
@@ -134,21 +135,23 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     if (!_workingReady || Supabase.instance.client.auth.currentUser == null) return;
     final key = _workingKey;
     final values = <String>[
-      '$_selectedIndex', '$_isCustomerDashboard', _receptionSubScreen,
+      '$_selectedIndex', '${_selectedIndex == 0 && _isCustomerDashboard}', _receptionSubScreen,
       _selectedReceptionId ?? '', _consultationSubScreen, _selectedConsultationId ?? '',
       _projectSubScreen, _selectedProjectId ?? '', _estimateSubScreen,
       _selectedEstimateId ?? '', _managementSubScreen, _scheduleSubScreen,
       _selectedScheduleReceptionData?['id']?.toString() ?? '',
     ];
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(key, values);
-    } catch (_) {}
+      final prefs = _workingPrefs ??= await SharedPreferences.getInstance();
+      final saved = await prefs.setStringList(key, values);
+      if (!saved) debugPrint('ERP working screen save failed');
+    } catch (e) { debugPrint('ERP working screen save failed: $e'); }
   }
 
   Future<void> _loadWorkingState() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = _workingPrefs ??= await SharedPreferences.getInstance();
+      await prefs.reload();
       final v = prefs.getStringList(_workingKey);
       if (v == null || v.length != 13) return;
       final index = int.tryParse(v[0]) ?? 0;
@@ -167,7 +170,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
       if (!mounted) return;
       setState(() {
         _selectedIndex = index;
-        _isCustomerDashboard = v[1] == 'true';
+        _isCustomerDashboard = index == 0 && v[1] == 'true' && v[2] == 'list';
         _selectedReceptionData = rec;
         _selectedReceptionId = rec?['id']?.toString();
         _receptionSubScreen = v[2] == 'register' ? 'register' :
@@ -183,7 +186,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         _selectedScheduleReceptionData = schedule;
         _scheduleSubScreen = schedule != null && v[11] == 'detail' ? 'detail' : 'calendar';
       });
-    } catch (_) {} finally {
+    } catch (e) { debugPrint('ERP working screen restore failed: $e'); } finally {
       if (mounted) setState(() => _workingReady = true);
     }
   }
