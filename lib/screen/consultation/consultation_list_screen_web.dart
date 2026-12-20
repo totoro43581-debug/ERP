@@ -34,15 +34,23 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
   final Set<String> _selectedDocs = {};
 
   // WebListScaffold에서 내려오는 limit / 검색어
-  int _limit = 25;
-  String _query = '';
+  static int _limit = 25;
+  static String _query = '';
+  static int _page = 0;
+  static String _sort = '접수일자';
+  static bool _ascending = false;
+  static int _statusFilter = 0;
+  late final _stream = ErpStore.instance.collection(kCollection).snapshots(includeMetadataChanges: true);
+  void _change(VoidCallback change) => setState(() { change(); _page = 0; _selectedDocs.clear(); });
 
   // ✅ 수정9차: 상담 필터 UI 복구(주거/상업 + 기간)
-  int _spaceGroupIndex = 0; // 전체/주거/상업 (UI만, 기능은 추후 연결 가능)
-  int _areaGroupIndex = 0;  // 전체/시지·경산/월성/수성못/침산
-  int _datePresetIndex = 0; // 전체/오늘/7일/30일/이번달/직접입력 (UI만)
-  DateTime? _fromDate;
-  DateTime? _toDate;
+  static int _spaceGroupIndex = 0; // 전체/주거/상업 (UI만, 기능은 추후 연결 가능)
+  static int _areaGroupIndex = 0;  // 전체/시지·경산/월성/수성못/침산
+  static int _datePresetIndex = 0; // 전체/오늘/7일/30일/이번달/직접입력 (UI만)
+  static DateTime? _fromDate;
+  static DateTime? _toDate;
+  static DateTime? _appliedFrom;
+  static DateTime? _appliedTo;
 
   String _s(dynamic v) => (v ?? '').toString();
 
@@ -71,6 +79,28 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
       }
     }
 
+    final status = _s(data['status']);
+    final held = status == 'hold' || data['contactState'] == '보류';
+    final cancelled = status == 'cancel' || data['contactState'] == '취소';
+    if (_statusFilter == 1 && (held || cancelled)) return false;
+    if (_statusFilter == 2 && !held) return false;
+    if (_statusFilter == 3 && !cancelled) return false;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime? from, to;
+    if (_datePresetIndex >= 1 && _datePresetIndex <= 3) {
+      from = today.subtract(Duration(days: [0, 0, 6, 29][_datePresetIndex]));
+      to = today;
+    } else if (_datePresetIndex == 4) {
+      from = DateTime(today.year, today.month);
+      to = DateTime(today.year, today.month + 1, 0);
+    } else if (_datePresetIndex == 5) {
+      from = _appliedFrom;
+      to = _appliedTo;
+    }
+    final created = WebListUtils.pickCreatedAt(data).toLocal();
+    if (from != null && created.isBefore(from)) return false;
+    if (to != null && !created.isBefore(DateTime(to.year, to.month, to.day + 1))) return false;
     return true;
   }
 
@@ -130,33 +160,36 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
         ListFilterGroup(
           labels: const ['전체', '주거', '상업'],
           selectedIndex: _spaceGroupIndex,
-          onChanged: (i) => setState(() => _spaceGroupIndex = i),
+          onChanged: (i) => _change(() => _spaceGroupIndex = i),
         ),
         ListFilterGroup(
           labels: const ['전체', '시지·경산', '월성', '수성못', '침산'],
           selectedIndex: _areaGroupIndex,
-          onChanged: (i) => setState(() => _areaGroupIndex = i),
+          onChanged: (i) => _change(() => _areaGroupIndex = i),
         ),
         ListFilterGroup(
           labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
           selectedIndex: _datePresetIndex,
           onChanged: (i) {
-            setState(() {
+            _change(() {
               _datePresetIndex = i;
               if (i != 5) {
                 _fromDate = null;
                 _toDate = null;
+                _appliedFrom = null;
+                _appliedTo = null;
               }
             });
           },
         ),
+        ListFilterGroup(labels: const ['전체상태', '진행', '보류', '취소'], selectedIndex: _statusFilter, onChanged: (i) => _change(() => _statusFilter = i)),
         if (_datePresetIndex == 5) ...[
           _MiniBoxButton(
             text: _fmtDate(_fromDate),
             enabled: true,
             onTap: () async {
               final d = await _pickDate(context, _fromDate);
-              if (d != null) setState(() => _fromDate = d);
+              if (d != null && mounted) setState(() => _fromDate = d);
             },
           ),
           _MiniBoxButton(
@@ -169,7 +202,13 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
           ),
           WebCommonButton.pill(
             text: '조회',
-            onPressed: () {},
+            onPressed: () {
+              if (_fromDate == null || _toDate == null || _fromDate!.isAfter(_toDate!)) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('시작일과 종료일을 올바르게 선택하세요.')));
+                return;
+              }
+              _change(() { _appliedFrom = _fromDate; _appliedTo = _toDate; });
+            },
             type: WebButtonType.neutral,
             minWidth: 56,
             height: 28,
@@ -207,9 +246,9 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
 
       // 상단 공통 프레임(갯수/검색/삭제버튼)
       limit: _limit,
-      onLimitChanged: (v) => setState(() => _limit = v),
+      onLimitChanged: (v) => _change(() => _limit = v),
       searchHint: '검색',
-      onSearchChanged: (v) => setState(() => _query = v),
+      onSearchChanged: (v) => _change(() => _query = v),
 
       // ✅ 선택 없으면 삭제 비활성
       onDeleteTap: _selectedDocs.isEmpty ? null : _deleteSelectedDocs,
@@ -223,9 +262,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
 
       childTable: StreamBuilder<QuerySnapshot>(
         // ✅ 수정5차: 서버 limit 제거(배정건이 뒤에 있어도 항상 잡히게)
-        stream: ErpStore.instance
-            .collection(kCollection)
-            .snapshots(includeMetadataChanges: true),
+        stream: _stream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(child: Text('오류 발생: ${snapshot.error}'));
@@ -261,14 +298,26 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
           final total = assignedAll.length;
 
           // ✅ 수정5차: 화면 표시용 limit 적용(클라)
-          final assigned = assignedAll.take(_limit).toList();
+          final entries = List.generate(total, (i) => receptionEntry(assignedAll[i].id, assignedAll[i].data() as Map<String, dynamic>, total - i));
+          entries.sort((a, b) {
+            final x = a.values[_sort] ?? '';
+            final y = b.values[_sort] ?? '';
+            final cmp = ['번호', '평수'].contains(_sort)
+                ? (double.tryParse(x) ?? 0).compareTo(double.tryParse(y) ?? 0)
+                : x.compareTo(y);
+            return cmp == 0 ? a.id.compareTo(b.id) : (_ascending ? cmp : -cmp);
+          });
+          final pages = total == 0 ? 1 : (total / _limit).ceil();
+          final page = _page.clamp(0, pages - 1).toInt();
+          final assigned = entries.skip(page * _limit).take(_limit).toList();
 
           if (assigned.isEmpty) {
             return const Center(child: Text('표시할 상담(배정) 데이터가 없습니다.'));
           }
 
           // ✅ 수정9차: 테이블 minWidth=2000 강제 제거
-          return ReceptionGrid(
+          return Column(children: [ReceptionGrid(
+              onSort: (key, asc) => _change(() { _sort = key; _ascending = asc; }),
               selected: _selectedDocs,
               onSelect: _toggleSelection,
               onEdit: widget.onEditTap,
@@ -301,10 +350,13 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
                 '연락처',
                 '상담/계약',
               ],
-              entries: List.generate(
-                  assigned.length,
-                  (i) => receptionEntry(assigned[i].id,
-                      assigned[i].data() as Map<String, dynamic>, total - i)));
+              entries: assigned),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                IconButton(onPressed: page > 0 ? () => setState(() { _page = page - 1; _selectedDocs.clear(); }) : null, icon: const Icon(Icons.chevron_left)),
+                Text('${page + 1} / $pages · $total건'),
+                IconButton(onPressed: page + 1 < pages ? () => setState(() { _page = page + 1; _selectedDocs.clear(); }) : null, icon: const Icon(Icons.chevron_right)),
+              ]),
+            ]);
         },
       ),
     );
@@ -333,9 +385,9 @@ class _MiniBoxButton extends StatelessWidget {
         height: 28,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: enabled ? Colors.white : const Color(0xFFDCEEFF),
+          color: enabled ? Colors.white : const Color(0xFFDDE5E3),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: const Color(0xFFDCEEFF), width: 1),
+          border: Border.all(color: const Color(0xFFDDE5E3), width: 1),
         ),
         alignment: Alignment.center,
         child: Row(
