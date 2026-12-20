@@ -18,6 +18,7 @@ class WebCommonButton extends StatelessWidget {
   final WebButtonType type;
 
   final double height;
+  final double radius;
   final double minWidth;
   final EdgeInsets padding;
 
@@ -27,6 +28,7 @@ class WebCommonButton extends StatelessWidget {
     required this.onPressed,
     this.type = WebButtonType.neutral,
     this.height = 28,
+    this.radius = 999,
     this.minWidth = 70,
     this.padding = const EdgeInsets.symmetric(horizontal: 10),
   });
@@ -38,6 +40,7 @@ class WebCommonButton extends StatelessWidget {
     required VoidCallback? onPressed,
     WebButtonType type = WebButtonType.neutral,
     double height = 28,
+    double radius = 999,
     double minWidth = 70,
     EdgeInsets padding = const EdgeInsets.symmetric(horizontal: 10),
   }) {
@@ -47,6 +50,7 @@ class WebCommonButton extends StatelessWidget {
       onPressed: onPressed,
       type: type,
       height: height,
+      radius: radius,
       minWidth: minWidth,
       padding: padding,
     );
@@ -97,11 +101,12 @@ class WebCommonButton extends StatelessWidget {
           onPressed: onPressed,
           style: ElevatedButton.styleFrom(
             elevation: 0,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             backgroundColor: bg,
             foregroundColor: fg,
             padding: padding,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(radius),
               side: BorderSide(color: border, width: 1),
             ),
             textStyle: const TextStyle(
