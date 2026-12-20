@@ -138,7 +138,7 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
       builder: (ctx) => SimpleDialog(
         title: Text('${row['customerName'] ?? ''} 연락 상태 변경'),
         children: [
-          for (final state in ['신규접수', '연락대기', '부재중', '재연락예정', '상담예약', '상담전환', '보류', '취소'])
+          for (final state in ['신규접수', '부재중', '재연락예정', '상담예약', '보류', '취소'])
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, state),
               child: Text(state == before ? '$state (현재)' : state),
@@ -148,9 +148,9 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
     );
     if (!mounted || selected == null || selected == before) return;
     // Complex status changes retain the existing full-form validation.
-    if (!['신규접수', '연락대기', '부재중', '재연락예정'].contains(selected) ||
+    if (!['신규접수', '부재중', '재연락예정'].contains(selected) ||
         ['상담전환', '보류', '취소'].contains(before) ||
-        !['new', 'consult'].contains(row['status'] ?? 'new')) {
+        (row['status'] ?? 'new') != 'new') {
       widget.onEditTap?.call(id);
       return;
     }
