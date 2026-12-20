@@ -41,7 +41,6 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
   int _page = 0;
   String _sort = '접수일자';
   bool _ascending = false;
-  int _statusFilter = 0;
   late final _stream = ErpStore.instance.collection(kCollection).snapshots(includeMetadataChanges: true);
   bool _ready = false;
   String get _prefsKey => 'consultation_list_${Supabase.instance.client.auth.currentUser?.id ?? ''}';
@@ -64,7 +63,6 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
         _spaceGroupIndex = (int.tryParse(v[5]) ?? 0).clamp(0,2).toInt();
         _areaGroupIndex = (int.tryParse(v[6]) ?? 0).clamp(0,5).toInt();
         _datePresetIndex = (int.tryParse(v[7]) ?? 0).clamp(0,5).toInt();
-        _statusFilter = (int.tryParse(v[8]) ?? 0).clamp(0,3).toInt();
         _fromDate = _appliedFrom = DateTime.tryParse(v[9]);
         _toDate = _appliedTo = DateTime.tryParse(v[10]);
       });
@@ -76,7 +74,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
     if (!_ready || Supabase.instance.client.auth.currentUser == null) return;
     final key = _prefsKey;
     final values = [_query, '$_limit', '$_page', _sort, '$_ascending',
-      '$_spaceGroupIndex', '$_areaGroupIndex', '$_datePresetIndex', '$_statusFilter',
+      '$_spaceGroupIndex', '$_areaGroupIndex', '$_datePresetIndex', '0',
       _appliedFrom?.toIso8601String() ?? '', _appliedTo?.toIso8601String() ?? '', '1'];
     try {
       final p = await SharedPreferences.getInstance();
@@ -129,12 +127,6 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
       }
     }
 
-    final status = _s(data['status']);
-    final held = status == 'hold' || data['contactState'] == '보류';
-    final cancelled = status == 'cancel' || data['contactState'] == '취소';
-    if (_statusFilter == 1 && (held || cancelled)) return false;
-    if (_statusFilter == 2 && !held) return false;
-    if (_statusFilter == 3 && !cancelled) return false;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     DateTime? from, to;
@@ -235,8 +227,6 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
           },
         ),
         if (_datePresetIndex == 5) _dateFilters(),
-        const SizedBox(height: 18, child: VerticalDivider(width: 5, thickness: 1, color: Color(0xffb9cdc6))),
-        ListFilterGroup(compact: true, labels: const ['전체', '진행', '보류', '취소'], selectedIndex: _statusFilter, onChanged: (i) => _change(() => _statusFilter = i)),
       ],
     );
   }
