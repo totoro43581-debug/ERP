@@ -22,16 +22,19 @@ extension _ListFilters on _EstimateListScreenWebState {
 
   Widget _filters() {
     return Wrap(
-      spacing: 10,
-      runSpacing: 6,
+      spacing: 4,
+      runSpacing: 3,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         ListFilterGroup(
+          compact: true,
           labels: const ['전체', '주거', '상업'],
           selectedIndex: _spaceGroupIndex,
           onChanged: (i) => _updateView(() => _spaceGroupIndex = i),
         ),
+        const SizedBox(height: 18, child: VerticalDivider(width: 5, thickness: 1, color: Color(0xffb9cdc6))),
         ListFilterGroup(
+          compact: true,
           labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
           selectedIndex: _datePresetIndex,
           onChanged: (i) {
@@ -50,7 +53,7 @@ extension _ListFilters on _EstimateListScreenWebState {
             enabled: true,
             onTap: () async {
               final d = await _pickDate(context, _fromDate);
-              if (d != null) _updateView(() => _fromDate = d);
+              if (mounted && d != null) _updateView(() => _fromDate = d);
             },
           ),
           _MiniBoxButton(
@@ -58,7 +61,7 @@ extension _ListFilters on _EstimateListScreenWebState {
             enabled: true,
             onTap: () async {
               final d = await _pickDate(context, _toDate);
-              if (d != null) _updateView(() => _toDate = d);
+              if (mounted && d != null) _updateView(() => _toDate = d);
             },
           ),
           WebCommonButton.pill(
@@ -66,6 +69,7 @@ extension _ListFilters on _EstimateListScreenWebState {
             onPressed: () {},
             type: WebButtonType.neutral,
             minWidth: 56,
+            radius: 5,
             height: 28,
           ),
         ],
