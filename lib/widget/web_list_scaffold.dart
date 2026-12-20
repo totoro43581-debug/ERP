@@ -87,7 +87,7 @@ class _LimitDropdown extends StatelessWidget {
     return Container(
       height: 28,
       width: 75,
-      padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 7),
+      padding: const EdgeInsets.symmetric(horizontal: 7),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
