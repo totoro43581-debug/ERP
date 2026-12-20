@@ -45,7 +45,8 @@ class _ContentState extends State<EstimateContent> {
     return const {'거울','샤워기 수전','세면대','세면대수전','수납장','슬라이드바','악세서리','양변기','욕조','욕조철거','코너선반'}.contains(line.name) ? line.name : null;
   }
 
-  Widget editor(EstimateLine line, List<EstimateLine> list) => EstimateLineEditor(
+  Widget editor(EstimateLine line, List<EstimateLine> list, {VoidCallback? onFolderTap, bool folderOpen = false}) => EstimateLineEditor(
+    onFolderTap: onFolderTap, folderOpen: folderOpen,
     key: ObjectKey(line), line: line, customerMode: widget.customerMode,
     changed: () { setState(() {}); widget.changed(); },
     isAdditional: line.isAdditional,
@@ -68,18 +69,17 @@ class _ContentState extends State<EstimateContent> {
           ? (active.contains(preferred) ? preferred! : active.first)
           : (members.contains(preferred) ? preferred! : members.firstWhere((l) => l.name == name, orElse: () => members.first));
       final top = active.isEmpty ? [representative] : [representative, ...active.where((l) => l != representative)];
-      final show = expanded.contains(id) || query.isNotEmpty;
-      result.add(Container(
-        color: const Color(0xffeaf0ee),
-        child: Row(children: [
-          SizedBox(width: 30, child: IconButton(
-            padding: EdgeInsets.zero,
-            tooltip: show ? '접기' : '펼치기',
-            icon: Icon(show ? Icons.expand_more : Icons.chevron_right, size: 18, color: const Color(0xff285b51)),
-            onPressed: () => setState(() { if (!expanded.add(id)) expanded.remove(id); }),
-          )),
-          Expanded(child: editor(representative, list)),
-        ]),
+      final show = query.isEmpty ? expanded.contains(id) : !expanded.contains('search:$id');
+      if (members.length < 2) {
+        result.add(editor(representative, list));
+        continue;
+      }
+      result.add(editor(representative, list,
+        folderOpen: show,
+        onFolderTap: () => setState(() {
+          final toggle = query.isEmpty ? id : 'search:$id';
+          if (!expanded.add(toggle)) expanded.remove(toggle);
+        }),
       ));
       for (final item in top.where((l) => l != representative)) {
         result.add(Padding(padding: const EdgeInsets.only(left: 30), child: editor(item, list)));
