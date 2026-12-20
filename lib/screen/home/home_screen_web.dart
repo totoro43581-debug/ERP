@@ -59,7 +59,12 @@ class HomeScreenWeb extends StatefulWidget {
 
 class _HomeScreenWebState extends State<HomeScreenWeb> {
   // 분리된 위젯 메서드도 원래 State의 갱신 주기를 사용합니다.
-  void _updateView(VoidCallback change) => setState(change);
+  void _updateView(VoidCallback change) {
+    if (!mounted || !_workingReady) return;
+    setState(change);
+    _saveWorkingState();
+  }
+  bool _workingReady = false;
 
   static const List<String> _menuItems = [
     '접수',
@@ -123,60 +128,64 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     _loadWorkingState();
   }
 
+  String get _workingKey => 'home_working_${Supabase.instance.client.auth.currentUser?.id ?? ''}';
+
   Future<void> _saveWorkingState() async {
+    if (!_workingReady || Supabase.instance.client.auth.currentUser == null) return;
+    final key = _workingKey;
+    final values = <String>[
+      '$_selectedIndex', '$_isCustomerDashboard', _receptionSubScreen,
+      _selectedReceptionId ?? '', _consultationSubScreen, _selectedConsultationId ?? '',
+      _projectSubScreen, _selectedProjectId ?? '', _estimateSubScreen,
+      _selectedEstimateId ?? '', _managementSubScreen, _scheduleSubScreen,
+      _selectedScheduleReceptionData?['id']?.toString() ?? '',
+    ];
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt('home_selectedIndex', _selectedIndex);
-      if (_popupIndex != null) {
-        await prefs.setInt('home_popupIndex', _popupIndex!);
-      } else {
-        await prefs.remove('home_popupIndex');
-      }
-      await prefs.setString('home_projectSubScreen', _projectSubScreen);
-      if (_selectedProjectId != null) {
-        await prefs.setString('home_selectedProjectId', _selectedProjectId!);
-      } else {
-        await prefs.remove('home_selectedProjectId');
-      }
-      await prefs.setString('home_receptionSubScreen', _receptionSubScreen);
-      if (_selectedReceptionId != null) {
-        await prefs.setString('home_selectedReceptionId', _selectedReceptionId!);
-      } else {
-        await prefs.remove('home_selectedReceptionId');
-      }
+      await prefs.setStringList(key, values);
     } catch (_) {}
   }
 
   Future<void> _loadWorkingState() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final idx = prefs.getInt('home_selectedIndex');
-      final pop = prefs.getInt('home_popupIndex');
-      final projSub = prefs.getString('home_projectSubScreen');
-      final projId = prefs.getString('home_selectedProjectId');
-      final recSub = prefs.getString('home_receptionSubScreen');
-      final recId = prefs.getString('home_selectedReceptionId');
-
-      if (idx != null || pop != null || projSub != null || recSub != null) {
-        setState(() {
-          if (idx != null) _selectedIndex = idx;
-          if (pop != null) _popupIndex = pop;
-          if (projSub != null) _projectSubScreen = projSub;
-          if (projId != null) _selectedProjectId = projId;
-          if (recSub != null) _receptionSubScreen = recSub;
-          if (recId != null) _selectedReceptionId = recId;
-        });
-
-        if (projSub == 'detail' && projId != null) {
-          final doc = await ErpStore.instance.collection('receptions').doc(projId).get();
-          if (doc.exists && doc.data() != null) {
-            setState(() {
-              _selectedProjectData = {...doc.data()!, 'id': doc.id};
-            });
-          }
-        }
+      final v = prefs.getStringList(_workingKey);
+      if (v == null || v.length != 13) return;
+      final index = int.tryParse(v[0]) ?? 0;
+      if (index < 0 || index >= _menuItems.length) return;
+      Future<Map<String, dynamic>?> read(String id) async {
+        if (id.isEmpty) return null;
+        final doc = await ErpStore.instance.collection('receptions').doc(id).get();
+        final data = doc.data();
+        if (!doc.exists || data == null || data['isDeleted'] == true) return null;
+        return {...data, 'id': id};
       }
-    } catch (_) {}
+      final rec = index == 0 ? await read(v[3]) : null;
+      final con = index == 1 ? await read(v[5]) : null;
+      final proj = index == 3 ? await read(v[7]) : null;
+      final schedule = index == 4 ? await read(v[12]) : null;
+      if (!mounted) return;
+      setState(() {
+        _selectedIndex = index;
+        _isCustomerDashboard = v[1] == 'true';
+        _selectedReceptionData = rec;
+        _selectedReceptionId = rec?['id']?.toString();
+        _receptionSubScreen = v[2] == 'register' ? 'register' :
+            rec != null && ['detail','edit','timeline'].contains(v[2]) ? v[2] : 'list';
+        _selectedConsultationData = con;
+        _selectedConsultationId = con?['id']?.toString();
+        _consultationSubScreen = con != null && ['detail','edit'].contains(v[4]) ? v[4] : 'list';
+        _selectedProjectData = proj;
+        _selectedProjectId = proj?['id']?.toString();
+        _projectSubScreen = proj != null && ['detail','edit'].contains(v[6]) ? v[6] : 'list';
+        _estimateSubScreen = 'list';
+        _managementSubScreen = ['dashboard','vendors','users','recycleBin'].contains(v[10]) ? v[10] : 'dashboard';
+        _selectedScheduleReceptionData = schedule;
+        _scheduleSubScreen = schedule != null && v[11] == 'detail' ? 'detail' : 'calendar';
+      });
+    } catch (_) {} finally {
+      if (mounted) setState(() => _workingReady = true);
+    }
   }
 
   Future<void> _loadUserName() async {
@@ -225,6 +234,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_workingReady) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return BackspaceRegion(onBack: _back, confirm: _editing, child: _frame());
   }
 
