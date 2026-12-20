@@ -69,24 +69,21 @@ class _ContentState extends State<EstimateContent> {
           : (members.contains(preferred) ? preferred! : members.firstWhere((l) => l.name == name, orElse: () => members.first));
       final top = active.isEmpty ? [representative] : [representative, ...active.where((l) => l != representative)];
       final show = expanded.contains(id) || query.isNotEmpty;
-      result.add(Material(
+      result.add(Container(
         color: const Color(0xffeaf0ee),
-        child: InkWell(
-          onTap: () => setState(() { if (!expanded.add(id)) expanded.remove(id); }),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Row(children: [
-              Icon(show ? Icons.expand_more : Icons.chevron_right, size: 18, color: const Color(0xff285b51)),
-              const SizedBox(width: 4),
-              const Icon(Icons.folder_outlined, size: 16, color: Color(0xff285b51)),
-              const SizedBox(width: 6),
-              Expanded(child: Text('$name  ·  ${active.length}개 선택', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xff285b51)))),
-              Text(won(members.fold<int>(0, (sum, l) => sum + l.amount)), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-            ]),
-          ),
-        ),
+        child: Row(children: [
+          SizedBox(width: 30, child: IconButton(
+            padding: EdgeInsets.zero,
+            tooltip: show ? '접기' : '펼치기',
+            icon: Icon(show ? Icons.expand_more : Icons.chevron_right, size: 18, color: const Color(0xff285b51)),
+            onPressed: () => setState(() { if (!expanded.add(id)) expanded.remove(id); }),
+          )),
+          Expanded(child: editor(representative, list)),
+        ]),
       ));
-      for (final item in top) { result.add(editor(item, list)); }
+      for (final item in top.where((l) => l != representative)) {
+        result.add(Padding(padding: const EdgeInsets.only(left: 30), child: editor(item, list)));
+      }
       if (show) {
         for (final item in members.where((l) => !top.contains(l))) {
           result.add(Row(children: [
