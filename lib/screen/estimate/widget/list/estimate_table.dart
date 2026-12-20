@@ -28,8 +28,27 @@ extension _EstimateTable on _EstimateListScreenWebState {
         final filteredAll = visible
             .where((d) => _matchQuery(d.data() as Map<String, dynamic>))
             .toList();
-        final filtered = filteredAll.take(_limit).toList();
-        final total = filteredAll.length;
+        final groups = <String, List<QueryDocumentSnapshot>>{};
+        for (final doc in visible) {
+          final data = doc.data() as Map<String, dynamic>;
+          groups.putIfAbsent(_groupKey(doc.id, data), () => []).add(doc);
+        }
+        final matchingKeys = filteredAll.map((doc) =>
+            _groupKey(doc.id, doc.data() as Map<String, dynamic>)).toSet();
+        final shownGroups = groups.entries.where((g) => matchingKeys.contains(g.key)).toList();
+        final total = shownGroups.length;
+        final filtered = shownGroups.take(_limit).map((g) {
+          g.value.sort((a, b) {
+            final cmp = _revision(b.data() as Map<String, dynamic>)
+                .compareTo(_revision(a.data() as Map<String, dynamic>));
+            if (cmp != 0) return cmp;
+            final date = WebListUtils.pickCreatedAt(b.data() as Map<String, dynamic>)
+                .compareTo(WebListUtils.pickCreatedAt(a.data() as Map<String, dynamic>));
+            return date == 0 ? a.id.compareTo(b.id) : date;
+          });
+          return g.value.firstWhere((d) => d.id == _selectedRevisions[g.key],
+              orElse: () => g.value.first);
+        }).toList();
 
         if (filtered.isEmpty) {
           return const Center(child: Text('표시할 견적 데이터가 없습니다.'));
@@ -39,9 +58,36 @@ extension _EstimateTable on _EstimateListScreenWebState {
             strongHeader: true,
             onDetail: null,
             onEdit: (id) => widget.onEditTap?.call(id),
-            selected: _selectedDocs,
+            selected: _selectedDocs.intersection(filtered.map((d) => d.id).toSet()),
             onSelect: _toggleSelection,
             customCell: (key, entry) {
+              if (key == '차수') {
+                final group = _groupKey(entry.id, entry.data);
+                final versions = groups[group]!;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: entry.id,
+                      isDense: true,
+                      isExpanded: true,
+                      style: const TextStyle(fontSize: 12, color: Color(0xff202826)),
+                      items: versions.map((d) => DropdownMenuItem<String>(
+                        value: d.id,
+                        child: Text('${_revision(d.data() as Map<String, dynamic>)}차',
+                            overflow: TextOverflow.ellipsis),
+                      )).toList(),
+                      onChanged: versions.length < 2 ? null : (id) {
+                        if (id == null) return;
+                        _updateView(() {
+                          _selectedDocs.removeAll(versions.map((d) => d.id));
+                          _selectedRevisions[group] = id;
+                        });
+                      },
+                    ),
+                  ),
+                );
+              }
               if (key == '견적서') {
                 return Row(
                   mainAxisSize: MainAxisSize.min,
@@ -81,6 +127,7 @@ extension _EstimateTable on _EstimateListScreenWebState {
               '번호': 32,
               '고객명': 84,
               '연락처': 132,
+              '차수': 72,
               '견적서': 148,
               '주소': 192,
               '견적금액': 144,
@@ -92,6 +139,7 @@ extension _EstimateTable on _EstimateListScreenWebState {
             },
             priority: const [
               '고객명',
+              '차수',
               '주소',
               '견적서',
               '연락처',
@@ -107,7 +155,7 @@ extension _EstimateTable on _EstimateListScreenWebState {
             actions: (id) {
               final doc = filtered.where((d) => d.id == id).isNotEmpty
                   ? filtered.firstWhere((d) => d.id == id)
-                  : (filtered.isNotEmpty ? filtered.first : null);
+                  : null;
               final data = doc != null ? (doc.data() as Map<String, dynamic>) : <String, dynamic>{};
               return Row(mainAxisSize: MainAxisSize.min, children: [
                 WebCommonButton.pill(
@@ -165,6 +213,7 @@ extension _EstimateTable on _EstimateListScreenWebState {
                   '번호': (total - i).toString(),
                   '고객명': customerName,
                   '연락처': phone,
+                  '차수': '${_revision(data)}차',
                   '견적서': estimateTitle.isEmpty ? '인테리어 견적서' : estimateTitle,
                   '주소': address,
                   '견적금액': won((data['estimateTotal'] as num?)?.toInt() ?? 0),
