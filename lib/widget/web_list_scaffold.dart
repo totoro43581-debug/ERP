@@ -8,6 +8,7 @@ class WebListScaffold extends StatelessWidget {
   final ValueChanged<int> onLimitChanged;
 
   final String searchHint;
+  final String? searchValue;
   final ValueChanged<String> onSearchChanged;
 
   final VoidCallback? onDeleteTap;
@@ -30,6 +31,7 @@ class WebListScaffold extends StatelessWidget {
     required this.limit,
     required this.onLimitChanged,
     required this.searchHint,
+    this.searchValue,
     required this.onSearchChanged,
     this.onDeleteTap,
     this.showDeleteButton = true,
