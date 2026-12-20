@@ -43,6 +43,9 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
   bool _ascending = false;
   late final _stream = ErpStore.instance.collection(kCollection).snapshots(includeMetadataChanges: true);
   bool _ready = false;
+  bool _deleting = false;
+  QuerySnapshot? _cachedSnapshot;
+  List<ReceptionEntry>? _cachedEntries;
   String get _prefsKey => 'consultation_list_${Supabase.instance.client.auth.currentUser?.id ?? ''}';
   @override
   void initState() {
@@ -52,13 +55,14 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
   Future<void> _restoreFilters() async {
     try {
       final p = await SharedPreferences.getInstance();
+      await p.reload();
       final v = p.getStringList(_prefsKey);
       if (!mounted || v == null || v.length != 12) return;
       setState(() {
         _query = v[0];
         _limit = [10,25,50,100].contains(int.tryParse(v[1])) ? int.parse(v[1]) : 25;
         _page = (int.tryParse(v[2]) ?? 0).clamp(0, 100000).toInt();
-        _sort = v[3];
+        _sort = const ['번호','공실여부','상담예약일','상담방법','접수일자','접수유형','프로젝트명','동/호수','평수','고객명','연락처','상담/계약'].contains(v[3]) ? v[3] : '접수일자';
         _ascending = v[4] == 'true';
         _spaceGroupIndex = (int.tryParse(v[5]) ?? 0).clamp(0,2).toInt();
         _areaGroupIndex = (int.tryParse(v[6]) ?? 0).clamp(0,5).toInt();
@@ -66,7 +70,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
         _fromDate = _appliedFrom = DateTime.tryParse(v[9]);
         _toDate = _appliedTo = DateTime.tryParse(v[10]);
       });
-    } catch (_) {} finally {
+    } catch (e) { debugPrint('Consultation filter restore failed: $e'); } finally {
       if (mounted) setState(() => _ready = true);
     }
   }
@@ -79,10 +83,10 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
     try {
       final p = await SharedPreferences.getInstance();
       await p.setStringList(key, values);
-    } catch (_) {}
+    } catch (e) { debugPrint('Consultation filter save failed: $e'); }
   }
   void _change(VoidCallback change) {
-    setState(() { change(); _page = 0; _selectedDocs.clear(); });
+    setState(() { change(); _cachedEntries = null; _page = 0; _selectedDocs.clear(); });
     _saveFilters();
   }
   void _goPage(int page) {
@@ -165,6 +169,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
   }
 
   void _toggleSelection(String docId, bool selected) {
+    if (_deleting) return;
     setState(() {
       if (selected) {
         _selectedDocs.add(docId);
@@ -178,13 +183,42 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
   // ✅ 수정5차: 실삭제 금지 → 소프트삭제로 통일(접수와 동일)
   // ============================================================
   Future<void> _deleteSelectedDocs() async {
-    for (final docId in _selectedDocs) {
-      await SoftDeleteService.softDelete(
-        collection: kCollection,
-        docId: docId,
+    if (_deleting || _selectedDocs.isEmpty) return;
+    final ids = _selectedDocs.toList();
+    setState(() => _deleting = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('고객 삭제 확인'),
+          content: Text('${ids.length}건을 휴지통으로 이동하시겠습니까? 접수 리스트에서도 삭제됩니다.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('취소')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('삭제')),
+          ],
+        ),
       );
+      if (!mounted || confirmed != true) return;
+      final failed = <String>{};
+      for (final id in ids) {
+        try {
+          await SoftDeleteService.softDelete(collection: kCollection, docId: id);
+        } catch (e) {
+          failed.add(id);
+          debugPrint('Consultation delete failed: $e');
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _selectedDocs.removeAll(ids.where((id) => !failed.contains(id)));
+        _cachedEntries = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('삭제 ${ids.length - failed.length}건 완료, 실패 ${failed.length}건'),
+      ));
+    } finally {
+      if (mounted) setState(() => _deleting = false);
     }
-    if (mounted) setState(() => _selectedDocs.clear());
   }
 
   bool _notDeleted(Map<String, dynamic> data) {
@@ -303,7 +337,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
       onSearchChanged: (v) => _change(() => _query = v),
 
       // ✅ 선택 없으면 삭제 비활성
-      onDeleteTap: _selectedDocs.isEmpty ? null : _deleteSelectedDocs,
+      onDeleteTap: _deleting || _selectedDocs.isEmpty ? null : _deleteSelectedDocs,
 
       // 상담 리스트는 등록 버튼 없음
       showRegisterButton: false,
@@ -324,42 +358,35 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final raw = snapshot.data!.docs.toList();
-
-          // ✅ 수정5차: isDeleted 필터(클라)
-          final visible = raw
-              .where((d) => _notDeleted(d.data() as Map<String, dynamic>) && d.data()['isVendor'] != true)
-              .toList();
-
-          // ✅ 수정5차: createdAt 기준 내림차순 정렬(클라)
-          visible.sort((a, b) {
-            final A =
-                WebListUtils.pickCreatedAt(a.data() as Map<String, dynamic>);
-            final B =
-                WebListUtils.pickCreatedAt(b.data() as Map<String, dynamic>);
-            return B.compareTo(A);
-          });
-
-          // ✅ 상담=배정건만 + 검색
-          final assignedAll = visible
-              // ✅ 수정7차: 배정 판정 공통화
-              .where((d) =>
-                  WebListUtils.isAssigned(d.data() as Map<String, dynamic>))
-              .where((d) => _matchFilters(d.data() as Map<String, dynamic>))
-              .toList();
-
-          final total = assignedAll.length;
-
-          // ✅ 수정5차: 화면 표시용 limit 적용(클라)
-          final entries = List.generate(total, (i) => receptionEntry(assignedAll[i].id, assignedAll[i].data() as Map<String, dynamic>, total - i));
-          entries.sort((a, b) {
-            final x = a.values[_sort] ?? '';
-            final y = b.values[_sort] ?? '';
-            final cmp = ['번호', '평수'].contains(_sort)
-                ? (double.tryParse(x) ?? 0).compareTo(double.tryParse(y) ?? 0)
-                : x.compareTo(y);
-            return cmp == 0 ? a.id.compareTo(b.id) : (_ascending ? cmp : -cmp);
-          });
+          final current = snapshot.data!;
+          if (!identical(_cachedSnapshot, current) || _cachedEntries == null) {
+            final assignedAll = current.docs.where((d) {
+              final data = d.data() as Map<String, dynamic>;
+              return _notDeleted(data) && data['isVendor'] != true &&
+                  WebListUtils.isAssigned(data) && _matchFilters(data);
+            }).toList();
+            assignedAll.sort((a, b) {
+              final cmp = WebListUtils.pickCreatedAt(b.data() as Map<String, dynamic>)
+                  .compareTo(WebListUtils.pickCreatedAt(a.data() as Map<String, dynamic>));
+              return cmp == 0 ? a.id.compareTo(b.id) : cmp;
+            });
+            final entries = List.generate(assignedAll.length, (i) =>
+                receptionEntry(assignedAll[i].id, assignedAll[i].data() as Map<String, dynamic>, assignedAll.length - i));
+            if (_sort != '접수일자' || _ascending) {
+              entries.sort((a, b) {
+                final x = a.values[_sort] ?? '';
+                final y = b.values[_sort] ?? '';
+                final cmp = ['번호', '평수'].contains(_sort)
+                    ? (double.tryParse(x) ?? 0).compareTo(double.tryParse(y) ?? 0)
+                    : x.compareTo(y);
+                return cmp == 0 ? a.id.compareTo(b.id) : (_ascending ? cmp : -cmp);
+              });
+            }
+            _cachedSnapshot = current;
+            _cachedEntries = entries;
+          }
+          final entries = _cachedEntries!;
+          final total = entries.length;
           final pages = total == 0 ? 1 : (total / _limit).ceil();
           final page = _page.clamp(0, pages - 1).toInt();
           final assigned = entries.skip(page * _limit).take(_limit).toList();
@@ -371,6 +398,8 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
           // ✅ 수정9차: 테이블 minWidth=2000 강제 제거
           return Column(children: [ReceptionGrid(
               strongHeader: true,
+              sortKey: _sort,
+              sortAscending: _ascending,
               onSort: (key, asc) => _change(() { _sort = key; _ascending = asc; }),
               selected: _selectedDocs,
               onSelect: _toggleSelection,
