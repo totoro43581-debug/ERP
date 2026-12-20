@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:hoho/widget/calendar/calendar_datetime_picker.dart';
+import 'package:hoho/widget/overlay/overlay_registry.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:hoho/service/reception_queries.dart';
 // lib/screen/reception/reception_list_screen_web.dart
@@ -61,6 +63,7 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
 
   @override
   void dispose() {
+    _callbackPicker.close();
     _timer?.cancel();
     _search?.cancel();
     _events?.cancel();
@@ -117,36 +120,48 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
 
   bool _contactBusy = false;
 
-  Widget _contactCell(ErpData row) => InkWell(
-    onTap: _contactBusy ? null : () => _changeContact(row),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(children: [
-        Expanded(child: Text(contactOf(row), maxLines: 1,
-          overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
-        const Icon(Icons.arrow_drop_down, size: 16),
-      ]),
-    ),
-  );
+  final _callbackPicker = CalendarDateTimePickerPopover();
+  final _contactAnchors = <String, GlobalKey>{};
 
-  Future<void> _changeContact(ErpData row) async {
+  Widget _contactCell(ErpData row) {
+    final id = row['id'].toString();
+    final before = contactOf(row);
+    final callback = DateTime.tryParse('${row['callbackAt'] ?? ''}')?.toLocal();
+    final pending = before == '재연락예정' && callback != null;
+    final minutes = callback?.difference(DateTime.now()).inMinutes ?? 0;
+    final color = pending && minutes <= 0 ? const Color(0xffC24141)
+        : pending && minutes <= 30 ? const Color(0xffB7791F) : const Color(0xff35685F);
+    return PopupMenuButton<String>(
+      key: _contactAnchors.putIfAbsent(id, () => GlobalKey()),
+      enabled: !_contactBusy,
+      tooltip: pending ? '재연락 ${callback!.toString().substring(0,16)}' : '연락 상태 변경',
+      onSelected: (selected) => _changeContact(row, selected),
+      itemBuilder: (_) => [
+        for (final state in ['신규접수', '부재중', '재연락예정', '상담예약', '보류', '취소'])
+          PopupMenuItem(value: state, child: Text(state)),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(children: [
+          Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(before, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12)),
+              if (pending) Text('${callback!.month}/${callback.day} ${callback.hour.toString().padLeft(2,'0')}:${callback.minute.toString().padLeft(2,'0')}',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10, color: color)),
+            ])),
+          const Icon(Icons.arrow_drop_down, size: 16),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _changeContact(ErpData row, String selected, {DateTime? pickedCallback}) async {
     if (_contactBusy) return;
     final id = row['id'].toString();
     final before = contactOf(row);
-    final selected = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text('${row['customerName'] ?? ''} 연락 상태 변경'),
-        children: [
-          for (final state in ['신규접수', '부재중', '재연락예정', '상담예약', '보류', '취소'])
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, state),
-              child: Text(state == before ? '$state (현재)' : state),
-            ),
-        ],
-      ),
-    );
-    if (!mounted || selected == null || selected == before) return;
+    if (selected == before && selected != '재연락예정') return;
     // Complex status changes retain the existing full-form validation.
     if (!['신규접수', '부재중', '재연락예정'].contains(selected) ||
         ['상담전환', '보류', '취소'].contains(before) ||
@@ -154,13 +169,19 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
       widget.onEditTap?.call(id);
       return;
     }
-    DateTime? callback;
-    if (selected == '재연락예정') {
-      final day = await _pickDate(context, DateTime.now());
-      if (!mounted || day == null) return;
-      final time = await showTimePicker(context: context, initialTime: TimeOfDay.now());
-      if (!mounted || time == null) return;
-      callback = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    final callback = pickedCallback;
+    if (selected == '재연락예정' && callback == null) {
+      final anchor = _contactAnchors[id];
+      if (anchor == null || anchor.currentContext == null) return;
+      final initial = DateTime.tryParse('${row['callbackAt'] ?? ''}')?.toLocal();
+      OverlayRegistry.closeAll();
+      _callbackPicker.show(context: context, anchorKey: anchor,
+        initialDate: initial, initialHour: initial?.hour ?? 14,
+        initialMinute: initial?.minute ?? 30, title: '재연락 일시 선택',
+        width: 640, height: 520,
+        onPicked: (day, h, m) => _changeContact(row, selected,
+          pickedCallback: DateTime(day.year, day.month, day.day, h, m)));
+      return;
     }
     if (_contactBusy) return;
     setState(() => _contactBusy = true);
