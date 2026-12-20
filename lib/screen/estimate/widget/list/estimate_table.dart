@@ -2,7 +2,7 @@ part of '../../estimate_list_screen_web.dart';
 
 extension _EstimateTable on _EstimateListScreenWebState {
   Widget _buildTable() {
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<QuerySnapshot<ErpData>>(
       stream: _stream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
