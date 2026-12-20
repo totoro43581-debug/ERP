@@ -28,7 +28,7 @@ class _ListToolbarState extends State<_ListToolbar> {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final c = widget.config;
         final compact = box.maxWidth < 720;
-        final inline = box.maxWidth >= 1160;
+        final inline = box.maxWidth >= (c.compactToolbar ? 1200 : 1160);
         final actions = Row(mainAxisSize: MainAxisSize.min, children: [
           if (c.showDeleteButton) ...[
             WebCommonButton.pill(
@@ -45,7 +45,7 @@ class _ListToolbarState extends State<_ListToolbar> {
         final search = Row(children: [
           Expanded(
               child: SizedBox(
-                  height: 34,
+                  height: c.compactToolbar ? 28 : 34,
                   child: TextField(
                       controller: query,
                       onChanged: c.onSearchChanged,
@@ -55,7 +55,7 @@ class _ListToolbarState extends State<_ListToolbar> {
                           filled: true,
                           fillColor: const Color(0xfff5f8f7),
                           isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                          contentPadding: EdgeInsets.symmetric(vertical: c.compactToolbar ? 5 : 9),
                           prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Colors.black54),
                           prefixIconConstraints: const BoxConstraints(minWidth: 34),
                           enabledBorder: OutlineInputBorder(
@@ -80,17 +80,19 @@ class _ListToolbarState extends State<_ListToolbar> {
           ]
         ]);
         return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            padding: EdgeInsets.symmetric(horizontal: 8, vertical: c.compactToolbar ? 5 : 7),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
                 actions,
                 const SizedBox(width: 8),
-                Expanded(child: inline ? Center(child: c.filters) : const SizedBox.shrink()),
-                if (!compact) SizedBox(width: 284, child: search)
+                Expanded(child: inline ? (c.compactToolbar ? Align(alignment: Alignment.centerLeft, child: c.filters) : Center(child: c.filters)) : const SizedBox.shrink()),
+                if (!compact) SizedBox(width: c.compactToolbar ? 150 : 284, child: search)
               ]),
               if (compact) search,
               if (!inline && (!compact || expanded) && c.filters != null)
-                Padding(padding: const EdgeInsets.only(top: 7), child: c.filters)
+                Padding(padding: const EdgeInsets.only(top: 4), child: c.filters),
+              if (c.secondaryFilters != null && (!compact || expanded))
+                Padding(padding: const EdgeInsets.only(top: 4), child: c.secondaryFilters)
             ]));
       });
 }
