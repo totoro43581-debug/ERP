@@ -28,7 +28,7 @@ extension _EstimateTable on _EstimateListScreenWebState {
         final filteredAll = visible
             .where((d) => _matchQuery(d.data() as Map<String, dynamic>))
             .toList();
-        final groups = <String, List<QueryDocumentSnapshot>>{};
+        final groups = <String, List<RecordSnapshot<ErpData>>>{};
         for (final doc in visible) {
           final data = doc.data() as Map<String, dynamic>;
           groups.putIfAbsent(_groupKey(doc.id, data), () => []).add(doc);
