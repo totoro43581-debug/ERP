@@ -3,9 +3,7 @@ part of '../../estimate_list_screen_web.dart';
 extension _EstimateTable on _EstimateListScreenWebState {
   Widget _buildTable() {
     return StreamBuilder<QuerySnapshot>(
-      stream: ErpStore.instance
-          .collection(_EstimateListScreenWebState.kCollection)
-          .snapshots(includeMetadataChanges: true),
+      stream: _stream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(child: Text('오류 발생: ${snapshot.error}'));
@@ -38,6 +36,7 @@ extension _EstimateTable on _EstimateListScreenWebState {
         }
 
         return ResponsiveGrid(
+            strongHeader: true,
             onDetail: null,
             onEdit: (id) => widget.onEditTap?.call(id),
             selected: _selectedDocs,
@@ -50,9 +49,9 @@ extension _EstimateTable on _EstimateListScreenWebState {
                     InkWell(
                       onTap: () => _openEstimatePreview(entry.id, entry.data, customerMode: true),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xff22c55e),
+                          color: const Color(0xff285b51),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: const Text('고객용', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
@@ -64,7 +63,7 @@ extension _EstimateTable on _EstimateListScreenWebState {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: const Color(0xff0e7490),
+                          color: const Color(0xff56877c),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: const Text('매니저용', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
@@ -75,11 +74,11 @@ extension _EstimateTable on _EstimateListScreenWebState {
               }
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(entry.values[key] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Text(entry.values[key] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xff202826))),
               );
             },
             columnWidths: const {
-              '번호': 52,
+              '번호': 32,
               '고객명': 84,
               '연락처': 132,
               '견적서': 148,
@@ -116,14 +115,14 @@ extension _EstimateTable on _EstimateListScreenWebState {
                     onPressed: () => widget.onContract?.call(id, data),
                     type: WebButtonType.neutral,
                     minWidth: 52,
-                    height: 28),
+                    height: 24, radius: 5),
                 const SizedBox(width: 6),
                 WebCommonButton.pill(
                     text: '수정',
                     onPressed: () => widget.onEditTap?.call(id),
                     type: WebButtonType.edit,
                     minWidth: 52,
-                    height: 28)
+                    height: 24, radius: 5)
               ]);
             },
             entries: List.generate(filtered.length, (i) {
