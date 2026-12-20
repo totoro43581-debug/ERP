@@ -80,6 +80,7 @@ extension _Navigation on _HomeScreenWebState {
     _editFromSchedule = false;
     _updateView(() {
       _selectedIndex = index;
+      _isCustomerDashboard = false;
       _popupIndex = null;
 
       if (index == 0) {
