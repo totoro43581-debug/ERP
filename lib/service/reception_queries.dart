@@ -74,6 +74,20 @@ class ReceptionQueries {
         .toList();
   }
 
+  Future<List<ErpData>> callbackAlerts(String? userId) async {
+    if (userId == null) return [];
+    final now = DateTime.now();
+    final all = await _read('receptions');
+    return all.where((d) {
+      if (contactOf(d) != '재연락예정' ||
+          ['cancel', 'hold', 'done', 'contract', 'construct'].contains(d['status'])) return false;
+      final owner = (d['managerId'] ?? '').toString();
+      if (owner.isNotEmpty ? owner != userId : d['firstCounselorId'] != userId) return false;
+      final at = DateTime.tryParse('${d['callbackAt'] ?? ''}');
+      return at != null && !at.isAfter(now.add(const Duration(minutes: 30)));
+    }).toList();
+  }
+
   Future<ErpData> page(ErpData o) async {
     // Keep the existing RPC for its supported queues. Calculate overdue
     // using the existing cached read path, without requiring a DB migration.
