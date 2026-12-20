@@ -7,6 +7,8 @@ class EstimateLineEditor extends StatefulWidget {
   final bool customerMode;
   final VoidCallback changed, remove;
   final bool isAdditional;
+  final VoidCallback? onFolderTap;
+  final bool folderOpen;
 
   const EstimateLineEditor(
       {super.key,
@@ -14,7 +16,9 @@ class EstimateLineEditor extends StatefulWidget {
       this.customerMode = false,
       required this.changed,
       required this.remove,
-      this.isAdditional = false});
+      this.isAdditional = false,
+      this.onFolderTap,
+      this.folderOpen = false});
 
   @override
   State<EstimateLineEditor> createState() => _LineState();
@@ -151,11 +155,18 @@ class _LineState extends State<EstimateLineEditor> {
         IconButton(
             tooltip: '추가 행 삭제', onPressed: widget.remove, icon: const Icon(Icons.remove_circle_outline)),
       ],
+      if (widget.onFolderTap != null)
+        InkWell(onTap: widget.onFolderTap, child: Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: Icon(widget.folderOpen ? Icons.expand_more : Icons.chevron_right, size: 18, color: const Color(0xff285b51)),
+        )),
       statusToggle,
       Expanded(
         child: custom
             ? input('소분류', line.name, (s) => line.name = s)
-            : Text(
+            : InkWell(
+                onTap: widget.onFolderTap,
+                child: Text(
                 line.name,
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
@@ -163,7 +174,7 @@ class _LineState extends State<EstimateLineEditor> {
                   color:
                       isExc ? Colors.grey : (effectiveAdditional ? const Color(0xFF2563EB) : Colors.black87),
                 ),
-              ),
+              )),
       ),
     ]);
 
@@ -220,7 +231,7 @@ class _LineState extends State<EstimateLineEditor> {
     return Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
         decoration: BoxDecoration(
-            color: isExc ? Colors.grey[100] : (effectiveAdditional ? const Color(0xFFEFF6FF) : null),
+            color: isExc ? Colors.grey[100] : (effectiveAdditional ? const Color(0xFFEFF6FF) : (widget.onFolderTap != null ? const Color(0xffeaf0ee) : null)),
             border: Border(
               bottom: const BorderSide(color: Color(0xffdceeff)),
               left: isExc
