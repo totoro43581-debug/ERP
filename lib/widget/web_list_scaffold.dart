@@ -147,7 +147,8 @@ class ListFilterGroup extends StatelessWidget {
             labels.length,
             (i) => OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                    minimumSize: compact ? const Size(0, 26) : const Size(39, 29),
+                    visualDensity: compact ? VisualDensity.standard : null,
+                    minimumSize: compact ? const Size(0, 28) : const Size(39, 29),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     foregroundColor: compact && isSelected[i] ? Colors.white : Colors.black,
                     padding: const EdgeInsets.symmetric(horizontal: 7),
@@ -156,7 +157,7 @@ class ListFilterGroup extends StatelessWidget {
                         BorderSide(color: compact ? (isSelected[i] ? const Color(0xff285b51) : const Color(0xffb9cdc6)) : (isSelected[i] ? const Color(0xff829994) : const Color(0xffdde5e3))),
                     backgroundColor: compact ? (isSelected[i] ? const Color(0xff285b51) : const Color(0xfff3f6f5)) : (isSelected[i] ? const Color(0xffeaf0ee) : Colors.white)),
                 onPressed: () => onChanged(i),
-                child: Text(labels[i], style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)))));
+                child: Text(labels[i], style: TextStyle(fontSize: compact ? 13 : 12, fontWeight: FontWeight.w500)))));
   }
 }
 
