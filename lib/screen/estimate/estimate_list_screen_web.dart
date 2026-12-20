@@ -36,6 +36,15 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
   static const String kCollection = 'estimates';
 
   final Set<String> _selectedDocs = {};
+  final Map<String, String> _selectedRevisions = {};
+
+  String _groupKey(String id, Map<String, dynamic> data) {
+    final reception = _s(data['receptionId']).trim();
+    return reception.isEmpty ? 'estimate:$id' : 'reception:$reception';
+  }
+
+  int _revision(Map<String, dynamic> data) =>
+      int.tryParse(_s(data['version'] ?? data['revision'])) ?? 1;
   late final _stream = ErpStore.instance.collection(kCollection).snapshots(includeMetadataChanges: true);
 
   int _limit = 25;
