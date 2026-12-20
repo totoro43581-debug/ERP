@@ -72,20 +72,48 @@ extension _ContactFields on _ReceptionRegisterScreenWebState {
         ),
         _divider(),
       ];
+  bool get _closedContact => ['계약', '시공중', '완료'].contains(_statusLabel);
+
+  void _setProgress(String label) {
+    if (_statusLabel != label && ['보류', '취소'].contains(label)) _statusReason = '';
+    _statusLabel = label;
+    if (['보류', '취소'].contains(label)) {
+      _contact = label;
+    } else if (_closedContact) {
+      _contact = label;
+    } else if (label == '상담') {
+      _contact = _reservationDate == null ? '상담' : '상담예약';
+    } else if (!['신규접수', '부재중', '재연락예정'].contains(_contact)) {
+      _contact = '신규접수';
+    }
+    if (_contact != '재연락예정') _callback = null;
+  }
+
   List<Widget> _contactFields(TextStyle style) => [
         _row('연락 상태', style,
             child: Wrap(spacing: 8, runSpacing: 4, children: [
-              for (final name in ['신규접수', '연락대기', '부재중', '재연락예정', '상담예약', if (_isEdit) '상담전환', '보류', '취소'])
+              for (final name in ['신규접수', '부재중', '재연락예정', '상담예약', '보류', '취소'])
                 ChoiceChip(
                     label: Text(name),
                     selected: _contact == name,
-                    selectedColor: const Color(0xffdceeff),
+                    selectedColor: const Color(0xffeaf0ee),
                     backgroundColor: Colors.white,
-                    onSelected: (_) => _updateView(() {
+                    onSelected: _closedContact ? null : (_) => _updateView(() {
+                          final next = ['보류', '취소'].contains(name) ? name : name == '상담예약' ? '상담' : '접수';
+                          _setProgress(next);
                           _contact = name;
                           if (name != '재연락예정') _callback = null;
                         }))
             ])),
+        if (['보류', '취소'].contains(_statusLabel))
+          _row('${_statusLabel} 사유', style,
+              child: TextFormField(
+                key: ValueKey('reason-$_statusLabel'),
+                initialValue: _statusReason,
+                maxLines: 1,
+                decoration: _decoration().copyWith(hintText: '사유를 입력하세요'),
+                onChanged: (value) => _statusReason = value,
+              )),
         if (_contact == '재연락예정')
           _row('재연락 일시', style,
               child: OutlinedButton(
@@ -112,6 +140,7 @@ extension _ContactFields on _ReceptionRegisterScreenWebState {
 
   Map<String, dynamic> get _contactData => {
         'contactState': _contact,
+        'statusReason': _statusReason.trim(),
         'callbackAt': _callback?.toIso8601String(),
       };
 }
