@@ -30,7 +30,7 @@ extension _Sidebar on _HomeScreenWebState {
       Icons.admin_panel_settings_outlined,
     ];
 
-    final isCustomerActive = _selectedIndex == 0 || _selectedIndex == 1;
+    final isCustomerActive = _selectedIndex >= 0 && _selectedIndex <= 2;
     final isManagementActive = _selectedIndex == 7;
 
     return Container(
@@ -42,7 +42,7 @@ extension _Sidebar on _HomeScreenWebState {
       child: ListView(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         children: [
-          // 📁 고객 영업 폴더 (접수 + 상담)
+          // 📁 고객 관리 폴더 (접수 + 상담 + 견적)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
             child: Column(
@@ -52,7 +52,7 @@ extension _Sidebar on _HomeScreenWebState {
                   height: 40,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    color: _isCustomerDashboard && (_selectedIndex == 0 || _selectedIndex == 1)
+                    color: _isCustomerDashboard && isCustomerActive
                         ? const Color(0xFFEAF0EE)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
@@ -63,14 +63,14 @@ extension _Sidebar on _HomeScreenWebState {
                       const SizedBox(width: 10),
                       Expanded(
                         child: InkWell(
-                          onTap: () => _selectMenu(() => _updateView(() {
+                          onTap: () => _selectMenu(() => _leaveEstimate(() => _updateView(() {
                             _isCustomerDashboard = true;
                             _selectedIndex = 0;
-                          })),
+                          }))),
                           child: const Align(
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              '고객 영업',
+                              '고객 관리',
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -94,7 +94,7 @@ extension _Sidebar on _HomeScreenWebState {
                   ),
                 ),
                 if (_isCustomerFolderExpanded) ...[
-                  for (int i = 0; i <= 1; i++) ...[
+                  for (int i = 0; i <= 2; i++) ...[
                     Padding(
                       padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
                       child: InkWell(
@@ -145,8 +145,8 @@ extension _Sidebar on _HomeScreenWebState {
             ),
           ),
 
-          // 나머지 상위 메뉴들 (2 ~ 6)
-          for (int i = 2; i <= 6; i++) ...[
+          // 나머지 상위 메뉴들 (3 ~ 6)
+          for (int i = 3; i <= 6; i++) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: InkWell(
