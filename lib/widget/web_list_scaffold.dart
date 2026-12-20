@@ -25,6 +25,8 @@ class WebListScaffold extends StatelessWidget {
 
   final double minContentWidth;
   final bool fitColumns;
+  final bool compactToolbar;
+  final Widget? secondaryFilters;
 
   const WebListScaffold({
     super.key,
@@ -41,6 +43,8 @@ class WebListScaffold extends StatelessWidget {
     required this.childTable,
     this.minContentWidth = 0,
     this.fitColumns = false,
+    this.compactToolbar = false,
+    this.secondaryFilters,
   });
 
   @override
@@ -83,7 +87,7 @@ class _LimitDropdown extends StatelessWidget {
     return Container(
       height: 28,
       width: 75,
-      padding: const EdgeInsets.symmetric(horizontal: 7),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 7),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
@@ -120,12 +124,14 @@ class _LimitDropdown extends StatelessWidget {
 
 class ListFilterGroup extends StatelessWidget {
   final List<String> labels;
+  final bool compact;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
 
   const ListFilterGroup({
     super.key,
     required this.labels,
+    this.compact = false,
     required this.selectedIndex,
     required this.onChanged,
   });
@@ -135,22 +141,22 @@ class ListFilterGroup extends StatelessWidget {
     final isSelected = List<bool>.generate(labels.length, (i) => i == selectedIndex);
 
     return Wrap(
-        spacing: 3,
+        spacing: compact ? 2 : 3,
         runSpacing: 3,
         children: List.generate(
             labels.length,
             (i) => OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(39, 29),
+                    minimumSize: compact ? const Size(0, 24) : const Size(39, 29),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    foregroundColor: Colors.black,
+                    foregroundColor: compact && isSelected[i] ? Colors.white : Colors.black,
                     padding: const EdgeInsets.symmetric(horizontal: 7),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
                     side:
-                        BorderSide(color: isSelected[i] ? const Color(0xff829994) : const Color(0xffdde5e3)),
-                    backgroundColor: isSelected[i] ? const Color(0xffeaf0ee) : Colors.white),
+                        BorderSide(color: compact ? (isSelected[i] ? const Color(0xff285b51) : const Color(0xffb9cdc6)) : (isSelected[i] ? const Color(0xff829994) : const Color(0xffdde5e3))),
+                    backgroundColor: compact ? (isSelected[i] ? const Color(0xff285b51) : const Color(0xfff3f6f5)) : (isSelected[i] ? const Color(0xffeaf0ee) : Colors.white)),
                 onPressed: () => onChanged(i),
-                child: Text(labels[i], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)))));
+                child: Text(labels[i], style: TextStyle(fontSize: compact ? 11 : 12, fontWeight: FontWeight.w500)))));
   }
 }
 
