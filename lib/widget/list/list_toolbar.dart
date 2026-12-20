@@ -9,7 +9,15 @@ class _ListToolbar extends StatefulWidget {
 
 class _ListToolbarState extends State<_ListToolbar> {
   bool expanded = false;
-  final query = TextEditingController();
+  late final query = TextEditingController(text: widget.config.searchValue ?? '');
+  @override
+  void didUpdateWidget(covariant _ListToolbar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final value = widget.config.searchValue;
+    if (value != null && query.text != value) {
+      query.value = TextEditingValue(text: value, selection: TextSelection.collapsed(offset: value.length));
+    }
+  }
   @override
   void dispose() {
     query.dispose();
