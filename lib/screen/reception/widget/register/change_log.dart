@@ -18,6 +18,7 @@ extension _ChangeLog on _ReceptionRegisterScreenWebState {
       'area': '평수',
       'memo': '상담요청',
       'contactState': '연락 상태',
+      'statusReason': '보류/취소 사유',
       'status': '진행상태',
       'managerName': '상담 담당자',
       'siteMainName': '현장 정담당자',
