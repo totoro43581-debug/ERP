@@ -13,6 +13,8 @@ class ResponsiveGrid extends StatefulWidget {
   final Widget Function(String)? actions;
   final bool selectable;
   final bool strongHeader;
+  final String? sortKey;
+  final bool? sortAscending;
 
   final List<GridEntry> entries;
   final Set<String> selected;
@@ -30,6 +32,8 @@ class ResponsiveGrid extends StatefulWidget {
       this.actions,
       this.selectable = true,
       this.strongHeader = false,
+      this.sortKey,
+      this.sortAscending,
       required this.entries,
       required this.selected,
       required this.onSelect,
@@ -44,6 +48,25 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
   String? open;
   String? _sortKey;
   bool _sortAscending = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncSort();
+  }
+
+  @override
+  void didUpdateWidget(covariant ResponsiveGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncSort();
+  }
+
+  void _syncSort() {
+    if (widget.sortKey != null) {
+      _sortKey = widget.sortKey;
+      _sortAscending = widget.sortAscending ?? true;
+    }
+  }
 
   static const defaults = <String, double>{
     '번호': 32,
