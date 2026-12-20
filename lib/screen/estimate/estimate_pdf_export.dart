@@ -98,23 +98,23 @@ Future<void> openEstimatePdfWindow({
         if (l.isExcluded) {
           badgeHtml = '<span style="background: #FEE2E2; color: #991B1B; padding: 2px 5px; border-radius: 3px; font-size: 9px; font-weight: bold; margin-right: 6px;">제외</span>';
         } else if (l.isAdditional) {
-          badgeHtml = '<span style="background: #2563EB; color: #fff; padding: 2px 5px; border-radius: 3px; font-size: 9px; font-weight: bold; margin-right: 6px;">추가</span>';
+          badgeHtml = '<span style="background: #285B51; color: #fff; padding: 2px 5px; border-radius: 3px; font-size: 9px; font-weight: bold; margin-right: 6px;">추가</span>';
         }
 
         final isNeg = l.amount < 0 || l.price < 0;
         final nameStyle = l.isExcluded
-            ? 'color: #94A3B8; text-decoration: line-through;'
-            : (l.isAdditional ? 'color: #2563EB; font-weight: bold;' : (isNeg ? 'color: #DC2626; font-weight: bold;' : ''));
+            ? 'color: #687873; text-decoration: line-through;'
+            : (l.isAdditional ? 'color: #285B51; font-weight: bold;' : (isNeg ? 'color: #DC2626; font-weight: bold;' : ''));
         final amountStyle = l.isExcluded
-            ? 'color: #94A3B8; text-decoration: line-through;'
+            ? 'color: #687873; text-decoration: line-through;'
             : (isNeg ? 'color: #DC2626 !important; font-weight: bold;' : nameStyle);
 
         detailsHtml += '''
-          <tr style="${l.isAdditional ? 'background: #EFF6FF;' : (l.isExcluded ? 'background: #F8FAFC;' : '')}">
+          <tr style="${l.isAdditional ? 'background: #EAF0EE;' : (l.isExcluded ? 'background: #F5F8F7;' : '')}">
             <td class="center nowrap">${lineNum++}</td>
             <td class="item-name" style="$nameStyle">${badgeHtml}${l.name.isEmpty ? '직접 입력' : l.name}</td>
-            <td class="item-desc" style="${l.isExcluded ? 'color: #94A3B8; text-decoration: line-through;' : ''}">${l.description.isEmpty ? '-' : l.description}</td>
-            ${customerMode ? '' : '<td class="center nowrap" style="' + (l.isExcluded ? 'color: #94A3B8;' : '') + '">' + (l.unit.isEmpty ? '-' : l.unit) + '</td><td class="right nowrap" style="$amountStyle">${won(l.price)}</td><td class="center nowrap" style="$nameStyle">${l.isExcluded ? '제외' : '${l.quantity}'}</td>'}
+            <td class="item-desc" style="${l.isExcluded ? 'color: #687873; text-decoration: line-through;' : ''}">${l.description.isEmpty ? '-' : l.description}</td>
+            ${customerMode ? '' : '<td class="center nowrap" style="' + (l.isExcluded ? 'color: #687873;' : '') + '">' + (l.unit.isEmpty ? '-' : l.unit) + '</td><td class="right nowrap" style="$amountStyle">${won(l.price)}</td><td class="center nowrap" style="$nameStyle">${l.isExcluded ? '제외' : '${l.quantity}'}</td>'}
             <td class="right nowrap" style="$amountStyle">${l.isExcluded ? '0원' : won(l.amount)}</td>
           </tr>
         ''';
@@ -140,68 +140,55 @@ Future<void> openEstimatePdfWindow({
 <meta charset="utf-8">
 <title>$customerName님 인테리어 견적서 (${customerMode ? '고객용' : '매니저용'})</title>
 <style>
-  @page { size: A4; margin: 6mm; }
-  body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; margin: 0; padding: 0; color: #111; background: #e9ecef; font-size: 13px; line-height: 1.4; }
-  
-  /* Top Toolbar */
-  .toolbar { position: fixed; top: 0; left: 0; right: 0; height: 60px; background: #212529; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; z-index: 1000; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
-  .toolbar-title { font-size: 16px; font-weight: bold; letter-spacing: 1px; }
-  .toolbar-buttons button { background: #0d6efd; color: #fff; border: none; padding: 8px 16px; margin-left: 8px; font-size: 13px; font-weight: bold; border-radius: 4px; cursor: pointer; }
-  .toolbar-buttons button.secondary { background: #6c757d; }
-  .toolbar-buttons button:hover { opacity: 0.9; }
-
-  /* Sheet Container - 좌우 여백을 최소화하여 넓은 표 공간 확보 */
-  .sheet-container { padding-top: 75px; padding-bottom: 30px; display: flex; justify-content: center; }
-  .sheet { width: 202mm; background: #fff; padding: 8mm 10mm; box-sizing: border-box; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-radius: 4px; }
-  
-  /* Header Layout */
-  .header-top { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; }
-  .header-title { font-size: 24px; font-weight: bold; color: #000; }
-  .header-subtitle { font-size: 13px; color: #444; }
-  
-  .divider { border: none; border-top: 1.5px solid #000; margin: 0 0 14px 0; }
-  .divider-sub { border: none; border-top: 1px dashed #cbd5e1; margin: 14px 0; }
-
-  /* Three Column Info Section */
-  .three-col-table { width: 100%; border-collapse: collapse; margin-bottom: 5px; }
-  .three-col-table td { vertical-align: top; width: 33.33%; padding: 0 8px; font-size: 12px; line-height: 1.6; }
+  @page { size: A4; margin: 8mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; margin: 0; color: #202826; background: #f0f4f3; font-size: 12px; line-height: 1.45; }
+  .toolbar { position: fixed; inset: 0 0 auto; min-height: 48px; background: #285b51; color: #fff; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 18px; z-index: 1000; }
+  .toolbar-title { font-size: 13px; font-weight: 600; }
+  .toolbar-buttons button { background: #fff; color: #285b51; border: 1px solid #fff; padding: 6px 12px; margin-left: 5px; font-size: 12px; font-weight: 600; border-radius: 5px; cursor: pointer; }
+  .toolbar-buttons button.secondary { background: transparent; color: #fff; border-color: #a9c1ba; }
+  .toolbar-buttons button:hover { opacity: .85; }
+  .sheet-container { padding: 62px 12px 24px; display: flex; justify-content: center; }
+  .sheet { width: 202mm; max-width: 100%; background: #fff; padding: 7mm 8mm; border: 1px solid #dde5e3; border-radius: 6px; box-shadow: 0 2px 10px rgba(32,40,38,.06); }
+  .header-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 9px; }
+  .header-title { font-size: 21px; font-weight: 700; color: #285b51; }
+  .header-subtitle { font-size: 11px; color: #52645f; text-align: right; }
+  .divider { border: 0; border-top: 1px solid #9db5ae; margin: 0 0 10px; }
+  .divider-sub { border: 0; border-top: 1px solid #dde5e3; margin: 9px 0; }
+  .three-col-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .three-col-table td { vertical-align: top; width: 33.33%; padding: 0 10px; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
   .three-col-table td:first-child { padding-left: 0; }
   .three-col-table td:last-child { padding-right: 0; }
-  
-  .col-title { font-weight: bold; font-size: 13px; margin-bottom: 6px; color: #000; letter-spacing: 0.5px; }
-  .col-content { color: #333; }
-
-  /* Total Banner */
-  .total-banner { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; margin-bottom: 5px; }
-  .total-banner-left { font-size: 18px; font-weight: bold; }
+  .three-col-table td + td { border-left: 1px solid #dde5e3; }
+  .col-title { font-weight: 700; font-size: 12px; margin-bottom: 4px; color: #285b51; }
+  .col-content { color: #35433f; }
+  .total-banner { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; margin-bottom: 10px; background: #eaf0ee; border: 1px solid #dde5e3; border-radius: 5px; }
+  .total-banner-left { font-size: 14px; font-weight: 700; color: #285b51; }
   .total-banner-right { text-align: right; }
-  .total-num { font-size: 26px; font-weight: bold; color: #000; }
-  .total-kor { font-size: 12px; color: #555; margin-top: 2px; }
-
-  /* Category Section & Detail Table */
-  .category-section { margin-bottom: 14px; }
-  .category-title { font-size: 14px; font-weight: bold; margin-bottom: 6px; color: #334155; }
-  
-  .detail-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; table-layout: auto; }
-  .detail-table th, .detail-table td { border: 1px dashed #cbd5e1; padding: 6px 7px; font-size: 12px; }
-  .detail-table th { background-color: #f8fafc; text-align: center; font-weight: bold; color: #334155; white-space: nowrap; }
-  .detail-table td.item-name, .detail-table td.item-desc { white-space: normal; word-break: keep-all; }
-  .nowrap { white-space: nowrap !important; word-break: normal !important; }
-  
-  .right { text-align: right; }
-  .center { text-align: center; }
-  .subtotal-row { background-color: #f8fafc; font-weight: bold; }
-  .neg-total { color: #DC2626 !important; }
-  
-  .footer-notes { margin-top: 20px; font-size: 12px; color: #555; border-top: 1px dashed #cbd5e1; padding-top: 12px; }
-  .footer-notes ul { padding-left: 20px; margin: 0; }
-  .footer-notes li { margin-bottom: 3px; }
-  
+  .total-num { font-size: 24px; font-weight: 700; color: #285b51; font-variant-numeric: tabular-nums; }
+  .total-kor { font-size: 10px; color: #52645f; }
+  .category-section { margin-bottom: 10px; }
+  .category-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; color: #285b51; break-after: avoid; }
+  .detail-table { width: 100%; border-collapse: collapse; table-layout: auto; }
+  .detail-table th, .detail-table td { border: 1px solid #dde5e3; padding: 4px 6px; font-size: 11px; line-height: 1.45; }
+  .detail-table th { background: #285b51; color: #fff; text-align: left; font-weight: 600; white-space: nowrap; }
+  .detail-table td.item-name, .detail-table td.item-desc { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+  .nowrap { white-space: nowrap !important; }
+  .right { text-align: right !important; font-variant-numeric: tabular-nums; }
+  .center { text-align: center !important; }
+  .subtotal-row { background: #eaf0ee; font-weight: 700; color: #285b51; }
+  .neg-total { color: #b42318 !important; }
+  .footer-notes { margin-top: 12px; font-size: 11px; color: #52645f; border-top: 1px solid #dde5e3; padding-top: 8px; }
+  .footer-notes ul { padding-left: 16px; margin: 4px 0 0; }
+  .footer-notes li { margin-bottom: 2px; }
   @media print {
     .toolbar { display: none !important; }
-    body { background: #fff; }
-    .sheet-container { padding: 0; }
-    .sheet { box-shadow: none; border-radius: 0; width: 100%; padding: 0; }
+    body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .sheet-container { padding: 0; display: block; }
+    .sheet { box-shadow: none; border: 0; border-radius: 0; width: 100%; max-width: none; padding: 0; }
+    thead { display: table-header-group; }
+    tr, .total-banner { break-inside: avoid; }
+    .detail-table th { background: #285b51; color: #fff; }
   }
 </style>
 </head>
@@ -209,7 +196,7 @@ Future<void> openEstimatePdfWindow({
   <div class="toolbar">
     <div class="toolbar-title">HOHO ERP - 인테리어 견적서 미리보기 (${customerMode ? '고객용' : '매니저용'})</div>
     <div class="toolbar-buttons">
-      <button onclick="window.print()">📥 PDF 다운로드 / 인쇄</button>
+      <button onclick="window.print()">PDF 다운로드 / 인쇄</button>
       <button class="secondary" onclick="window.close()">✕ 창 닫기</button>
     </div>
   </div>
@@ -227,7 +214,7 @@ Future<void> openEstimatePdfWindow({
       <table class="three-col-table">
         <tr>
           <td>
-            <div class="col-title">PROVIDER INFO.</div>
+            <div class="col-title">공급업체 정보</div>
             <div class="col-content">
               <b>동그라미하우스㈜</b><br>
               173-88-01038<br>
@@ -237,18 +224,16 @@ Future<void> openEstimatePdfWindow({
             </div>
           </td>
           <td>
-            <div class="col-title">ESTIMATE INFO.</div>
+            <div class="col-title">견적 정보</div>
             <div class="col-content">
               견적서 발행일 : ${DateTime.now().toLocal().toIso8601String().split('T').first}<br>
               견적번호 : EST-${estimateId.substring(0, estimateId.length > 8 ? 8 : estimateId.length).toUpperCase()}<br>
-              고객명 : $customerName 님<br>
-              고객 연락처 : $phone<br>
               담당 매니저명 : $managerName<br>
               매니저 연락처 : $managerPhone
             </div>
           </td>
           <td>
-            <div class="col-title">CLIENT.</div>
+            <div class="col-title">고객 및 현장 정보</div>
             <div class="col-content">
               고객명 : $customerName 님<br>
               주소 : $address<br>
@@ -263,7 +248,7 @@ Future<void> openEstimatePdfWindow({
 
       <!-- Total Banner -->
       <div class="total-banner">
-        <div class="total-banner-left"><b>TOTAL</b> (VAT포함)</div>
+        <div class="total-banner-left">총 견적금액 (VAT 포함)</div>
         <div class="total-banner-right">
           <div class="total-num" style="${draft.total < 0 ? 'color: #DC2626;' : ''}">${won(draft.total)}</div>
           <div class="total-kor">일금 $totalKor 원정</div>
