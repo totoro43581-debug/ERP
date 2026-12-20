@@ -331,6 +331,7 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
           showRegisterButton: true,
           onRegisterTap: widget.onRegisterTap,
           filters: _buildFilters(),
+          compactToolbar: true,
           childTable: _buildTable(screenWidth),
         );
       },
@@ -344,16 +345,19 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         ListFilterGroup(
+          compact: true,
           labels: const ['전체', '주거', '상업'],
           selectedIndex: _spaceGroupIndex,
           onChanged: (i) => _change(() => _spaceGroupIndex = i),
         ),
         ListFilterGroup(
+          compact: true,
           labels: const ['전체', '시지·경산', '월성', '수성못', '침산'],
           selectedIndex: _areaGroupIndex,
           onChanged: (i) => _change(() => _areaGroupIndex = i),
         ),
         ListFilterGroup(
+          compact: true,
           labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
           selectedIndex: _datePresetIndex,
           onChanged: (i) {
