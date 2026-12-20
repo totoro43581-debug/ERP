@@ -33,15 +33,10 @@ extension _ReceptionPaging on _ReceptionListScreenWebState {
 
   Widget _summary(List<int> counts) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Wrap(spacing: 6, runSpacing: 4, children: [
-        for (int i = 0; i < queues.length; i++)
-          OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: i == _queue ? const Color(0xffdceeff) : Colors.white,
-                  foregroundColor: Colors.black,
-                  side: const BorderSide(color: Color(0xffbcdcff))),
-              onPressed: () => _change(() => _queue = i),
-              child: Text('${queues[i]} ${counts[i]}건'))
-      ]));
+      child: ListFilterGroup(
+        compact: true,
+        labels: List.generate(queues.length, (i) => '${queues[i]} ${counts[i]}건'),
+        selectedIndex: _queue,
+        onChanged: (i) => _change(() => _queue = i),
+      ));
 }
