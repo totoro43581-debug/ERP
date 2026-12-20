@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:hoho/service/erp_store.dart';
@@ -45,12 +47,29 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
   bool _ready = false;
   bool _deleting = false;
   QuerySnapshot? _cachedSnapshot;
+  Timer? _dayTimer;
+  DateTime _cacheDay = DateUtils.dateOnly(DateTime.now());
+  Set<String> _visibleIds = {};
   List<ReceptionEntry>? _cachedEntries;
   String get _prefsKey => 'consultation_list_${Supabase.instance.client.auth.currentUser?.id ?? ''}';
   @override
   void initState() {
     super.initState();
     _restoreFilters();
+    _dayTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      final day = DateUtils.dateOnly(DateTime.now());
+      if (!mounted || day == _cacheDay) return;
+      setState(() {
+        _cacheDay = day;
+        _cachedEntries = null;
+        _selectedDocs.clear();
+      });
+    });
+  }
+  @override
+  void dispose() {
+    _dayTimer?.cancel();
+    super.dispose();
   }
   Future<void> _restoreFilters() async {
     try {
@@ -184,7 +203,11 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
   // ============================================================
   Future<void> _deleteSelectedDocs() async {
     if (_deleting || _selectedDocs.isEmpty) return;
-    final ids = _selectedDocs.toList();
+    final ids = _selectedDocs.intersection(_visibleIds).toList();
+    if (ids.isEmpty) {
+      setState(() => _selectedDocs.clear());
+      return;
+    }
     setState(() => _deleting = true);
     try {
       final confirmed = await showDialog<bool>(
@@ -202,6 +225,18 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
       final failed = <String>{};
       for (final id in ids) {
         try {
+          if (!_visibleIds.contains(id)) {
+            failed.add(id);
+            continue;
+          }
+          final doc = await ErpStore.instance.collection(kCollection).doc(id).get();
+          final data = doc.data();
+          if (!doc.exists || data == null || !_notDeleted(data) ||
+              data['isVendor'] == true || !WebListUtils.isAssigned(data) ||
+              !_matchFilters(data) || !_visibleIds.contains(id)) {
+            failed.add(id);
+            continue;
+          }
           await SoftDeleteService.softDelete(collection: kCollection, docId: id);
         } catch (e) {
           failed.add(id);
@@ -352,9 +387,11 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
         stream: _stream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
+            _visibleIds = {};
             return Center(child: Text('오류 발생: ${snapshot.error}'));
           }
           if (!snapshot.hasData) {
+            _visibleIds = {};
             return const Center(child: CircularProgressIndicator());
           }
 
@@ -391,6 +428,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
           final page = _page.clamp(0, pages - 1).toInt();
           final assigned = entries.skip(page * _limit).take(_limit).toList();
 
+          _visibleIds = assigned.map((e) => e.id).toSet();
           if (assigned.isEmpty) {
             return const Center(child: Text('표시할 상담(배정) 데이터가 없습니다.'));
           }
@@ -401,7 +439,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
               sortKey: _sort,
               sortAscending: _ascending,
               onSort: (key, asc) => _change(() { _sort = key; _ascending = asc; }),
-              selected: _selectedDocs,
+              selected: _selectedDocs.intersection(_visibleIds),
               onSelect: _toggleSelection,
               onEdit: widget.onEditTap,
               onDetail: widget.onDetailTap,
