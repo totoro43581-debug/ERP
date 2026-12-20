@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:hoho/service/erp_store.dart';
 import 'package:flutter/material.dart';
 
@@ -34,23 +36,70 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
   final Set<String> _selectedDocs = {};
 
   // WebListScaffold에서 내려오는 limit / 검색어
-  static int _limit = 25;
-  static String _query = '';
-  static int _page = 0;
-  static String _sort = '접수일자';
-  static bool _ascending = false;
-  static int _statusFilter = 0;
+  int _limit = 25;
+  String _query = '';
+  int _page = 0;
+  String _sort = '접수일자';
+  bool _ascending = false;
+  int _statusFilter = 0;
   late final _stream = ErpStore.instance.collection(kCollection).snapshots(includeMetadataChanges: true);
-  void _change(VoidCallback change) => setState(() { change(); _page = 0; _selectedDocs.clear(); });
+  bool _ready = false;
+  String get _prefsKey => 'consultation_list_${Supabase.instance.client.auth.currentUser?.id ?? ''}';
+  @override
+  void initState() {
+    super.initState();
+    _restoreFilters();
+  }
+  Future<void> _restoreFilters() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final v = p.getStringList(_prefsKey);
+      if (!mounted || v == null || v.length != 12) return;
+      setState(() {
+        _query = v[0];
+        _limit = [10,25,50,100].contains(int.tryParse(v[1])) ? int.parse(v[1]) : 25;
+        _page = (int.tryParse(v[2]) ?? 0).clamp(0, 100000).toInt();
+        _sort = v[3];
+        _ascending = v[4] == 'true';
+        _spaceGroupIndex = (int.tryParse(v[5]) ?? 0).clamp(0,2).toInt();
+        _areaGroupIndex = (int.tryParse(v[6]) ?? 0).clamp(0,4).toInt();
+        _datePresetIndex = (int.tryParse(v[7]) ?? 0).clamp(0,5).toInt();
+        _statusFilter = (int.tryParse(v[8]) ?? 0).clamp(0,3).toInt();
+        _fromDate = _appliedFrom = DateTime.tryParse(v[9]);
+        _toDate = _appliedTo = DateTime.tryParse(v[10]);
+      });
+    } catch (_) {} finally {
+      if (mounted) setState(() => _ready = true);
+    }
+  }
+  Future<void> _saveFilters() async {
+    if (!_ready || Supabase.instance.client.auth.currentUser == null) return;
+    final key = _prefsKey;
+    final values = [_query, '$_limit', '$_page', _sort, '$_ascending',
+      '$_spaceGroupIndex', '$_areaGroupIndex', '$_datePresetIndex', '$_statusFilter',
+      _appliedFrom?.toIso8601String() ?? '', _appliedTo?.toIso8601String() ?? '', '1'];
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setStringList(key, values);
+    } catch (_) {}
+  }
+  void _change(VoidCallback change) {
+    setState(() { change(); _page = 0; _selectedDocs.clear(); });
+    _saveFilters();
+  }
+  void _goPage(int page) {
+    setState(() { _page = page; _selectedDocs.clear(); });
+    _saveFilters();
+  }
 
   // ✅ 수정9차: 상담 필터 UI 복구(주거/상업 + 기간)
-  static int _spaceGroupIndex = 0; // 전체/주거/상업 (UI만, 기능은 추후 연결 가능)
-  static int _areaGroupIndex = 0;  // 전체/시지·경산/월성/수성못/침산
-  static int _datePresetIndex = 0; // 전체/오늘/7일/30일/이번달/직접입력 (UI만)
-  static DateTime? _fromDate;
-  static DateTime? _toDate;
-  static DateTime? _appliedFrom;
-  static DateTime? _appliedTo;
+  int _spaceGroupIndex = 0; // 전체/주거/상업 (UI만, 기능은 추후 연결 가능)
+  int _areaGroupIndex = 0;  // 전체/시지·경산/월성/수성못/침산
+  int _datePresetIndex = 0; // 전체/오늘/7일/30일/이번달/직접입력 (UI만)
+  DateTime? _fromDate;
+  DateTime? _toDate;
+  DateTime? _appliedFrom;
+  DateTime? _appliedTo;
 
   String _s(dynamic v) => (v ?? '').toString();
 
@@ -68,13 +117,14 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
       const branches = ['', '시지·경산', '월성', '수성못', '침산'];
       if (_areaGroupIndex < branches.length) {
         final target = branches[_areaGroupIndex];
-        final docBranch = _s(data['branch']).trim();
+        final method = _s(data['consultMethod']).trim();
+        final docBranch = method.isNotEmpty ? method : _s(data['branch']).trim();
         if (target == '시지·경산') {
           if (docBranch != '시지·경산' && !docBranch.contains('시지') && !docBranch.contains('경산')) {
             return false;
           }
         } else {
-          if (docBranch != target) return false;
+          if (!docBranch.contains(target)) return false;
         }
       }
     }
@@ -142,7 +192,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
         docId: docId,
       );
     }
-    setState(() => _selectedDocs.clear());
+    if (mounted) setState(() => _selectedDocs.clear());
   }
 
   bool _notDeleted(Map<String, dynamic> data) {
@@ -197,7 +247,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
             enabled: true,
             onTap: () async {
               final d = await _pickDate(context, _toDate);
-              if (d != null) setState(() => _toDate = d);
+              if (d != null && mounted) setState(() => _toDate = d);
             },
           ),
           WebCommonButton.pill(
@@ -239,6 +289,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_ready) return const Center(child: CircularProgressIndicator());
     return WebListScaffold(
       fitColumns: true,
       // ✅ 수정9차: 2000 강제 제거(풀스크린에서 불필요한 가로 스크롤 방지)
@@ -248,6 +299,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
       limit: _limit,
       onLimitChanged: (v) => _change(() => _limit = v),
       searchHint: '검색',
+      searchValue: _query,
       onSearchChanged: (v) => _change(() => _query = v),
 
       // ✅ 선택 없으면 삭제 비활성
@@ -275,7 +327,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
 
           // ✅ 수정5차: isDeleted 필터(클라)
           final visible = raw
-              .where((d) => _notDeleted(d.data() as Map<String, dynamic>))
+              .where((d) => _notDeleted(d.data() as Map<String, dynamic>) && d.data()['isVendor'] != true)
               .toList();
 
           // ✅ 수정5차: createdAt 기준 내림차순 정렬(클라)
@@ -352,9 +404,9 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
               ],
               entries: assigned),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                IconButton(onPressed: page > 0 ? () => setState(() { _page = page - 1; _selectedDocs.clear(); }) : null, icon: const Icon(Icons.chevron_left)),
+                IconButton(onPressed: page > 0 ? () => _goPage(page - 1) : null, icon: const Icon(Icons.chevron_left)),
                 Text('${page + 1} / $pages · $total건'),
-                IconButton(onPressed: page + 1 < pages ? () => setState(() { _page = page + 1; _selectedDocs.clear(); }) : null, icon: const Icon(Icons.chevron_right)),
+                IconButton(onPressed: page + 1 < pages ? () => _goPage(page + 1) : null, icon: const Icon(Icons.chevron_right)),
               ]),
             ]);
         },
