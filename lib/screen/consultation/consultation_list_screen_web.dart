@@ -234,6 +234,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
             });
           },
         ),
+        if (_datePresetIndex == 5) _dateFilters(),
         const SizedBox(height: 18, child: VerticalDivider(width: 5, thickness: 1, color: Color(0xffb9cdc6))),
         ListFilterGroup(compact: true, labels: const ['전체', '진행', '보류', '취소'], selectedIndex: _statusFilter, onChanged: (i) => _change(() => _statusFilter = i)),
       ],
@@ -271,7 +272,8 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
             },
             type: WebButtonType.neutral,
             minWidth: 56,
-            height: 26,
+            radius: 5,
+            height: 28,
           ),
     ],
   );
@@ -320,7 +322,6 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
       // ✅ 수정9차: 상담도 filters 슬롯 사용(버튼 복구)
       filters: _filters(),
       compactToolbar: true,
-      secondaryFilters: _datePresetIndex == 5 ? _dateFilters() : null,
 
       childTable: StreamBuilder<QuerySnapshot>(
         // ✅ 수정5차: 서버 limit 제거(배정건이 뒤에 있어도 항상 잡히게)
@@ -451,7 +452,7 @@ class _MiniBoxButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: enabled ? Colors.white : const Color(0xFFDDE5E3),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: const Color(0xFFDDE5E3), width: 1),
+          border: Border.all(color: const Color(0xFFB9CDC6), width: 1),
         ),
         alignment: Alignment.center,
         child: Row(
