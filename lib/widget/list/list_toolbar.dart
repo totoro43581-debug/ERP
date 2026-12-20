@@ -32,7 +32,7 @@ class _ListToolbarState extends State<_ListToolbar> {
         final actions = Row(mainAxisSize: MainAxisSize.min, children: [
           if (c.showDeleteButton) ...[
             WebCommonButton.pill(
-                text: '삭제', onPressed: c.onDeleteTap, type: WebButtonType.delete, minWidth: 54),
+                text: '삭제', onPressed: c.onDeleteTap, type: WebButtonType.delete, minWidth: 54, radius: c.compactToolbar ? 5 : 999),
             const SizedBox(width: 6)
           ],
           SizedBox(width: 66, height: 30, child: _LimitDropdown(value: c.limit, onChanged: c.onLimitChanged)),
@@ -68,12 +68,12 @@ class _ListToolbarState extends State<_ListToolbar> {
             const SizedBox(width: 8),
             FilledButton.icon(
                 style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xff35685f),
+                    backgroundColor: c.compactToolbar ? const Color(0xff285b51) : const Color(0xff35685f),
                     foregroundColor: Colors.white,
-                    minimumSize: const Size(72, 34),
+                    minimumSize: Size(72, c.compactToolbar ? 28 : 34),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(c.compactToolbar ? 5 : 9))),
                 onPressed: c.onRegisterTap,
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('등록', style: TextStyle(fontSize: 13)))
