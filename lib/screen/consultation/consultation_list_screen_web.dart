@@ -203,22 +203,22 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
   // ✅ 수정8차: 1줄 고정 텍스트(세로 찢김 방지)
   Widget _filters() {
     return Wrap(
-      spacing: 6,
-      runSpacing: 4,
+      spacing: 4,
+      runSpacing: 3,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        _CompactFilter(
-          label: '공간', labels: const ['전체', '주거', '상업'],
+        ListFilterGroup(
+          compact: true, labels: const ['전체', '주거', '상업'],
           selectedIndex: _spaceGroupIndex,
           onChanged: (i) => _change(() => _spaceGroupIndex = i),
         ),
-        _CompactFilter(
-          label: '상담방법', labels: const ['전체', '시지·경산', '월성', '수성못', '침산', '전화상담'],
+        ListFilterGroup(
+          compact: true, labels: const ['전체', '시지·경산', '월성', '수성못', '침산', '전화'],
           selectedIndex: _areaGroupIndex,
           onChanged: (i) => _change(() => _areaGroupIndex = i),
         ),
-        _CompactFilter(
-          label: '기간', labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
+        ListFilterGroup(
+          compact: true, labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
           selectedIndex: _datePresetIndex,
           onChanged: (i) {
             _change(() {
@@ -232,8 +232,15 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
             });
           },
         ),
-        _CompactFilter(label: '상태', labels: const ['전체', '진행', '보류', '취소'], selectedIndex: _statusFilter, onChanged: (i) => _change(() => _statusFilter = i)),
-        if (_datePresetIndex == 5) ...[
+        ListFilterGroup(compact: true, labels: const ['전체', '진행', '보류', '취소'], selectedIndex: _statusFilter, onChanged: (i) => _change(() => _statusFilter = i)),
+      ],
+    );
+  }
+
+  Widget _dateFilters() => Wrap(
+    spacing: 4, runSpacing: 3,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
           _MiniBoxButton(
             text: _fmtDate(_fromDate),
             enabled: true,
@@ -261,12 +268,10 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
             },
             type: WebButtonType.neutral,
             minWidth: 56,
-            height: 28,
+            height: 26,
           ),
-        ],
-      ],
-    );
-  }
+    ],
+  );
 
   Future<DateTime?> _pickDate(BuildContext context, DateTime? initial) async {
     final now = DateTime.now();
@@ -311,6 +316,8 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
 
       // ✅ 수정9차: 상담도 filters 슬롯 사용(버튼 복구)
       filters: _filters(),
+      compactToolbar: true,
+      secondaryFilters: _datePresetIndex == 5 ? _dateFilters() : null,
 
       childTable: StreamBuilder<QuerySnapshot>(
         // ✅ 수정5차: 서버 limit 제거(배정건이 뒤에 있어도 항상 잡히게)
@@ -369,6 +376,7 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
 
           // ✅ 수정9차: 테이블 minWidth=2000 강제 제거
           return Column(children: [ReceptionGrid(
+              strongHeader: true,
               onSort: (key, asc) => _change(() { _sort = key; _ascending = asc; }),
               selected: _selectedDocs,
               onSelect: _toggleSelection,
@@ -434,7 +442,7 @@ class _MiniBoxButton extends StatelessWidget {
     return InkWell(
       onTap: enabled ? onTap : null,
       child: Container(
-        height: 30,
+        height: 26,
         width: 106,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
@@ -461,44 +469,6 @@ class _MiniBoxButton extends StatelessWidget {
               color: enabled ? Colors.black54 : const Color(0xFF000000),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CompactFilter extends StatelessWidget {
-  final String label;
-  final List<String> labels;
-  final int selectedIndex;
-  final ValueChanged<int> onChanged;
-  const _CompactFilter({required this.label, required this.labels,
-    required this.selectedIndex, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final active = selectedIndex != 0;
-    return Container(
-      height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: active ? const Color(0xffeaf0ee) : Colors.white,
-        border: Border.all(color: active ? const Color(0xff829994) : const Color(0xffdde5e3)),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<int>(
-          value: selectedIndex,
-          isDense: true,
-          icon: const Icon(Icons.expand_more, size: 16),
-          borderRadius: BorderRadius.circular(8),
-          dropdownColor: Colors.white,
-          style: const TextStyle(fontSize: 12, color: Color(0xff202826)),
-          items: List.generate(labels.length, (i) => DropdownMenuItem<int>(
-            value: i, child: Text(labels[i]))),
-          selectedItemBuilder: (context) => labels.map((v) =>
-            Align(alignment: Alignment.centerLeft, child: Text('$label: $v'))).toList(),
-          onChanged: (v) { if (v != null) onChanged(v); },
         ),
       ),
     );
