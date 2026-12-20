@@ -82,11 +82,11 @@ class _ListToolbarState extends State<_ListToolbar> {
         return Padding(
             padding: EdgeInsets.symmetric(horizontal: 8, vertical: c.compactToolbar ? 5 : 7),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
+              Row(crossAxisAlignment: c.compactToolbar ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
                 actions,
                 const SizedBox(width: 8),
                 Expanded(child: inline ? (c.compactToolbar ? Align(alignment: Alignment.centerLeft, child: c.filters) : Center(child: c.filters)) : const SizedBox.shrink()),
-                if (!compact) SizedBox(width: c.compactToolbar ? 150 : 284, child: search)
+                if (!compact) SizedBox(width: c.compactToolbar ? (c.showRegisterButton ? 230 : 150) : 284, child: search)
               ]),
               if (compact) search,
               if (!inline && (!compact || expanded) && c.filters != null)
