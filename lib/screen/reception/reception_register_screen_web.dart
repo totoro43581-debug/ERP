@@ -299,6 +299,7 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
   final GlobalKey _keyConstruct = GlobalKey();
   final GlobalKey _keyMoveIn = GlobalKey();
   final GlobalKey _keyReserve = GlobalKey();
+  final GlobalKey _keyCallback = GlobalKey();
 
   // ===== 라이프사이클 =====
   @override
