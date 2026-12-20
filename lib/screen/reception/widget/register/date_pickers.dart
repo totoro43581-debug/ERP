@@ -27,6 +27,7 @@ extension _DatePickers on _ReceptionRegisterScreenWebState {
     required DateTime? initialDate,
     required int initialHour,
     required int initialMinute,
+    String title = '상담예약일시 선택',
     required void Function(DateTime date, int hour, int minute) onPicked,
   }) {
     OverlayRegistry.closeAll();
@@ -39,7 +40,7 @@ extension _DatePickers on _ReceptionRegisterScreenWebState {
       initialHour: initialHour,
       initialMinute: initialMinute,
       onPicked: onPicked,
-      title: '상담예약일시 선택',
+      title: title,
       width: 640,
       height: 520,
     );
