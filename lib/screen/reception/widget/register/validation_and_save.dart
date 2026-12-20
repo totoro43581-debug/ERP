@@ -21,8 +21,9 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
       if (digits(_phone1.text).length < 9) '고객연락처는 숫자 9자리 이상으로 입력하세요.',
       if (!_isEdit && _memo.text.replaceAll(RegExp(r'(공실여부|공실일정|시공일정|입주일정|시공예산):|\s'), '').isEmpty)
         '상담요청에 문의 내용을 입력하세요.',
-      if ((_statusLabel == '상담' || _contact == '상담전환') && (_managerId ?? '').isEmpty)
+      if ((_statusLabel == '상담') && (_managerId ?? '').isEmpty)
         '상담 전환 시 상담/계약담당자를 지정하세요.',
+      if (['보류', '취소'].contains(_statusLabel) && _statusReason.trim().isEmpty) '${_statusLabel} 사유를 입력하세요.',
       if (_contact == '상담예약' && _reservationDate == null) '상담 예약일을 선택하세요.',
       if (_contact == '재연락예정' && _callback == null) '재연락 일시를 선택하세요.',
     ];
