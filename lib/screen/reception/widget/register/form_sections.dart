@@ -20,7 +20,7 @@ extension _FormSections on _ReceptionRegisterScreenWebState {
               children: _statusLabels.map((label) {
                 final selected = _statusLabel == label;
                 return InkWell(
-                  onTap: () => _updateView(() => _statusLabel = label),
+                  onTap: () => _updateView(() => _setProgress(label)),
                   borderRadius: BorderRadius.circular(999),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
