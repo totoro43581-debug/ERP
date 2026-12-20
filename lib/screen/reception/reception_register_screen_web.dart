@@ -92,6 +92,7 @@ class ReceptionRegisterScreenWeb extends StatefulWidget {
 class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb> {
   // 분리된 위젯 메서드도 원래 State의 갱신 주기를 사용합니다.
   void _updateView(VoidCallback change) {if(!mounted)return;setState(change);_remember();}
+  String _statusReason = '';
   String _contact='신규접수',_checkedPhone='',_draftNotice='현재 탭에 임시저장됩니다. 접수취소를 누르면 삭제됩니다.';
   bool _draftReady=false;
   DateTime? _callback;
