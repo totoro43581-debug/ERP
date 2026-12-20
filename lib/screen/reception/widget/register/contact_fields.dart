@@ -116,22 +116,20 @@ extension _ContactFields on _ReceptionRegisterScreenWebState {
               )),
         if (_contact == '재연락예정')
           _row('재연락 일시', style,
-              child: OutlinedButton(
-                  onPressed: () async {
-                    final day = await showDatePicker(
-                        context: context,
-                        firstDate: DateTime(2020),
-                        lastDate: DateTime(2100),
-                        initialDate: _callback ?? DateTime.now());
-                    if (day == null || !mounted) return;
-                    final time = await showTimePicker(
-                        context: context, initialTime: TimeOfDay.fromDateTime(_callback ?? DateTime.now()));
-                    if (time != null && mounted)
-                      _updateView(
-                          () => _callback = DateTime(day.year, day.month, day.day, time.hour, time.minute));
-                  },
-                  child: Text(
-                      _callback == null ? '날짜와 시간 선택' : DateFormat('yyyy-MM-dd HH:mm').format(_callback!)))),
+              child: _dateFieldAnchor(
+                anchorKey: _keyCallback,
+                text: _callback == null ? '' : DateFormat('yyyy-MM-dd HH:mm').format(_callback!),
+                hint: '날짜와 시간 선택',
+                onTap: () => _openDateTimePicker(
+                  anchorKey: _keyCallback,
+                  initialDate: _callback,
+                  initialHour: _callback?.hour ?? 14,
+                  initialMinute: _callback?.minute ?? 30,
+                  title: '재연락 일시 선택',
+                  onPicked: (d, h, m) => _updateView(
+                    () => _callback = DateTime(d.year, d.month, d.day, h, m)),
+                ),
+              )),
         _divider(),
       ];
   void _restoreContact(Map d) {
