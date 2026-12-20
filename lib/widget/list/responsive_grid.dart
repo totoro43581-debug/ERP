@@ -110,7 +110,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
         final checked = item != null && widget.selected.contains(item.id);
         final assigned = item == null ? true : WebListUtils.isAssigned(item.data);
         return Container(
-            height: item == null ? 36 : 40,
+            height: widget.strongHeader ? (item == null ? 32 : 34) : (item == null ? 36 : 40),
             decoration: BoxDecoration(
                 color: item == null
                     ? (widget.strongHeader ? const Color(0xff285b51) : const Color(0xffeaf0ee))
@@ -178,7 +178,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                                 overflow: TextOverflow.ellipsis,
                                                 textAlign: TextAlign.left,
                                                 style: TextStyle(
-                                                    fontSize: 13,
+                                                    fontSize: widget.strongHeader ? 12 : 13,
                                                     color: widget.strongHeader ? Colors.white : const Color(0xff202826),
                                                     fontWeight: FontWeight.w600),
                                               ),
@@ -200,8 +200,8 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               textAlign: TextAlign.left,
-                                              style: const TextStyle(
-                                                  fontSize: 13,
+                                              style: TextStyle(
+                                                  fontSize: widget.strongHeader ? 12 : 13,
                                                   color: Color(0xff202826),
                                                   fontWeight: FontWeight.normal)))))
                       ]))),
@@ -210,13 +210,14 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                     width: widget.actionWidth,
                     child: Center(
                         child: item == null
-                            ? Text('관리', style: TextStyle(color: widget.strongHeader ? Colors.white : null))
+                            ? Text('관리', style: TextStyle(color: widget.strongHeader ? Colors.white : null, fontSize: widget.strongHeader ? 12 : null, fontWeight: widget.strongHeader ? FontWeight.w600 : null))
                             : widget.actions?.call(item.id) ??
                                 WebCommonButton.pill(
                                     text: '수정',
                                     type: WebButtonType.edit,
                                     minWidth: 56,
-                                    height: 28,
+                                    height: widget.strongHeader ? 24 : 28,
+                                    radius: widget.strongHeader ? 5 : 999,
                                     onPressed: () => widget.onEdit?.call(item.id))))
             ]));
       }
