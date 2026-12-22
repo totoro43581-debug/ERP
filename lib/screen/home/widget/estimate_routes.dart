@@ -83,7 +83,7 @@ extension _EstimateRoutes on _HomeScreenWebState {
                   context: context,
                   builder: (ctx) => AlertDialog(
                     title: const Text('계약 견적서 설정'),
-                    content: Text('선택한 ${latest['version'] ?? latest['revision'] ?? 1}차 견적서를 기존 프로젝트의 계약 견적서로 설정하시겠습니까? 기존 결제금액은 유지됩니다.'),
+                    content: Text('선택한 ${latest['version'] ?? latest['revision'] ?? 1}차 견적서를 기존 프로젝트의 계약 견적서로 설정하시겠습니까? 자동계산이 켜져 있으면 결제금액도 연동됩니다.'),
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
                       TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('설정')),
@@ -99,7 +99,34 @@ extension _EstimateRoutes on _HomeScreenWebState {
                   notice('프로젝트 정보가 변경되었습니다. 다시 시도해 주세요.');
                   return;
                 }
-                await ref.update({'contractEstimate': estimateId, 'updatedAt': ErpStore.serverTime});
+                final payment = <String, dynamic>{};
+                if (current['autoCalc'] != false) {
+                  if (['Deposit', 'Start', 'Mid1', 'Mid2', 'Final'].any((k) => current['pay${k}Checked'] == true)) {
+                    notice('입금 확인된 내역이 있어 자동 변경할 수 없습니다.');
+                    return;
+                  }
+                  if (total != total.round()) {
+                    notice('현재 결제 화면은 원 단위 금액만 지원합니다.');
+                    return;
+                  }
+                  final gross = total.toInt();
+                  final deposit = (gross * .1).round();
+                  final start = (gross * .3).round();
+                  final mid1 = (gross * .4).round();
+                  final amounts = {'Deposit': deposit, 'Start': start, 'Mid1': mid1, 'Mid2': 0, 'Final': gross - deposit - start - mid1};
+                  var supplyTotal = 0;
+                  for (final entry in amounts.entries) {
+                    final supply = (entry.value / 1.1).round();
+                    supplyTotal += supply;
+                    payment['pay${entry.key}Supply'] = supply;
+                    payment['pay${entry.key}Vat'] = entry.value - supply;
+                    payment['pay${entry.key}Sum'] = entry.value;
+                  }
+                  payment['payTotalSupply'] = supplyTotal;
+                  payment['payTotalVat'] = gross - supplyTotal;
+                  payment['payTotalSum'] = gross;
+                }
+                await ref.update({'contractEstimate': estimateId, ...payment, 'updatedAt': ErpStore.serverTime});
               }
               final updated = (await ref.get()).data();
               if (!mounted) return;
