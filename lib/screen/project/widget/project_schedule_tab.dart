@@ -110,11 +110,11 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
     }
 
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xffdceeff)),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0xFFDDE5E3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,7 +129,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB),
+                      color: const Color(0xFF285B51),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     alignment: Alignment.center,
@@ -159,9 +159,9 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                       });
                     },
                     style: OutlinedButton.styleFrom(
-                      backgroundColor: _isEditingSchedule ? const Color(0xFFDCEEFF) : Colors.white,
+                      backgroundColor: _isEditingSchedule ? const Color(0xFFDDE5E3) : Colors.white,
                       foregroundColor: Colors.black,
-                      side: const BorderSide(color: Color(0xFFDCEEFF)),
+                      side: const BorderSide(color: Color(0xFFDDE5E3)),
                     ),
                     child: Text(_isEditingSchedule ? '일정수정 완료' : '일정수정'),
                   ),
@@ -169,7 +169,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                   OutlinedButton(onPressed: _exportCalendarAsImage, child: const Text('파일저장')),
                   const SizedBox(width: 8),
                   ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xff1e293b), foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF285B51), foregroundColor: Colors.white),
                     onPressed: () {},
                     child: const Text('안내문 인쇄'),
                   ),
@@ -182,7 +182,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 '💡 날짜를 클릭하여 공정을 등록하고, 일정 바의 [+] [-] 버튼을 눌러 기간을 정확하게 연장하거나 단축하세요.',
-                style: TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 12, color: const Color(0xFF285B51), fontWeight: FontWeight.w600),
               ),
             ),
           const SizedBox(height: 12),
