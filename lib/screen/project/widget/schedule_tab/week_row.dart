@@ -41,7 +41,7 @@ extension _WeekRow on _ProjectScheduleTabContentState {
 
     return Container(
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xffdceeff), width: 1)),
+        border: Border(bottom: BorderSide(color: Color(0xFFDDE5E3), width: 1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -57,7 +57,7 @@ extension _WeekRow on _ProjectScheduleTabContentState {
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                     decoration: BoxDecoration(
                       color: isCurrentMonth ? Colors.white : Colors.grey[50],
-                      border: const Border(right: BorderSide(color: Color(0xffdceeff), width: 1)),
+                      border: const Border(right: BorderSide(color: Color(0xFFDDE5E3), width: 1)),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -73,7 +73,7 @@ extension _WeekRow on _ProjectScheduleTabContentState {
                           ),
                         ),
                         if (_isEditingSchedule)
-                          const Icon(Icons.add_circle_outline, size: 12, color: Colors.blue),
+                          const Icon(Icons.add_circle_outline, size: 12, color: Color(0xFF285B51)),
                       ],
                     ),
                   ),
