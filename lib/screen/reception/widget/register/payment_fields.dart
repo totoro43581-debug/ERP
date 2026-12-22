@@ -158,13 +158,14 @@ extension _PaymentFields on _ReceptionRegisterScreenWebState {
 
   void _recalcAll() {
     if (!_autoCalc) return;
-    _recalcRow(_totalSupply, _totalVat, _totalSum);
-    _recalcRow(_depositSupply, _depositVat, _depositSum);
-    _recalcRow(_startSupply, _startVat, _startSum);
-    _recalcRow(_mid1Supply, _mid1Vat, _mid1Sum);
-    _recalcRow(_mid2Supply, _mid2Vat, _mid2Sum);
-    _recalcRow(_finalSupply, _finalVat, _finalSum);
     _recalcTotalFromParts();
+  }
+
+  void _distributeTotal() {
+    if (!_autoCalc) return;
+    _recalcRow(_totalSupply, _totalVat, _totalSum);
+    final total = _moneyToInt(_totalSum);
+    _applyPaymentTotal(total);
   }
 
   // 분할금(계약금~막대금) 합계로 최초 결제금액 자동 반영(원하신 화면 느낌 유지)
