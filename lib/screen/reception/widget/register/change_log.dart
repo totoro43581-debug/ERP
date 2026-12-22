@@ -38,7 +38,13 @@ extension _ChangeLog on _ReceptionRegisterScreenWebState {
       'consultMethod': '상담방법',
       'type': '유형',
       'receptionSource': '접수유형',
-      'consultRounds': '상담 차수'
+      'consultRounds': '상담 차수',
+      'contractDate': '계약일자',
+      'contractEstimate': '계약 견적서',
+      'payTotalSum': '계약금액',
+      'autoCalc': '자동계산',
+      'siteFinalEstimatePublic': '견적 공개',
+      'sitePhotoPublic': '사진 공개'
     };
     final changed = <String>[];
     for (final entry in fields.entries) {
@@ -68,7 +74,7 @@ extension _ChangeLog on _ReceptionRegisterScreenWebState {
           'event': 'receptionChange',
           'actor': _actor,
           'actorId': Supabase.instance.client.auth.currentUser?.id,
-          'changes': changed.isEmpty ? '접수 정보 저장' : changed.join(', '),
+          'changes': changed.isEmpty ? (widget.contractOnly ? '계약 정보 저장' : '접수 정보 저장') : changed.join(', '),
           'createdAt': ErpStore.serverTime
         }
       }
