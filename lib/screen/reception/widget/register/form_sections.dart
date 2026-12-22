@@ -2,6 +2,20 @@ part of '../../reception_register_screen_web.dart';
 
 extension _FormSections on _ReceptionRegisterScreenWebState {
   Widget _form(TextStyle labelStyle) {
+    if (widget.contractOnly) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _contractDetailView(labelStyle),
+          const SizedBox(height: 16),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            OutlinedButton(onPressed: _saving ? null : widget.onCancel, child: const Text('수정취소')),
+            const SizedBox(width: 8),
+            FilledButton(onPressed: _saving ? null : _submit, child: const Text('수정완료')),
+          ]),
+        ],
+      );
+    }
     // ✅ 수정1차: 계약/시공중/완료에서는 "접수유형/상담차수" 숨김
     final bool hideMeetingSection =
         _isEdit && (_statusLabel == '계약' || _statusLabel == '시공중' || _statusLabel == '완료');
