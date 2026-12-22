@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hoho/screen/reception/reception_register_screen_web.dart';
 import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/screen/project/widget/project_header_card.dart';
 import 'package:hoho/screen/project/widget/project_amount_card.dart';
@@ -26,20 +27,20 @@ class ProjectDetailScreenWeb extends StatefulWidget {
 }
 
 class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
+  bool _editingContract = false;
   int _selectedTab = 0; // 0: 일정, 1: 상담, 2: 고객 페이지, 3: 견적·계약, ...
 
   final List<String> _tabs = const [
     '일정',
     '상담',
-    '고객 페이지',
-    '견적·계약',
+    '고객페이지',
+    '계약',
+    '견적',
     '마감재',
     '발주',
     '현장',
-    '드라이브',
     '지출',
-    '편의기능',
-    'A/S',
+    'AS',
     '정산'
   ];
 
@@ -232,6 +233,31 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
       case 1:
         return ProjectConsultationTabContent(projectData: widget.projectData);
       case 3:
+        final id = _s(widget.projectData['id'] ?? widget.projectData['docId']);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Card(
+              child: ListTile(
+                title: const Text('계약 관리'),
+                subtitle: Text('계약금액: ${widget.projectData['payTotalSum'] ?? 0}원'),
+                trailing: OutlinedButton(
+                  onPressed: id.isEmpty || _editingContract ? null : () => setState(() => _editingContract = true),
+                  child: const Text('수정'),
+                ),
+              ),
+            ),
+            if (_editingContract)
+              ReceptionRegisterScreenWeb(
+                key: ValueKey('contract:$id'),
+                editingDocId: id,
+                contractOnly: true,
+                onSubmit: (data) => setState(() => widget.projectData.addAll(data)),
+                onCancel: () => setState(() => _editingContract = false),
+              ),
+          ],
+        );
+      case 4:
         return ProjectEstimateTabContent(
           projectData: widget.projectData,
           onOpenEstimateEdit: widget.onOpenEstimateEdit,
