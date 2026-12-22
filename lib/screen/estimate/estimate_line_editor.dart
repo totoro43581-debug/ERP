@@ -62,16 +62,22 @@ class _LineState extends State<EstimateLineEditor> {
     final statusToggle = InkWell(
       onTap: () {
         setState(() {
-          if (!widget.line.isAdditional && !widget.line.isExcluded) {
-            widget.line.isAdditional = true;
-            widget.line.isExcluded = false;
-          } else if (widget.line.isAdditional && !widget.line.isExcluded) {
-            widget.line.isAdditional = false;
-            widget.line.isExcluded = true;
+          if (!line.isAdditional && !line.isExcluded) {
+            line.isAdditional = true;
+            line.quantity = (line.quantity + 1).clamp(0, 999999.999);
+          } else if (line.isAdditional && !line.isExcluded) {
+            line.isAdditional = false;
+            line.quantity = (line.quantity - 1).clamp(0, 999999.999);
+            // A remaining quantity must still be included in the estimate.
+            line.isExcluded = line.quantity == 0;
           } else {
-            widget.line.isAdditional = false;
-            widget.line.isExcluded = false;
+            line.isAdditional = false;
+            line.isExcluded = false;
+            line.quantity = (line.quantity + 1).clamp(0, 999999.999);
           }
+          final rounded = (line.quantity * 1000).round() / 1000;
+          line.quantity = rounded == rounded.truncate() ? rounded.truncate() : rounded;
+          qty.text = line.quantity.toString();
         });
         widget.changed();
       },
