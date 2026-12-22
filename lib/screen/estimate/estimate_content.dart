@@ -107,8 +107,10 @@ class _ContentState extends State<EstimateContent> {
                     representative.quantity = 0;
                     representative.isAdditional = false;
                     representative.isExcluded = false;
+                    representative.syncStatus();
                     expanded.remove(id);
                   }
+                  item.syncStatus();
                   _representatives[id] = item;
                 });
                 widget.changed();
