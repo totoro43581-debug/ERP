@@ -10,7 +10,8 @@ import 'package:hoho/service/erp_store.dart';
 class EstimateFormScreenWeb extends StatefulWidget {
   final String estimateId;
   final VoidCallback onBack;
-  const EstimateFormScreenWeb({super.key, required this.estimateId, required this.onBack});
+  final ValueChanged<String>? onRevisionCreated;
+  const EstimateFormScreenWeb({super.key, required this.estimateId, required this.onBack, this.onRevisionCreated});
   @override
   State<EstimateFormScreenWeb> createState() => EstimateFormState();
 }
@@ -26,6 +27,19 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
 
   void changed() {
     setState(() => dirty = true);
+  }
+
+  @override
+  void didUpdateWidget(covariant EstimateFormScreenWeb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.estimateId != widget.estimateId) {
+      draft = null;
+      snapData = null;
+      manager = null;
+      _baselineLines = null;
+      dirty = false;
+      loading = _loadEstimate();
+    }
   }
 
   Future<Map<String, dynamic>> _loadEstimate() async {
@@ -159,7 +173,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
         dirty = false;
         notify('$newVersion차 견적서로 새로운 차수가 생성 및 저장되었습니다.');
         await openEstimatePdfWindow(estimateId: docRef.id, customerMode: false, draftOverride: copy);
-        if (mounted) widget.onBack();
+        if (mounted) widget.onRevisionCreated?.call(docRef.id);
       }
     } catch (e) {
       if (mounted) notify('새 차수 저장 실패: $e');
@@ -181,7 +195,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
                 child: const Text('견적 다시 불러오기'))
           ]));
         }
-        if (!snap.hasData) {
+        if (snap.connectionState != ConnectionState.done || !snap.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
         snapData ??= snap.data!;
