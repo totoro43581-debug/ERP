@@ -273,13 +273,13 @@ class _ConsultationListScreenWebState extends State<ConsultationListScreenWeb> {
           selectedIndex: _spaceGroupIndex,
           onChanged: (i) => _change(() => _spaceGroupIndex = i),
         ),
-        const SizedBox(height: 18, child: VerticalDivider(width: 5, thickness: 1, color: Color(0xffb9cdc6))),
+        const ListFilterDivider(),
         ListFilterGroup(
           compact: true, labels: const ['전체', '시지·경산', '월성', '수성못', '침산', '전화'],
           selectedIndex: _areaGroupIndex,
           onChanged: (i) => _change(() => _areaGroupIndex = i),
         ),
-        const SizedBox(height: 18, child: VerticalDivider(width: 5, thickness: 1, color: Color(0xffb9cdc6))),
+        const ListFilterDivider(),
         ListFilterGroup(
           compact: true, labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
           selectedIndex: _datePresetIndex,
