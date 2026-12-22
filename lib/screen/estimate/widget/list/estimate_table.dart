@@ -216,7 +216,7 @@ extension _EstimateTable on _EstimateListScreenWebState {
                   '차수': '${_revision(data)}차',
                   '견적서': estimateTitle.isEmpty ? '인테리어 견적서' : estimateTitle,
                   '주소': address,
-                  '견적금액': won((data['estimateTotal'] as num?)?.toInt() ?? 0),
+                  '견적금액': won((data['estimateTotal'] as num?) ?? 0),
                   '면적': area,
                   '매니저': managerName,
                   '공사시작일': startDate,
