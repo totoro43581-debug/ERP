@@ -24,7 +24,7 @@ extension _ContractDetails on _ReceptionRegisterScreenWebState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('계약 상세', style: widget.contractOnly ? labelStyle.copyWith(fontSize: 15, fontWeight: FontWeight.w600) : labelStyle),
+        Text('계약 상세', style: widget.contractOnly ? labelStyle.copyWith(fontSize: 16, fontWeight: FontWeight.w600) : labelStyle),
         const SizedBox(height: 12),
 
         // 계약일자
@@ -52,6 +52,7 @@ extension _ContractDetails on _ReceptionRegisterScreenWebState {
             key: ValueKey(_estimateOptions.any((e) => e.id == _contractEstimate) ? _contractEstimate : null),
             initialValue: _estimateOptions.any((e) => e.id == _contractEstimate) ? _contractEstimate : null,
             isExpanded: true,
+            style: widget.contractOnly ? const TextStyle(fontFamily: 'Pretendard', fontSize: 14, fontWeight: FontWeight.w400, color: Color(0xFF202826)) : null,
             decoration: widget.contractOnly ? _decoration() : const InputDecoration(
               isDense: true,
               border: OutlineInputBorder(),
