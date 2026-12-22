@@ -133,7 +133,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
         final checked = item != null && widget.selected.contains(item.id);
         final assigned = item == null ? true : WebListUtils.isAssigned(item.data);
         return Container(
-            height: widget.strongHeader ? (item == null ? 32 : 34) : (item == null ? 36 : 40),
+            height: widget.strongHeader ? (item == null ? 34 : 38) : (item == null ? 36 : 40),
             decoration: BoxDecoration(
                 color: item == null
                     ? (widget.strongHeader ? const Color(0xff285b51) : const Color(0xffeaf0ee))
@@ -142,7 +142,8 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                         : assigned
                             ? Colors.white
                             : const Color(0xfff5f8f7),
-                border: Border(bottom: BorderSide(color: widget.strongHeader ? const Color(0xffb9cdc6) : const Color(0xffdde5e3)))),
+                borderRadius: item == null ? const BorderRadius.vertical(top: Radius.circular(6)) : null,
+                border: item == null ? null : const Border(bottom: BorderSide(color: Color(0xffdde5e3)))),
             child: Row(children: [
               if (hasHidden)
                 SizedBox(
@@ -169,8 +170,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                         for (final key in columns)
                           Container(
                               alignment: Alignment.centerLeft,
-                              decoration: const BoxDecoration(
-                                  border: Border(right: BorderSide(color: Color(0xffdde5e3), width: 0.5))),
+                              
                               width: columns.length == 1
                                   ? w - controls - (hasHidden ? 36 : 0)
                                   : widths[key]! +
@@ -191,7 +191,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                         widget.onSort?.call(key, _sortAscending);
                                       },
                                       child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                                        padding: const EdgeInsets.symmetric(horizontal: 6),
                                         child: Row(
                                           children: [
                                             Expanded(
@@ -201,7 +201,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                                 overflow: TextOverflow.ellipsis,
                                                 textAlign: TextAlign.left,
                                                 style: TextStyle(
-                                                    fontSize: widget.strongHeader ? 12 : 13,
+                                                    fontSize: 13,
                                                     color: widget.strongHeader ? Colors.white : const Color(0xff202826),
                                                     fontWeight: FontWeight.w600),
                                               ),
@@ -218,7 +218,7 @@ class _ResponsiveGridState extends State<ResponsiveGrid> {
                                     )
                                   : (widget.customCell?.call(key, item) ??
                                       Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                                          padding: const EdgeInsets.symmetric(horizontal: 6),
                                           child: Text(item.values[key] ?? '',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
