@@ -36,11 +36,12 @@ class EstimateDatabase {
   }
 
   static Future<void> save(String id, EstimateDraft draft,
-      {EstimateManager? manager, Map<String, dynamic>? expected}) async {
+      {EstimateManager? manager, Map<String, dynamic>? expected, List? baselineLines}) async {
     if (draft.error != null) throw StateError(draft.error!);
     if (expected != null) checkExpected(expected, await read(id));
     await _records.doc(id).update({
       ...draft.toMap(),
+      if (baselineLines != null) 'revisionBaselineLines': baselineLines,
       if (manager != null) ...{
         'managerUid': manager.id,
         'managerName': manager.name
