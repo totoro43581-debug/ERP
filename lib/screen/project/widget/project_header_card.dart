@@ -15,11 +15,11 @@ class ProjectHeaderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xffdceeff)),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0xffDDE5E3)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -28,7 +28,7 @@ class ProjectHeaderCard extends StatelessWidget {
             children: [
               Text(
                 projectName,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Colors.black),
               ),
             ],
           ),
