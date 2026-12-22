@@ -17,7 +17,7 @@ class EstimateFormScreenWeb extends StatefulWidget {
 }
 
 class EstimateFormState extends State<EstimateFormScreenWeb> {
-  late Future<Map<String, dynamic>> loading = EstimateDatabase.read(widget.estimateId);
+  late Future<Map<String, dynamic>> loading = _loadEstimate();
   EstimateDraft? draft;
   EstimateManager? manager;
   Map<String, dynamic>? snapData;
@@ -44,36 +44,27 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
   @override
   void initState() {
     super.initState();
-    _loadPreviousNames();
+
   }
 
-  Future<void> _loadPreviousNames() async {
-    try {
-      final data = await EstimateDatabase.read(widget.estimateId);
-      final currentVersion = int.tryParse((data['version'] ?? data['revision'] ?? 1).toString()) ?? 1;
-      if (currentVersion <= 1) return;
+  Future<Map<String, dynamic>> _loadEstimate() async {
+    final data = await EstimateDatabase.read(widget.estimateId);
+    final current = EstimateDraft(data['estimateLines'] ?? const []);
+    final version = int.tryParse('${data['version'] ?? data['revision'] ?? 1}') ?? 1;
+    if (version > 1) {
       final receptionId = data['receptionId']?.toString();
-
+      if (receptionId == null || receptionId.isEmpty) throw StateError('이전 견적의 현장 식별값이 없습니다.');
       final qs = await ErpStore.instance.collection('estimates').get();
-      for (final doc in qs.docs) {
+      final matches = qs.docs.where((doc) {
         final d = doc.data();
-        final v = int.tryParse((d['version'] ?? d['revision'] ?? 1).toString()) ?? 1;
-        final recId = d['receptionId']?.toString();
-        if (v == currentVersion - 1 && (receptionId == null || recId == receptionId)) {
-          final lines = d['estimateLines'] ?? const [];
-          final names = <String>{};
-          for (final l in lines) {
-            if (l is Map && l['name'] != null) {
-              names.add(l['name'].toString().trim());
-            }
-          }
-          if (mounted) {
-            setState(() => previousNames = names);
-          }
-          break;
-        }
-      }
-    } catch (_) {}
+        return d['isDeleted'] != true && d['receptionId']?.toString() == receptionId &&
+          int.tryParse('${d['version'] ?? d['revision'] ?? 1}') == version - 1;
+      }).toList();
+      if (matches.length != 1) throw StateError('이전 견적 차수를 확인할 수 없습니다.');
+      current.compareWith(EstimateDraft(matches.single.data()['estimateLines'] ?? const []));
+    }
+    draft = current;
+    return data;
   }
 
   Future<void> requestLeave(VoidCallback leavePage) async {
@@ -181,7 +172,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
               child: Wrap(children: [
             TextButton(onPressed: widget.onBack, child: const Text('목록')),
             TextButton(
-                onPressed: () => setState(() => loading = EstimateDatabase.read(widget.estimateId)),
+                onPressed: () => setState(() => loading = _loadEstimate()),
                 child: const Text('견적 다시 불러오기'))
           ]));
         }
