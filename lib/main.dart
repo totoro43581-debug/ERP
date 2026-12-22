@@ -60,7 +60,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: Colors.white,
-        elevatedButtonTheme: ElevatedButtonThemeData(style:ElevatedButton.styleFrom(foregroundColor:Colors.white,backgroundColor:const Color(0xFF35685F))),
+        elevatedButtonTheme: ElevatedButtonThemeData(style:ElevatedButton.styleFrom(foregroundColor:Colors.white,backgroundColor:const Color(0xFF285B51))),
         fontFamily: 'Pretendard',
         textTheme: erpTypography,
 
@@ -68,12 +68,14 @@ class MyApp extends StatelessWidget {
         // 수정1차(누적): 팝업/다이얼로그 배경을 항상 White로 고정(에러 없는 안전 버전)
         // ============================================================
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF35685F),
+          seedColor: const Color(0xFF285B51),
           brightness: Brightness.light,
         ).copyWith(
-          secondary: const Color(0xFF35685F), error: const Color(0xFFB42318), onError: Colors.white, surfaceContainerHighest: const Color(0xFFEAF0EE), surfaceContainerLow:Colors.white, surfaceContainer:Colors.white, surface: Colors.white, surfaceTint: Colors.transparent, primary: const Color(0xFF35685F), onPrimary: Colors.white, primaryContainer: const Color(0xFFEAF0EE), onPrimaryContainer: const Color(0xFF183D37), onSurface: const Color(0xFF202826), outline: const Color(0xFF829994), outlineVariant: const Color(0xFFDDE5E3),
+          secondary: const Color(0xFF285B51), error: const Color(0xFFB42318), onError: Colors.white, surfaceContainerHighest: const Color(0xFFEAF0EE), surfaceContainerLow:Colors.white, surfaceContainer:Colors.white, surface: Colors.white, surfaceTint: Colors.transparent, primary: const Color(0xFF285B51), onPrimary: Colors.white, primaryContainer: const Color(0xFFEAF0EE), onPrimaryContainer: const Color(0xFF183D37), onSurface: const Color(0xFF202826), outline: const Color(0xFF829994), outlineVariant: const Color(0xFFDDE5E3),
         ),
 
+        outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)), minimumSize: const Size(0, 32))),
+        filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)), minimumSize: const Size(0, 32))),
         dialogTheme: const DialogThemeData(
           backgroundColor: Colors.white,
         ),
