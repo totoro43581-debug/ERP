@@ -4,14 +4,14 @@ extension _ConsultationInput on _ProjectConsultationTabContentState {
   List<Widget> _consultationInput(BuildContext context) => [
         // Top Input Card: 통화·상담 기록 남기기
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xffdceeff)),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: const Color(0xFFDDE5E3)),
             boxShadow: [
               BoxShadow(
-                color: Colors.blue.withValues(alpha: 0.04),
+                color: const Color(0xFF285B51).withValues(alpha: 0.04),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -35,9 +35,9 @@ extension _ConsultationInput on _ProjectConsultationTabContentState {
                 decoration: InputDecoration(
                   hintText: '통화·문자 내용을 입력하거나 붙여넣고 [등록] 또는 [정해야 할 것]을 누르세요...',
                   hintStyle: TextStyle(fontSize: 13, color: Colors.grey[400]),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey[300]!)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey[300]!)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB))),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: Colors.grey[300]!)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: Colors.grey[300]!)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: Color(0xFF285B51))),
                 ),
               ),
               if (_attachedImageUrl != null) ...[
@@ -85,7 +85,7 @@ extension _ConsultationInput on _ProjectConsultationTabContentState {
                               Text('${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}',
                                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                               const SizedBox(width: 6),
-                              const Icon(Icons.calendar_today, size: 14, color: Color(0xFF2563EB)),
+                              const Icon(Icons.calendar_today, size: 14, color: Color(0xFF285B51)),
                             ],
                           ),
                         ),
@@ -138,8 +138,8 @@ extension _ConsultationInput on _ProjectConsultationTabContentState {
                     children: [
                       OutlinedButton(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF2563EB),
-                          side: const BorderSide(color: Color(0xFF2563EB)),
+                          foregroundColor: const Color(0xFF285B51),
+                          side: const BorderSide(color: Color(0xFF285B51)),
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         ),
@@ -149,7 +149,7 @@ extension _ConsultationInput on _ProjectConsultationTabContentState {
                       const SizedBox(width: 8),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: const Color(0xFF285B51),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
