@@ -76,8 +76,8 @@ class EstimateDraft {
     // 2. Merge saved rows into groups cleanly by code or name
     for (final row in saved) {
       final groupName = row['group']?.toString();
-      if (groupName == null || !groups.containsKey(groupName)) continue;
-      final list = groups[groupName]!;
+      if (groupName == null) continue;
+      final list = groups.putIfAbsent(groupName, () => []);
 
       final code = row['code']?.toString();
       final name = (row['name'] ?? '').toString().trim();
@@ -86,7 +86,7 @@ class EstimateDraft {
       if (code != null && code.isNotEmpty) {
         target = list.where((l) => l.code == code).firstOrNull;
       }
-      if (code == null || code.isEmpty) target = list.where((l) => l.custom && l.name.trim() == name).firstOrNull;
+      // Custom rows are independent, even when names match.
 
       if (target != null) {
         target.quantity = num.tryParse(row['quantity']?.toString() ?? '0') ?? target.quantity;
