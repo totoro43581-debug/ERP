@@ -31,20 +31,20 @@ class _HeaderState extends State<EstimateHeader> {
   }
 
   Widget field(String label, String text, {Widget? extra}) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
           color: Colors.white,
-          border: Border.all(color: const Color(0xffdceeff), width: 0.5)),
+          border: Border.all(color: const Color(0xffdde5e3), width: 0.5)),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(label,
-                style: const TextStyle(fontSize: 12, color: Colors.black87)),
-            const SizedBox(height: 6),
+                style: const TextStyle(fontSize: 11, color: Colors.black87)),
+            const SizedBox(height: 3),
             SelectableText(text.isEmpty ? '—' : text,
                 style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: Colors.black)),
             if (extra != null) ...[const SizedBox(height: 5), extra]
@@ -60,11 +60,11 @@ class _HeaderState extends State<EstimateHeader> {
         }
         final users = s.data ?? const <EstimateManager>[];
         return Container(
-            height: 34,
+            height: 28,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: const Color(0xffbbdcff))),
+                border: Border.all(color: const Color(0xffdde5e3))),
             child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                     isExpanded: true,
@@ -118,17 +118,17 @@ class _HeaderState extends State<EstimateHeader> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             SizedBox(
-                height: wide ? 50 : 40,
+                height: wide ? 34 : 30,
                 child: const Row(children: [
                   Expanded(
                       child: Align(
                           alignment: Alignment.centerRight,
                           child: Text('인테리어 견적서',
                               style: TextStyle(
-                                  fontSize: 18,
+                                  fontSize: 15,
                                   fontWeight: FontWeight.bold))))
                 ])),
-            const Divider(height: 1, color: Colors.black),
+            const Divider(height: 1, color: const Color(0xff285b51)),
             if (wide) ...[
               band(fields.take(4).toList(), [1, 1, 1, 1]),
               band(fields.skip(4).toList(), [3, 1, 1, 1])
