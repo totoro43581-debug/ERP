@@ -89,8 +89,8 @@ class _ProjectListScreenWebState extends State<ProjectListScreenWeb> {
 
   Widget _filters() {
     return Wrap(
-      spacing: 10,
-      runSpacing: 6,
+      spacing: 4,
+      runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         ListFilterGroup(
@@ -99,12 +99,14 @@ class _ProjectListScreenWebState extends State<ProjectListScreenWeb> {
           selectedIndex: _spaceGroupIndex,
           onChanged: (i) => setState(() => _spaceGroupIndex = i),
         ),
+        const ListFilterDivider(),
         ListFilterGroup(
           compact: true,
           labels: const ['전체', '시지·경산', '월성', '수성못', '침산'],
           selectedIndex: _areaGroupIndex,
           onChanged: (i) => setState(() => _areaGroupIndex = i),
         ),
+        const ListFilterDivider(),
         ListFilterGroup(
           compact: true,
           labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
