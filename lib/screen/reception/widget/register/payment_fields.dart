@@ -50,10 +50,10 @@ extension _PaymentFields on _ReceptionRegisterScreenWebState {
       decoration: BoxDecoration(color: const Color(0xFF285B51), borderRadius: BorderRadius.circular(4)),
       child: Row(children: [
         for (final label in ['공급가액', '부가세', '합계', '결제일']) ...[
-          Expanded(child: Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500))),
+          Expanded(child: Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500))),
           const SizedBox(width: 8),
         ],
-        const SizedBox(width: 74, child: Text('입금 확인', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 12))),
+        const SizedBox(width: 74, child: Text('입금 확인', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 13))),
       ]),
     );
   }
@@ -130,7 +130,7 @@ extension _PaymentFields on _ReceptionRegisterScreenWebState {
     return TextField(
       controller: c,
       textAlign: widget.contractOnly ? TextAlign.right : TextAlign.start,
-      style: widget.contractOnly ? const TextStyle(fontSize: 13, color: Color(0xFF202826)) : null,
+      style: widget.contractOnly ? const TextStyle(fontSize: 14, color: Color(0xFF202826)) : null,
       readOnly: readOnlyIfAuto ? _autoCalc : false,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
