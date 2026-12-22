@@ -80,19 +80,19 @@ class _ListToolbarState extends State<_ListToolbar> {
           ]
         ]);
         return Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8, vertical: c.compactToolbar ? 5 : 7),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(crossAxisAlignment: c.compactToolbar ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
                 actions,
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 Expanded(child: inline ? (c.compactToolbar ? Align(alignment: Alignment.centerLeft, child: c.filters) : Center(child: c.filters)) : const SizedBox.shrink()),
                 if (!compact) SizedBox(width: c.compactToolbar ? (c.showRegisterButton ? 230 : 150) : 284, child: search)
               ]),
               if (compact) search,
               if (!inline && (!compact || expanded) && c.filters != null)
-                Padding(padding: const EdgeInsets.only(top: 4), child: c.filters),
+                Padding(padding: const EdgeInsets.only(top: 8), child: c.filters),
               if (c.secondaryFilters != null && (!compact || expanded))
-                Padding(padding: const EdgeInsets.only(top: 4), child: c.secondaryFilters)
+                Padding(padding: const EdgeInsets.only(top: 8), child: c.secondaryFilters)
             ]));
       });
 }
