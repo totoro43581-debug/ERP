@@ -52,7 +52,7 @@ extension _FormControls on _ReceptionRegisterScreenWebState {
 
   InputDecoration _decoration({String? hintText}) {
     if (widget.contractOnly) {
-      return InputDecoration(hintText: hintText, isDense: true, constraints: const BoxConstraints(minHeight: 34), contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9), enabledBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(4)), borderSide: BorderSide(color: Color(0xFFDDE5E3))), focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(4)), borderSide: BorderSide(color: Color(0xFF285B51))));
+      return InputDecoration(hintText: hintText, isDense: true, constraints: const BoxConstraints(minHeight: 36), contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9), enabledBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(4)), borderSide: BorderSide(color: Color(0xFFDDE5E3))), focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(4)), borderSide: BorderSide(color: Color(0xFF285B51))));
     }
     return const InputDecoration(
       border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))),
