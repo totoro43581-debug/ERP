@@ -55,16 +55,18 @@ class WebListScaffold extends StatelessWidget {
         final topBar = _ListToolbar(config: this);
         return SizedBox(
             height: safeH,
-            child: Column(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: safeH * 0.55),
+                    constraints: BoxConstraints(maxHeight: safeH * 0.45),
                     child: SingleChildScrollView(primary: false, child: topBar)),
-                const Divider(height: 1),
+                const SizedBox(height: 8),
                 Expanded(child: _VerticalTable(childTable)),
               ],
-            ));
+            )));
       },
     );
   }
@@ -141,8 +143,8 @@ class ListFilterGroup extends StatelessWidget {
     final isSelected = List<bool>.generate(labels.length, (i) => i == selectedIndex);
 
     return Wrap(
-        spacing: compact ? 2 : 3,
-        runSpacing: 3,
+        spacing: 4,
+        runSpacing: 4,
         children: List.generate(
             labels.length,
             (i) => OutlinedButton(
@@ -154,7 +156,7 @@ class ListFilterGroup extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 7),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
                     side:
-                        BorderSide(color: compact ? (isSelected[i] ? const Color(0xff285b51) : const Color(0xffb9cdc6)) : (isSelected[i] ? const Color(0xff829994) : const Color(0xffdde5e3))),
+                        BorderSide(color: compact ? (isSelected[i] ? const Color(0xff285b51) : const Color(0xffdde5e3)) : (isSelected[i] ? const Color(0xff829994) : const Color(0xffdde5e3))),
                     backgroundColor: compact ? (isSelected[i] ? const Color(0xff285b51) : const Color(0xfff3f6f5)) : (isSelected[i] ? const Color(0xffeaf0ee) : Colors.white)),
                 onPressed: () => onChanged(i),
                 child: Text(labels[i], style: TextStyle(fontSize: compact ? 13 : 12, fontWeight: FontWeight.w500)))));
@@ -181,7 +183,7 @@ class _VerticalTableState extends State<_VerticalTable> {
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
       child: Scrollbar(
           controller: controller,
-          thumbVisibility: true,
+          thumbVisibility: false,
           child: SingleChildScrollView(
               controller: controller,
               primary: false,
