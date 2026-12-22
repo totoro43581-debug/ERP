@@ -35,12 +35,26 @@ extension _PaymentFields on _ReceptionRegisterScreenWebState {
           Icon(
             selected ? Icons.check_circle : Icons.radio_button_unchecked,
             size: 18,
-            color: selected ? Colors.black : Colors.black45,
+            color: selected ? (widget.contractOnly ? const Color(0xFF285B51) : Colors.black) : Colors.black45,
           ),
           const SizedBox(width: 6),
           Text(label),
         ],
       ),
+    );
+  }
+
+  Widget _paymentColumnHeader() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(color: const Color(0xFF285B51), borderRadius: BorderRadius.circular(4)),
+      child: Row(children: [
+        for (final label in ['공급가액', '부가세', '합계', '결제일']) ...[
+          Expanded(child: Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500))),
+          const SizedBox(width: 8),
+        ],
+        const SizedBox(width: 74, child: Text('입금 확인', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 12))),
+      ]),
     );
   }
 
@@ -58,6 +72,7 @@ extension _PaymentFields on _ReceptionRegisterScreenWebState {
         Expanded(child: _moneyTf(vat, onChanged, readOnlyIfAuto: true)),
         const SizedBox(width: 8),
         Expanded(child: _moneyTf(sum, onChanged, readOnlyIfAuto: true)),
+        if (widget.contractOnly) ...[const SizedBox(width: 8), const Expanded(child: SizedBox()), const SizedBox(width: 82)],
       ],
     );
   }
@@ -114,6 +129,8 @@ extension _PaymentFields on _ReceptionRegisterScreenWebState {
       }) {
     return TextField(
       controller: c,
+      textAlign: widget.contractOnly ? TextAlign.right : TextAlign.start,
+      style: widget.contractOnly ? const TextStyle(fontSize: 13, color: Color(0xFF202826)) : null,
       readOnly: readOnlyIfAuto ? _autoCalc : false,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
