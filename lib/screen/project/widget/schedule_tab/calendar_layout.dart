@@ -23,8 +23,8 @@ extension _CalendarLayout on _ProjectScheduleTabContentState {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB),
-                      borderRadius: BorderRadius.circular(8),
+                      color: const Color(0xFF285B51),
+                      borderRadius: BorderRadius.circular(6),
                     ),
                     alignment: Alignment.center,
                     child: const Text('H', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
@@ -44,7 +44,7 @@ extension _CalendarLayout on _ProjectScheduleTabContentState {
                 children: [
                   Text(
                     '${_currentMonth.year}년 ${_currentMonth.month.toString().padLeft(2, '0')}월',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF285B51)),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -58,15 +58,15 @@ extension _CalendarLayout on _ProjectScheduleTabContentState {
           const SizedBox(height: 20),
           Container(
             decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xffdceeff)),
-              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFDDE5E3)),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: Column(
               children: [
                 Container(
                   decoration: const BoxDecoration(
-                    color: Color(0xfff8fafc),
-                    border: Border(bottom: BorderSide(color: Color(0xffdceeff), width: 1)),
+                    color: Color(0xFFF5F8F7),
+                    border: Border(bottom: BorderSide(color: Color(0xFFDDE5E3), width: 1)),
                   ),
                   child: Row(
                     children: ['일', '월', '화', '수', '목', '금', '토']
