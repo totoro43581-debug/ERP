@@ -328,11 +328,24 @@ class _ReceptionRegisterScreenWebState extends State<ReceptionRegisterScreenWeb>
     }
 
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final labelStyle = TextStyle(fontSize:14, height:1.45,
+    final labelStyle = TextStyle(fontSize:widget.contractOnly ? 12 : 14, height:1.45,
       fontWeight: FontWeight.w600,
       color: dark ? const Color(0xFFDCEEFF) : Colors.black,
     );
 
+    if (widget.contractOnly) {
+      return Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: Theme.of(context).colorScheme.copyWith(primary: const Color(0xFF285B51)),
+          textTheme: Theme.of(context).textTheme.apply(fontSizeFactor: 0.9),
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFDDE5E3))),
+          child: AbsorbPointer(absorbing: _saving, child: _form(labelStyle)),
+        ),
+      );
+    }
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
       child: Center(
