@@ -54,16 +54,16 @@ class _ProjectAmountCardState extends State<ProjectAmountCard> {
     final amountText = '${formatter.format(_amount)}원';
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xffdceeff)),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0xffDDE5E3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('프로젝트 금액 (실제 견적금액)', style: TextStyle(fontSize: 12, color: Colors.grey)),
+          const Text('프로젝트 금액 (실제 견적금액)', style: TextStyle(fontSize: 13, color: Color(0xFF66736F))),
           const SizedBox(height: 6),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -74,7 +74,7 @@ class _ProjectAmountCardState extends State<ProjectAmountCard> {
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                       : Text(amountText, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black)),
                   const SizedBox(width: 8),
-                  const Text('부가세 포함', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  const Text('부가세 포함', style: TextStyle(fontSize: 13, color: Color(0xFF66736F))),
                 ],
               ),
               const Icon(Icons.chevron_right, color: Colors.grey),
