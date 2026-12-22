@@ -326,7 +326,7 @@ class ProjectTabBar extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: selectedIndex == i ? FontWeight.bold : FontWeight.normal,
-                              color: selectedIndex == i ? const Color(0xFF285B51) : Colors.grey[600],
+                              color: selectedIndex == i ? const Color(0xFF285B51) : const Color(0xFF66736F),
                             ),
                           ),
                         ),
