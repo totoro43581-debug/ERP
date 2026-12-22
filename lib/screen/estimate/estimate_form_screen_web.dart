@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'estimate_amount.dart';
 import 'estimate_content.dart';
@@ -24,34 +23,15 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
   bool dirty = false, saving = false;
   Set<String> previousNames = {};
 
-  Timer? _autoSaveTimer;
-  void _autoSave() {
-    _autoSaveTimer?.cancel();
-    _autoSaveTimer = Timer(const Duration(milliseconds: 800), () async {
-      if (draft != null && draft!.error == null && mounted) {
-        try {
-          await EstimateDatabase.save(widget.estimateId, draft!, manager: manager);
-        } catch (_) {}
-      }
-    });
-  }
-
   void changed() {
     setState(() => dirty = true);
-    _autoSave();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-
   }
 
   Future<Map<String, dynamic>> _loadEstimate() async {
     final data = await EstimateDatabase.read(widget.estimateId);
     final current = EstimateDraft(data['estimateLines'] ?? const []);
     final version = int.tryParse('${data['version'] ?? data['revision'] ?? 1}') ?? 1;
-    if (version > 1) {
+    if (version > 1 && data['revisionBaselineLines'] is! List) {
       final receptionId = data['receptionId']?.toString();
       if (receptionId == null || receptionId.isEmpty) throw StateError('이전 견적의 현장 식별값이 없습니다.');
       final qs = await ErpStore.instance.collection('estimates').get();
@@ -62,6 +42,9 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
       }).toList();
       if (matches.length != 1) throw StateError('이전 견적 차수를 확인할 수 없습니다.');
       current.compareWith(EstimateDraft(matches.single.data()['estimateLines'] ?? const []));
+    }
+    if (data['revisionBaselineLines'] is List) {
+      current.compareWith(EstimateDraft(data['revisionBaselineLines'] as List));
     }
     draft = current;
     return data;
@@ -90,6 +73,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
         content: Text(msg)));
 
   Future<void> save({bool isCustomer = false}) async {
+    if (saving) return;
     final doc = draft!;
     if (doc.error != null) {
       notify(doc.error!);
@@ -98,7 +82,8 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
     FocusScope.of(context).unfocus();
     setState(() => saving = true);
     try {
-      await EstimateDatabase.save(widget.estimateId, doc, manager: manager);
+      await EstimateDatabase.save(widget.estimateId, doc, manager: manager, expected: snapData);
+      snapData = await EstimateDatabase.read(widget.estimateId);
       if (mounted) {
         dirty = false;
         notify(isCustomer ? '고객용 견적을 저장하고 새 창으로 PDF 인쇄창을 엽니다.' : '견적을 저장하고 새 창으로 PDF 인쇄창을 엽니다.');
@@ -116,6 +101,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
   }
 
   Future<void> saveAsNewRevision() async {
+    if (saving) return;
     final doc = draft!;
     if (doc.error != null) {
       notify(doc.error!);
@@ -128,18 +114,28 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
       final receptionId = currentData['receptionId']?.toString();
 
       final qs = await ErpStore.instance.collection('estimates').get();
+      if (receptionId == null || receptionId.isEmpty) throw StateError('현장 식별값이 없습니다.');
       final allEstimates = qs.docs.map((d) => d.data()).toList();
 
       final existingVersions = allEstimates
-          .where((e) => receptionId == null || e['receptionId']?.toString() == receptionId)
+          .where((e) => e['receptionId']?.toString() == receptionId)
           .map((e) => int.tryParse((e['version'] ?? e['revision'] ?? 1).toString()) ?? 1)
           .toList();
       final maxVersion = existingVersions.isNotEmpty ? existingVersions.reduce((a, b) => a > b ? a : b) : 1;
+      final currentVersion = int.tryParse('${currentData['version'] ?? currentData['revision'] ?? 1}') ?? 1;
+      if (currentVersion != maxVersion) throw StateError('최신 차수에서 새 차수를 생성해 주세요.');
       final newVersion = maxVersion + 1;
+      final persisted = await EstimateDatabase.read(widget.estimateId);
+      EstimateDatabase.checkExpected(currentData, persisted);
+      final baseline = persisted['estimateLines'] ?? const [];
+      final copy = EstimateDraft(doc.toMap()['estimateLines'] as List);
+      copy.compareWith(EstimateDraft(baseline));
 
       final newData = {
         ...Map<String, dynamic>.from(currentData),
-        ...doc.toMap(),
+        ...copy.toMap(),
+        'revisionBaselineLines': baseline,
+        'previousEstimateId': widget.estimateId,
         'version': newVersion,
         'revision': newVersion,
         'title': '$newVersion차 견적서',
@@ -147,6 +143,8 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
         'updatedAt': ErpStore.serverTime,
       };
       newData.remove('id');
+      newData.remove('contractEstimate');
+      newData.remove('contractId');
 
       final docRef = await ErpStore.instance.collection('estimates').add(newData);
       await docRef.update({'id': docRef.id});
