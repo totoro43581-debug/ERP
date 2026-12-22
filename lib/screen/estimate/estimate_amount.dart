@@ -1,8 +1,8 @@
 import 'package:intl/intl.dart';
 import 'estimate_catalog.dart';
 
-final _currency = NumberFormat('#,##0', 'ko_KR');
-String won(int price) => '${_currency.format(price)}원';
+final _currency = NumberFormat('#,##0.###', 'ko_KR');
+String won(num price) => '${_currency.format(price)}원';
 
 String _guessUnit(String spec) {
   const commonUnits = {'개', '평', '평당', 'm', '조', 'EA', '개소', '틀', '짝', '실', '식', '세트', '통', '자', '자당'};
@@ -27,8 +27,19 @@ class EstimateLine {
   bool isExcluded;
   EstimateLine(this.code, this.name, this.unit, this.price,
       {this.quantity = 0, this.isAdditional = false, this.description = '', this.isExcluded = false});
+  num? baseQuantity;
+  int? basePrice;
+  int get quantityMilli => (quantity * 1000).round();
+  int get amountMilli => isExcluded && baseQuantity == null ? 0 : price * quantityMilli;
+  num get deltaAmount => (amountMilli - (basePrice ?? price) * ((baseQuantity ?? 0) * 1000).round()) / 1000;
+  String get deltaLabel => baseQuantity == null || deltaAmount == 0 ? '' : ' (${deltaAmount > 0 ? '+' : ''}${won(deltaAmount)})';
+  void syncStatus() {
+    if (baseQuantity == null) return;
+    isAdditional = quantity > baseQuantity!;
+    isExcluded = quantity < baseQuantity!;
+  }
   bool get custom => code == null;
-  int get amount => isExcluded ? 0 : (price * quantity).round();
+  num get amount => amountMilli / 1000;
   Map<String, dynamic> serialize(String group) => {
         'group': group,
         'code': code,
@@ -38,6 +49,8 @@ class EstimateLine {
         'price': price,
         'quantity': quantity,
         'amount': amount,
+        if (baseQuantity != null) 'baseQuantity': baseQuantity,
+        if (basePrice != null) 'basePrice': basePrice,
         'isAdditional': isAdditional,
         'isExcluded': isExcluded,
       };
@@ -73,7 +86,7 @@ class EstimateDraft {
       if (code != null && code.isNotEmpty) {
         target = list.where((l) => l.code == code).firstOrNull;
       }
-      target ??= list.where((l) => l.name.trim() == name).firstOrNull;
+      if (code == null || code.isEmpty) target = list.where((l) => l.custom && l.name.trim() == name).firstOrNull;
 
       if (target != null) {
         target.quantity = num.tryParse(row['quantity']?.toString() ?? '0') ?? target.quantity;
@@ -82,6 +95,9 @@ class EstimateDraft {
         target.description = (row['description'] ?? target.description).toString();
         target.isAdditional = _parseBool(row['isAdditional']);
         target.isExcluded = _parseBool(row['isExcluded']);
+        target.baseQuantity = num.tryParse('${row['baseQuantity']}');
+        target.basePrice = int.tryParse('${row['basePrice']}');
+        target.syncStatus();
       } else {
         // Custom or unmatched row
         final line = EstimateLine(
@@ -94,6 +110,9 @@ class EstimateDraft {
           description: (row['description'] ?? '').toString(),
           isExcluded: _parseBool(row['isExcluded']),
         );
+        line.baseQuantity = num.tryParse('${row['baseQuantity']}');
+        line.basePrice = int.tryParse('${row['basePrice']}');
+        line.syncStatus();
         list.add(line);
       }
     }
@@ -109,9 +128,20 @@ class EstimateDraft {
         ..addAll(custom);
     }
   }
-  int subtotal(String key) =>
-      groups[key]!.fold<int>(0, (sum, line) => sum + (line.isExcluded ? 0 : line.amount));
-  int get total => groups.keys.fold<int>(0, (sum, key) => sum + subtotal(key));
+  void compareWith(EstimateDraft previous) {
+    for (final entry in groups.entries) {
+      final old = previous.groups[entry.key] ?? [];
+      for (final line in entry.value) {
+        final match = old.where((l) => line.code != null ? l.code == line.code : l.custom && l.name == line.name).firstOrNull;
+        line.baseQuantity = match == null ? 0 : (match.isExcluded && match.baseQuantity == null ? 0 : match.quantity);
+        line.basePrice = match?.price ?? line.price;
+        line.syncStatus();
+      }
+    }
+  }
+  int subtotalMilli(String key) => groups[key]!.fold<int>(0, (sum, line) => sum + line.amountMilli);
+  num subtotal(String key) => subtotalMilli(key) / 1000;
+  num get total => groups.keys.fold<int>(0, (sum, key) => sum + subtotalMilli(key)) / 1000;
   String? get error {
     for (final group in groups.entries) {
       for (final line in group.value) {
@@ -120,7 +150,7 @@ class EstimateDraft {
         }
       }
     }
-    if (total > 9007199254740991) return '금액이 너무 큽니다. 단가와 수량을 확인해 주세요.';
+    if (total.abs() > 9007199254740) return '금액이 너무 큽니다. 단가와 수량을 확인해 주세요.';
     return null;
   }
 
