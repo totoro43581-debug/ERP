@@ -1,7 +1,7 @@
 part of '../../estimate_list_screen_web.dart';
 
 extension _EstimateTable on _EstimateListScreenWebState {
-  Widget _buildTable() {
+  Widget _buildTable(Set<String> contracted) {
     return StreamBuilder<QuerySnapshot<ErpData>>(
       stream: _stream,
       builder: (context, snapshot) {
@@ -159,9 +159,9 @@ extension _EstimateTable on _EstimateListScreenWebState {
               final data = doc != null ? (doc.data() as Map<String, dynamic>) : <String, dynamic>{};
               return Row(mainAxisSize: MainAxisSize.min, children: [
                 WebCommonButton.pill(
-                    text: '계약',
+                    text: contracted.contains(id) ? '확정' : '계약',
                     onPressed: () => widget.onContract?.call(id, data),
-                    type: WebButtonType.neutral,
+                    type: contracted.contains(id) ? WebButtonType.register : WebButtonType.neutral,
                     minWidth: 52,
                     height: 24, radius: 5),
                 const SizedBox(width: 6),
