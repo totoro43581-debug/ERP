@@ -32,7 +32,7 @@ class _ListToolbarState extends State<_ListToolbar> {
         final actions = Row(mainAxisSize: MainAxisSize.min, children: [
           if (c.showDeleteButton) ...[
             WebCommonButton.pill(
-                text: '삭제', onPressed: c.onDeleteTap, type: WebButtonType.delete, minWidth: 54, radius: c.compactToolbar ? 5 : 999),
+                text: '삭제', onPressed: c.onDeleteTap, type: WebButtonType.delete, minWidth: 54, radius: 5, height: 30),
             const SizedBox(width: 6)
           ],
           SizedBox(width: 66, height: 30, child: _LimitDropdown(value: c.limit, onChanged: c.onLimitChanged)),
@@ -45,7 +45,7 @@ class _ListToolbarState extends State<_ListToolbar> {
         final search = Row(children: [
           Expanded(
               child: SizedBox(
-                  height: c.compactToolbar ? 28 : 34,
+                  height: 30,
                   child: TextField(
                       controller: query,
                       onChanged: c.onSearchChanged,
@@ -55,14 +55,14 @@ class _ListToolbarState extends State<_ListToolbar> {
                           filled: true,
                           fillColor: const Color(0xfff5f8f7),
                           isDense: true,
-                          contentPadding: EdgeInsets.symmetric(vertical: c.compactToolbar ? 5 : 9),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 6),
                           prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Colors.black54),
                           prefixIconConstraints: const BoxConstraints(minWidth: 34),
                           enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(9),
+                              borderRadius: BorderRadius.circular(5),
                               borderSide: const BorderSide(color: Color(0xffdde5e3))),
                           focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(9),
+                              borderRadius: BorderRadius.circular(5),
                               borderSide: const BorderSide(color: Color(0xff35685f))))))),
           if (c.showRegisterButton) ...[
             const SizedBox(width: 8),
@@ -70,7 +70,7 @@ class _ListToolbarState extends State<_ListToolbar> {
                 style: FilledButton.styleFrom(
                     backgroundColor: c.compactToolbar ? const Color(0xff285b51) : const Color(0xff35685f),
                     foregroundColor: Colors.white,
-                    minimumSize: Size(72, c.compactToolbar ? 28 : 34),
+                    minimumSize: const Size(72, 30),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(c.compactToolbar ? 5 : 9))),
@@ -80,9 +80,9 @@ class _ListToolbarState extends State<_ListToolbar> {
           ]
         ]);
         return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(crossAxisAlignment: c.compactToolbar ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                 actions,
                 const SizedBox(width: 12),
                 Expanded(child: inline ? (c.compactToolbar ? Align(alignment: Alignment.centerLeft, child: c.filters) : Center(child: c.filters)) : const SizedBox.shrink()),
