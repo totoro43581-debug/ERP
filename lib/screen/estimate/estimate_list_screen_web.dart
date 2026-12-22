@@ -47,6 +47,8 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
       int.tryParse(_s(data['version'] ?? data['revision'])) ?? 1;
   late final _stream = ErpStore.instance.collection(kCollection).snapshots(includeMetadataChanges: true);
 
+  late final _projectStream = ErpStore.instance.collection('receptions').snapshots(includeMetadataChanges: true);
+
   int _limit = 25;
   String _query = '';
 
@@ -118,7 +120,17 @@ class _EstimateListScreenWebState extends State<EstimateListScreenWeb> {
       showRegisterButton: true,
       onRegisterTap: () => widget.onRegisterTap?.call(),
       filters: _filters(),
-      childTable: _buildTable(),
+      childTable: StreamBuilder<QuerySnapshot<ErpData>>(
+        stream: _projectStream,
+        builder: (context, snapshot) {
+          final contracted = <String>{
+            for (final doc in snapshot.data?.docs ?? <RecordSnapshot<ErpData>>[])
+              if (doc.data()['isDeleted'] != true && ['contract', 'construct', 'done'].contains(doc.data()['status']))
+                _s(doc.data()['contractEstimate']),
+          };
+          return _buildTable(contracted);
+        },
+      ),
     );
   }
 }
