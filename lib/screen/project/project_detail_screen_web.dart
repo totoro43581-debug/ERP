@@ -27,7 +27,7 @@ class ProjectDetailScreenWeb extends StatefulWidget {
 }
 
 class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
-  bool _editingContract = false;
+  int _contractFormVersion = 0;
   int _selectedTab = 0; // 0: 일정, 1: 상담, 2: 고객 페이지, 3: 견적·계약, ...
 
   final List<String> _tabs = const [
@@ -242,18 +242,18 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
                 title: const Text('계약 관리'),
                 subtitle: Text('계약금액: ${widget.projectData['payTotalSum'] ?? 0}원'),
                 trailing: OutlinedButton(
-                  onPressed: id.isEmpty || _editingContract ? null : () => setState(() => _editingContract = true),
-                  child: const Text('수정'),
+                  onPressed: id.isEmpty ? null : () => setState(() => _contractFormVersion++),
+                  child: const Text('다시 불러오기'),
                 ),
               ),
             ),
-            if (_editingContract)
+            if (id.isNotEmpty)
               ReceptionRegisterScreenWeb(
-                key: ValueKey('contract:$id'),
+                key: ValueKey('contract:$id:$_contractFormVersion'),
                 editingDocId: id,
                 contractOnly: true,
                 onSubmit: (data) => setState(() => widget.projectData.addAll(data)),
-                onCancel: () => setState(() => _editingContract = false),
+                onCancel: () => setState(() => _contractFormVersion++),
               ),
           ],
         );
