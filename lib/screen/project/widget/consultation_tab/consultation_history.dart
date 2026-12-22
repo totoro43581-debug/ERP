@@ -10,12 +10,12 @@ extension _ConsultationHistory on _ProjectConsultationTabContentState {
             Expanded(
               flex: 3,
               child: Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 constraints: const BoxConstraints(minHeight: 220),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xffdceeff)),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFDDE5E3)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,9 +44,9 @@ extension _ConsultationHistory on _ProjectConsultationTabContentState {
                                 margin: const EdgeInsets.only(bottom: 10),
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF8FAFC),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  color: const Color(0xFFF5F8F7),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: const Color(0xFFDDE5E3)),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -58,8 +58,8 @@ extension _ConsultationHistory on _ProjectConsultationTabContentState {
                                           children: [
                                             Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                              decoration: BoxDecoration(color: const Color(0xFF2563EB).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-                                              child: Text(r['type'] ?? '통화', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                                              decoration: BoxDecoration(color: const Color(0xFF285B51).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
+                                              child: Text(r['type'] ?? '통화', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF285B51))),
                                             ),
                                             const SizedBox(width: 8),
                                             Text('${r['date'] ?? ''} $timeStr', style: const TextStyle(fontSize: 11, color: Colors.grey)),
@@ -107,8 +107,8 @@ extension _ConsultationHistory on _ProjectConsultationTabContentState {
                 constraints: const BoxConstraints(minHeight: 220),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xffdceeff)),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFDDE5E3)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,7 +148,7 @@ extension _ConsultationHistory on _ProjectConsultationTabContentState {
                                   color: isCompleted
                                       ? Colors.green.withValues(alpha: 0.08)
                                       : (isCancelled ? Colors.grey.withValues(alpha: 0.1) : const Color(0xFFFEF3C7).withValues(alpha: 0.5)),
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
                                     color: isCompleted
                                         ? Colors.green.withValues(alpha: 0.3)
@@ -189,7 +189,7 @@ extension _ConsultationHistory on _ProjectConsultationTabContentState {
                                           ],
                                           if (!isCompleted && !isCancelled && (item['restoreReason'] ?? '').toString().isNotEmpty) ...[
                                             const SizedBox(height: 2),
-                                            Text('• 복원사유: ${item['restoreReason']}', style: const TextStyle(fontSize: 11, color: Colors.blue)),
+                                            Text('• 복원사유: ${item['restoreReason']}', style: const TextStyle(fontSize: 11, color: Color(0xFF285B51))),
                                           ],
                                         ],
                                       ),
@@ -223,7 +223,7 @@ extension _ConsultationHistory on _ProjectConsultationTabContentState {
                                             onTap: () => _promptForCommentAndStatus(index, 'active'),
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                              decoration: BoxDecoration(color: Colors.blue[400], borderRadius: BorderRadius.circular(4)),
+                                              decoration: BoxDecoration(color: const Color(0xFF829994), borderRadius: BorderRadius.circular(4)),
                                               child: const Text('복원', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
                                             ),
                                           ),
