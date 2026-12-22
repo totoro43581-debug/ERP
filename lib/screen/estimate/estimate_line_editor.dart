@@ -183,7 +183,7 @@ class _LineState extends State<EstimateLineEditor> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  decoration: isExc ? TextDecoration.lineThrough : null,
+                  decoration: TextDecoration.none,
                   color:
                       isExc ? Colors.grey : (effectiveAdditional ? const Color(0xff285b51) : Colors.black87),
                 ),
