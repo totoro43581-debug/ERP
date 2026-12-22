@@ -46,7 +46,21 @@ extension _EstimateRoutes on _HomeScreenWebState {
             });
           },
           onContract: (estimateId, estimateData) async {
-            final total = (estimateData['estimateTotal'] as num?)?.toInt() ?? 0;
+            final latest = (await ErpStore.instance.collection('estimates').doc(estimateId).get()).data();
+            if (!mounted) return;
+            if (latest == null || latest['isDeleted'] == true) return;
+            final total = latest['estimateTotal'] as num? ?? 0;
+            if (total <= 0) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('계약금액을 확인해 주세요.')));
+              return;
+            }
+            final existing = await Supabase.instance.client.from('receptions').select('id').eq('contractEstimate', estimateId).limit(1);
+            if (!mounted) return;
+            if (existing.isNotEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('이미 계약 전환된 견적입니다.')));
+              return;
+            }
+            estimateData = latest;
             final deposit = (total * 0.10).round();
             final start = (total * 0.30).round();
             final mid1 = (total * 0.40).round();
@@ -62,24 +76,24 @@ extension _EstimateRoutes on _HomeScreenWebState {
               'address2': estimateData['address2'] ?? '',
               'status': 'contract',
               'contractEstimate': estimateId,
-              'payTotalSupply': total,
-              'payTotalVat': (total * 0.1).round(),
-              'payTotalSum': total + (total * 0.1).round(),
-              'payDepositSupply': deposit,
-              'payDepositVat': (deposit * 0.1).round(),
-              'payDepositSum': deposit + (deposit * 0.1).round(),
-              'payStartSupply': start,
-              'payStartVat': (start * 0.1).round(),
-              'payStartSum': start + (start * 0.1).round(),
-              'payMid1Supply': mid1,
-              'payMid1Vat': (mid1 * 0.1).round(),
-              'payMid1Sum': mid1 + (mid1 * 0.1).round(),
-              'payMid2Supply': mid2,
+              'payTotalSupply': total - (total / 11).round(),
+              'payTotalVat': (total / 11).round(),
+              'payTotalSum': total,
+              'payDepositSupply': deposit - (deposit / 11).round(),
+              'payDepositVat': (deposit / 11).round(),
+              'payDepositSum': deposit,
+              'payStartSupply': start - (start / 11).round(),
+              'payStartVat': (start / 11).round(),
+              'payStartSum': start,
+              'payMid1Supply': mid1 - (mid1 / 11).round(),
+              'payMid1Vat': (mid1 / 11).round(),
+              'payMid1Sum': mid1,
+              'payMid2Supply': mid2 - (mid2 / 11).round(),
               'payMid2Vat': 0,
               'payMid2Sum': 0,
-              'payFinalSupply': finalPay,
-              'payFinalVat': (finalPay * 0.1).round(),
-              'payFinalSum': finalPay + (finalPay * 0.1).round(),
+              'payFinalSupply': finalPay - (finalPay / 11).round(),
+              'payFinalVat': (finalPay / 11).round(),
+              'payFinalSum': finalPay,
               'isDeleted': false,
               'createdAt': nowIso,
               'createdAtTs': nowIso,
