@@ -6,7 +6,7 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         title: const Text('협의사항', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         content: SizedBox(
           width: 360,
@@ -19,7 +19,7 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소', style: TextStyle(color: Colors.grey))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF285B51), foregroundColor: Colors.white),
             onPressed: () {
               if (ctrl.text.trim().isNotEmpty) {
                 Navigator.pop(ctx);
@@ -80,7 +80,7 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         title: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         content: SizedBox(
           width: 380,
@@ -99,7 +99,7 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: Colors.grey))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF285B51), foregroundColor: Colors.white),
             onPressed: () {
               Navigator.pop(ctx);
               _updateView(() {
@@ -134,10 +134,10 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           title: Row(
             children: [
-              const Icon(Icons.comment, color: Color(0xFF2563EB), size: 20),
+              const Icon(Icons.comment, color: Color(0xFF285B51), size: 20),
               const SizedBox(width: 8),
               Expanded(child: Text('피드백 및 코멘트 (${item['content']})', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
             ],
@@ -159,9 +159,9 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
                               margin: const EdgeInsets.only(bottom: 8),
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                color: const Color(0xFFF5F8F7),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: const Color(0xFFDDE5E3)),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,7 +169,7 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Text(f['author'] ?? '담당자', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                                      Text(f['author'] ?? '담당자', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF285B51))),
                                       Text(f['date'] ?? '', style: const TextStyle(fontSize: 10, color: Colors.grey)),
                                     ],
                                   ),
@@ -196,7 +196,7 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
                     ),
                     const SizedBox(width: 8),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF285B51), foregroundColor: Colors.white),
                       onPressed: () {
                         if (ctrl.text.trim().isNotEmpty) {
                           final dateStr = '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}';
