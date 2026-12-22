@@ -32,7 +32,7 @@ extension _ListFilters on _EstimateListScreenWebState {
           selectedIndex: _spaceGroupIndex,
           onChanged: (i) => _updateView(() => _spaceGroupIndex = i),
         ),
-        const SizedBox(height: 18, child: VerticalDivider(width: 5, thickness: 1, color: Color(0xffb9cdc6))),
+        const ListFilterDivider(),
         ListFilterGroup(
           compact: true,
           labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
