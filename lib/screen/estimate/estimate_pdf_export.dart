@@ -65,7 +65,7 @@ Future<void> openEstimatePdfWindow({
 
     // 수량이 있는 항목이 하나라도 있는 카테고리는 제외 항목이 있더라도 무조건 PDF에 표시
     final selectedGroups = draft.groups.entries
-        .where((g) => g.value.any((l) => l.quantity > 0))
+        .where((g) => g.value.any((l) => l.quantity > 0 || l.baseQuantity != null && l.deltaAmount != 0))
         .toList();
 
     // 세부견적 섹션들 HTML (공식 HOHO ERP 양식: 번호, 소분류, 설명, 단위, 단가(원), 물량(수량), 금액(원). 제외 항목도 포함되되 [제외] 표기 및 0원 처리)
@@ -73,7 +73,7 @@ Future<void> openEstimatePdfWindow({
     int groupIndex = 1;
     for (final group in selectedGroups) {
       final subtotal = draft.subtotal(group.key);
-      final lines = group.value.where((l) => l.quantity > 0).toList();
+      final lines = group.value.where((l) => l.quantity > 0 || l.baseQuantity != null && l.deltaAmount != 0).toList();
       if (lines.isEmpty) continue;
 
       detailsHtml += '''
@@ -114,8 +114,8 @@ Future<void> openEstimatePdfWindow({
             <td class="center nowrap">${lineNum++}</td>
             <td class="item-name" style="$nameStyle">${badgeHtml}${l.name.isEmpty ? '직접 입력' : l.name}</td>
             <td class="item-desc" style="${l.isExcluded ? 'color: #687873; text-decoration: line-through;' : ''}">${l.description.isEmpty ? '-' : l.description}</td>
-            ${customerMode ? '' : '<td class="center nowrap" style="' + (l.isExcluded ? 'color: #687873;' : '') + '">' + (l.unit.isEmpty ? '-' : l.unit) + '</td><td class="right nowrap" style="$amountStyle">${won(l.price)}</td><td class="center nowrap" style="$nameStyle">${l.isExcluded ? '제외' : '${l.quantity}'}</td>'}
-            <td class="right nowrap" style="$amountStyle">${l.isExcluded ? '0원' : won(l.amount)}</td>
+            ${customerMode ? '' : '<td class="center nowrap" style="' + (l.isExcluded ? 'color: #687873;' : '') + '">' + (l.unit.isEmpty ? '-' : l.unit) + '</td><td class="right nowrap" style="$amountStyle">${won(l.price)}</td><td class="center nowrap" style="$nameStyle">${l.isExcluded && l.baseQuantity == null ? '제외' : '${l.quantity}'}</td>'}
+            <td class="right nowrap" style="$amountStyle">${won(l.amount) + l.deltaLabel}</td>
           </tr>
         ''';
       }
@@ -131,7 +131,7 @@ Future<void> openEstimatePdfWindow({
       ''';
     }
 
-    final totalKor = numberToKoreanWords(draft.total);
+    final totalKor = draft.total == draft.total.truncate() && draft.total >= 0 ? numberToKoreanWords(draft.total.toInt()) : won(draft.total).replaceAll('원', '');
 
     final htmlContent = '''
 <!DOCTYPE html>
