@@ -18,10 +18,10 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         title: Row(
           children: [
-            const Icon(Icons.business, color: Color(0xFF2563EB), size: 20),
+            const Icon(Icons.business, color: Color(0xFF285B51), size: 20),
             const SizedBox(width: 8),
             Text('$category 공정 업체 선택 및 관리', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ],
@@ -32,7 +32,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('현재 지정된 업체: ${item['vendorName'] ?? '(업체 미지정)'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A))),
+              Text('현재 지정된 업체: ${item['vendorName'] ?? '(업체 미지정)'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF285B51))),
               const SizedBox(height: 12),
               const Text('해당 공정을 담당할 업체를 선택하세요', style: TextStyle(fontSize: 12, color: Colors.grey)),
               const SizedBox(height: 8),
@@ -48,11 +48,11 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
                           final isCurrent = v['vendorName'] == item['vendorName'];
                           return ListTile(
                             dense: true,
-                            title: Text(v['vendorName'] ?? '', style: TextStyle(fontWeight: FontWeight.bold, color: isCurrent ? const Color(0xFF2563EB) : Colors.black87)),
+                            title: Text(v['vendorName'] ?? '', style: TextStyle(fontWeight: FontWeight.bold, color: isCurrent ? const Color(0xFF285B51) : Colors.black87)),
                             subtitle: Text('담당자: ${v['name'] ?? ''} | 연락처: ${v['phone'] ?? ''}'),
                             trailing: ElevatedButton(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: isCurrent ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                                backgroundColor: isCurrent ? const Color(0xFF16A34A) : const Color(0xFF285B51),
                                 foregroundColor: Colors.white,
                                 minimumSize: const Size(60, 28),
                                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -114,10 +114,10 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         title: Row(
           children: [
-            const Icon(Icons.calendar_month, color: Color(0xFF2563EB), size: 20),
+            const Icon(Icons.calendar_month, color: Color(0xFF285B51), size: 20),
             const SizedBox(width: 8),
             Text('${day.month}월 ${day.day}일 공정 선택', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ],
@@ -134,9 +134,9 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFDCEEFF)),
+                    color: const Color(0xFFF5F8F7),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFFDDE5E3)),
                   ),
                   child: Scrollbar(
                     thumbVisibility: true,
@@ -164,13 +164,13 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
                                 SnackBar(content: Text('${day.month}월 ${day.day}일 $cat 공정이 등록되었습니다.')),
                               );
                             },
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(6),
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: const Color(0xFFCBD5E1)),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: const Color(0xFFDDE5E3)),
                               ),
                               child: Text(
                                 cat,
