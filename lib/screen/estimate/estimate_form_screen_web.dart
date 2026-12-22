@@ -22,6 +22,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
   Map<String, dynamic>? snapData;
   bool dirty = false, saving = false;
   Set<String> previousNames = {};
+  List? _baselineLines;
 
   void changed() {
     setState(() => dirty = true);
@@ -30,6 +31,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
   Future<Map<String, dynamic>> _loadEstimate() async {
     final data = await EstimateDatabase.read(widget.estimateId);
     final current = EstimateDraft(data['estimateLines'] ?? const []);
+    _baselineLines = data['revisionBaselineLines'] is List ? data['revisionBaselineLines'] as List : null;
     final version = int.tryParse('${data['version'] ?? data['revision'] ?? 1}') ?? 1;
     if (version > 1 && data['revisionBaselineLines'] is! List) {
       final receptionId = data['receptionId']?.toString();
@@ -41,11 +43,13 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
           int.tryParse('${d['version'] ?? d['revision'] ?? 1}') == version - 1;
       }).toList();
       if (matches.length != 1) throw StateError('이전 견적 차수를 확인할 수 없습니다.');
-      current.compareWith(EstimateDraft(matches.single.data()['estimateLines'] ?? const []));
+      _baselineLines = matches.single.data()['estimateLines'] as List? ?? const [];
     }
-    if (data['revisionBaselineLines'] is List) {
-      current.compareWith(EstimateDraft(data['revisionBaselineLines'] as List));
+    if (_baselineLines != null) {
+      current.compareWith(EstimateDraft(_baselineLines!));
     }
+    snapData = data;
+    dirty = false;
     draft = current;
     return data;
   }
@@ -82,7 +86,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
     FocusScope.of(context).unfocus();
     setState(() => saving = true);
     try {
-      await EstimateDatabase.save(widget.estimateId, doc, manager: manager, expected: snapData);
+      await EstimateDatabase.save(widget.estimateId, doc, manager: manager, expected: snapData, baselineLines: _baselineLines);
       snapData = await EstimateDatabase.read(widget.estimateId);
       if (mounted) {
         dirty = false;
@@ -113,8 +117,8 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
       final currentData = snapData ?? {};
       final receptionId = currentData['receptionId']?.toString();
 
-      final qs = await ErpStore.instance.collection('estimates').get();
       if (receptionId == null || receptionId.isEmpty) throw StateError('현장 식별값이 없습니다.');
+      final qs = await ErpStore.instance.collection('estimates').get();
       final allEstimates = qs.docs.map((d) => d.data()).toList();
 
       final existingVersions = allEstimates
@@ -134,6 +138,8 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
       final newData = {
         ...Map<String, dynamic>.from(currentData),
         ...copy.toMap(),
+        if (manager != null) 'managerUid': manager!.id,
+        if (manager != null) 'managerName': manager!.name,
         'revisionBaselineLines': baseline,
         'previousEstimateId': widget.estimateId,
         'version': newVersion,
@@ -152,7 +158,8 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
       if (mounted) {
         dirty = false;
         notify('$newVersion차 견적서로 새로운 차수가 생성 및 저장되었습니다.');
-        widget.onBack();
+        await openEstimatePdfWindow(estimateId: docRef.id, customerMode: false, draftOverride: copy);
+        if (mounted) widget.onBack();
       }
     } catch (e) {
       if (mounted) notify('새 차수 저장 실패: $e');
@@ -177,7 +184,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
         if (!snap.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        snapData = snap.data!;
+        snapData ??= snap.data!;
         final doc = draft ??= EstimateDraft(snapData!['estimateLines'] ?? const []);
         return AbsorbPointer(
             absorbing: saving,
