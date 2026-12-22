@@ -8,7 +8,7 @@ class EstimateSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = draft.groups.entries.indexed
-        .where((pair) => pair.$2.value.any((l) => l.quantity > 0));
+        .where((pair) => pair.$2.value.any((l) => l.quantity > 0 || l.deltaAmount != 0 && l.baseQuantity != null));
     return DecoratedBox(
         decoration: const BoxDecoration(
             color: Colors.white,
@@ -73,7 +73,7 @@ class EstimateSummary extends StatelessWidget {
                   ]),
                   const SizedBox(height: 6),
                   for (final line in group.value)
-                    if (line.quantity > 0)
+                    if (line.quantity > 0 || line.baseQuantity != null && line.deltaAmount != 0)
                       Padding(
                           padding: const EdgeInsets.symmetric(
                               vertical: 2, horizontal: 4),
@@ -87,7 +87,7 @@ class EstimateSummary extends StatelessWidget {
                                             : line.name,
                                         style: const TextStyle(fontSize: 11))),
                                 const SizedBox(width: 8),
-                                Text(won(line.amount),
+                                Text(won(line.amount) + line.deltaLabel,
                                     style: const TextStyle(fontSize: 11))
                               ])),
                   const Divider(height: 14, color: Color(0xffdde5e3))
