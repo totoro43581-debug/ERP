@@ -49,6 +49,7 @@ extension _ContractDetails on _ReceptionRegisterScreenWebState {
           '계약 견적서',
           labelStyle,
           child: DropdownButtonFormField<String>(
+            key: ValueKey(_estimateOptions.any((e) => e.id == _contractEstimate) ? _contractEstimate : null),
             initialValue: _estimateOptions.any((e) => e.id == _contractEstimate) ? _contractEstimate : null,
             isExpanded: true,
             decoration: const InputDecoration(
@@ -125,7 +126,7 @@ extension _ContractDetails on _ReceptionRegisterScreenWebState {
             vat: _totalVat,
             sum: _totalSum,
             onChanged: () {
-              if (_autoCalc) _recalcRow(_totalSupply, _totalVat, _totalSum);
+              if (_autoCalc) _distributeTotal();
             },
           ),
         ),
