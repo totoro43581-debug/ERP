@@ -54,8 +54,8 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xffdceeff)),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: const Color(0xFFDDE5E3)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -66,7 +66,7 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB),
+                      color: const Color(0xFF285B51),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     alignment: Alignment.center,
