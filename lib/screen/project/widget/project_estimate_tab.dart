@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/screen/estimate/estimate_form_screen_web.dart';
-import 'package:hoho/screen/project/widget/contract_info_dialog.dart';
 
 class ProjectEstimateTabContent extends StatefulWidget {
   final Map<String, dynamic> projectData;
@@ -99,17 +98,6 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
     }
   }
 
-  void _openContractDialog() {
-    showDialog(
-      context: context,
-      builder: (ctx) => ContractInfoDialog(
-        linkedEstimates: _linkedEstimates,
-        selectedEstimateId: _selectedEstimateId,
-        projectData: widget.projectData,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -122,22 +110,7 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('견적 및 계약 관리', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF16A34A),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                ),
-                onPressed: _openContractDialog,
-                icon: const Icon(Icons.assignment_outlined, size: 16),
-                label: const Text('계약서 보기', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ],
-          ),
+          const Text('견적 관리', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
           _loading
               ? const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()))
@@ -206,6 +179,10 @@ class _ProjectEstimateTabContentState extends State<ProjectEstimateTabContent> {
                               key: ValueKey(_selectedEstimateId),
                               estimateId: _selectedEstimateId!,
                               onBack: _loadLinkedEstimates,
+                              onRevisionCreated: (id) {
+                                setState(() => _selectedEstimateId = id);
+                                _loadLinkedEstimates();
+                              },
                             ),
                           ),
                         ),
