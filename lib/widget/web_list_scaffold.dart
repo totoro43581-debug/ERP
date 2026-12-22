@@ -87,7 +87,7 @@ class _LimitDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 28,
+      height: 30,
       width: 75,
       padding: const EdgeInsets.symmetric(horizontal: 7),
       decoration: BoxDecoration(
@@ -124,6 +124,13 @@ class _LimitDropdown extends StatelessWidget {
   }
 }
 
+class ListFilterDivider extends StatelessWidget {
+  const ListFilterDivider({super.key});
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+    height: 24, child: VerticalDivider(width: 8, thickness: 1, color: Color(0xffdde5e3)));
+}
+
 class ListFilterGroup extends StatelessWidget {
   final List<String> labels;
   final bool compact;
@@ -150,7 +157,7 @@ class ListFilterGroup extends StatelessWidget {
             (i) => OutlinedButton(
                 style: OutlinedButton.styleFrom(
                     visualDensity: compact ? VisualDensity.standard : null,
-                    minimumSize: compact ? const Size(0, 28) : const Size(39, 29),
+                    minimumSize: const Size(0, 30),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     foregroundColor: compact && isSelected[i] ? Colors.white : Colors.black,
                     padding: const EdgeInsets.symmetric(horizontal: 7),
@@ -159,7 +166,7 @@ class ListFilterGroup extends StatelessWidget {
                         BorderSide(color: compact ? (isSelected[i] ? const Color(0xff285b51) : const Color(0xffdde5e3)) : (isSelected[i] ? const Color(0xff829994) : const Color(0xffdde5e3))),
                     backgroundColor: compact ? (isSelected[i] ? const Color(0xff285b51) : const Color(0xfff3f6f5)) : (isSelected[i] ? const Color(0xffeaf0ee) : Colors.white)),
                 onPressed: () => onChanged(i),
-                child: Text(labels[i], style: TextStyle(fontSize: compact ? 13 : 12, fontWeight: FontWeight.w500)))));
+                child: Text(labels[i], style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)))));
   }
 }
 
