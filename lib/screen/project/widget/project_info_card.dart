@@ -61,7 +61,7 @@ class ProjectInfoGridCard extends StatelessWidget {
           children: [
             SizedBox(
               width: 90,
-              child: Text(label, style: const TextStyle(fontSize: 13, color: Colors.grey)),
+              child: Text(label, style: const TextStyle(fontSize: 14, color: Color(0xFF66736F))),
             ),
             Expanded(child: content),
             if (extra != null) extra,
@@ -77,18 +77,18 @@ class ProjectInfoGridCard extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(50, 26),
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          textStyle: const TextStyle(fontSize: 11),
+          textStyle: const TextStyle(fontSize: 13),
         ),
         child: const Text('변경'),
       );
     }
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xffdceeff)),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0xffDDE5E3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,23 +96,23 @@ class ProjectInfoGridCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: infoRow('고객명', Text(pCustomerName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)))),
+              Expanded(child: infoRow('고객명', Text(pCustomerName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)))),
               const SizedBox(width: 24),
-              Expanded(child: infoRow('주소', Text(pAddress, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)))),
+              Expanded(child: infoRow('주소', Text(pAddress, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)))),
             ],
           ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: infoRow('면적', Text(pArea, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)))),
+              Expanded(child: infoRow('면적', Text(pArea, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)))),
               const SizedBox(width: 24),
-              Expanded(child: infoRow('기간', Text(pPeriod, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)))),
+              Expanded(child: infoRow('기간', Text(pPeriod, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)))),
             ],
           ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: infoRow('연락처', Text(pPhone, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)))),
+              Expanded(child: infoRow('연락처', Text(pPhone, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)))),
               const SizedBox(width: 24),
               Expanded(
                 child: infoRow(
@@ -129,9 +129,9 @@ class ProjectInfoGridCard extends StatelessWidget {
                           },
                           child: Row(
                             children: [
-                              Expanded(child: Text(accessText, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)))),
+                              Expanded(child: Text(accessText, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF285B51)))),
                               const SizedBox(width: 4),
-                              const Icon(Icons.copy, size: 13, color: Color(0xFF2563EB)),
+                              const Icon(Icons.copy, size: 13, color: Color(0xFF285B51)),
                             ],
                           ),
                         ),
@@ -142,7 +142,7 @@ class ProjectInfoGridCard extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(50, 26),
                           padding: const EdgeInsets.symmetric(horizontal: 8),
-                          textStyle: const TextStyle(fontSize: 11),
+                          textStyle: const TextStyle(fontSize: 13),
                         ),
                         child: const Text('수정'),
                       ),
@@ -155,15 +155,15 @@ class ProjectInfoGridCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: infoRow('현장 담당자', Row(children: [Text(mainManager, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)), const SizedBox(width: 8), editBtn(onChangeMainManager)]))),
+              Expanded(child: infoRow('현장 담당자', Row(children: [Text(mainManager, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)), const SizedBox(width: 8), editBtn(onChangeMainManager)]))),
               const SizedBox(width: 24),
-              Expanded(child: infoRow('현장 부담당자', Row(children: [Text(subManager, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)), const SizedBox(width: 8), editBtn(onChangeSubManager)]))),
+              Expanded(child: infoRow('현장 부담당자', Row(children: [Text(subManager, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)), const SizedBox(width: 8), editBtn(onChangeSubManager)]))),
             ],
           ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: infoRow('디자이너', Row(children: [Text(designer, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)), const SizedBox(width: 8), editBtn(onChangeDesigner)]))),
+              Expanded(child: infoRow('디자이너', Row(children: [Text(designer, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)), const SizedBox(width: 8), editBtn(onChangeDesigner)]))),
               const SizedBox(width: 24),
               const Expanded(child: SizedBox.shrink()),
             ],
