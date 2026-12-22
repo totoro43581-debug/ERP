@@ -94,16 +94,19 @@ class _ProjectListScreenWebState extends State<ProjectListScreenWeb> {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         ListFilterGroup(
+          compact: true,
           labels: const ['전체', '주거', '상업'],
           selectedIndex: _spaceGroupIndex,
           onChanged: (i) => setState(() => _spaceGroupIndex = i),
         ),
         ListFilterGroup(
+          compact: true,
           labels: const ['전체', '시지·경산', '월성', '수성못', '침산'],
           selectedIndex: _areaGroupIndex,
           onChanged: (i) => setState(() => _areaGroupIndex = i),
         ),
         ListFilterGroup(
+          compact: true,
           labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
           selectedIndex: _datePresetIndex,
           onChanged: (i) {
@@ -122,7 +125,7 @@ class _ProjectListScreenWebState extends State<ProjectListScreenWeb> {
             enabled: true,
             onTap: () async {
               final d = await _pickDate(context, _fromDate);
-              if (d != null) setState(() => _fromDate = d);
+              if (mounted && d != null) setState(() => _fromDate = d);
             },
           ),
           _MiniBoxButton(
@@ -142,6 +145,7 @@ class _ProjectListScreenWebState extends State<ProjectListScreenWeb> {
   @override
   Widget build(BuildContext context) => WebListScaffold(
       fitColumns: true,
+      compactToolbar: true,
       showDeleteButton: false,
       limit: limit,
       onLimitChanged: (n) => setState(() => limit = n),
@@ -194,6 +198,16 @@ class _ProjectListScreenWebState extends State<ProjectListScreenWeb> {
             return ResponsiveGrid(
                 entries: entries.take(limit).toList(),
                 selectable: false,
+                strongHeader: true,
+                customCell: (key, entry) {
+                  final value = entry.values[key] ?? '';
+                  final color = key == '상태' ? (value == '계약' ? const Color(0xFF285B51) : value == '시공중' ? const Color(0xFF2563EB) : const Color(0xFF66736F)) : const Color(0xFF202826);
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: color, fontWeight: key == '프로젝트명' || key == '상태' ? FontWeight.w500 : FontWeight.w400)),
+                  );
+                },
                 actionWidth: 0,
                 onDetail: (data) {
                   final id = data['id']?.toString() ?? '';
@@ -202,9 +216,9 @@ class _ProjectListScreenWebState extends State<ProjectListScreenWeb> {
                 selected: const {},
                 onSelect: (_, __) {},
                 columnWidths: const {
-                  '계약번호': 90,
+                  '계약번호': 78,
                   '지점': 84,
-                  '프로젝트명': 150,
+                  '프로젝트명': 180,
                   '동호수': 90,
                   '평형': 64,
                   '고객명': 84,
@@ -253,13 +267,13 @@ class _MiniBoxButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(5),
-          border: Border.all(color: const Color(0xFFDCEEFF), width: 1),
+          border: Border.all(color: const Color(0xFFDDE5E3), width: 1),
         ),
         alignment: Alignment.center,
         child: Text(
           text,
           style: const TextStyle(
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
             color: Colors.black87,
           ),
