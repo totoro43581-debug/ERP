@@ -213,7 +213,7 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
                           draft: doc, customerMode: false, changed: changed, previousNames: previousNames)),
                   const Divider(height: 1),
                   Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       child: Row(children: [
                         TextButton(onPressed: () => requestLeave(widget.onBack), child: const Text('목록')),
                         if (!wide)
@@ -247,21 +247,27 @@ class EstimateFormState extends State<EstimateFormScreenWeb> {
                         else ...[
                           OutlinedButton(
                               style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.green[700],
-                                  side: BorderSide(color: Colors.green[700]!)),
+                                  foregroundColor: const Color(0xff285b51),
+                                  side: const BorderSide(color: Color(0xff829994)),
+                                  minimumSize: const Size(0, 32),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4))),
                               onPressed: saving ? null : saveAsNewRevision,
                               child: Text(saving ? '처리중' : '새 차수(복사)로 저장')),
                           const SizedBox(width: 8),
                           OutlinedButton(
                               style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.black, side: const BorderSide(color: Colors.black)),
+                                  foregroundColor: const Color(0xff285b51), backgroundColor: const Color(0xffeaf0ee), side: const BorderSide(color: Color(0xffdde5e3)),
+                                  minimumSize: const Size(0, 32),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4))),
                               onPressed: saving ? null : () => save(isCustomer: true),
                               child: Text(saving ? '처리중' : '고객용 견적저장')),
                         ],
                         const SizedBox(width: 8),
                         FilledButton(
                             style: FilledButton.styleFrom(
-                                backgroundColor: Colors.black, foregroundColor: Colors.white),
+                                backgroundColor: const Color(0xff285b51), foregroundColor: Colors.white,
+                                minimumSize: const Size(0, 32),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4))),
                             onPressed: saving ? null : () => save(isCustomer: false),
                             child: Text(saving ? '처리중' : '견적 저장'))
                       ]))
