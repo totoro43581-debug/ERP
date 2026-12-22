@@ -12,12 +12,12 @@ extension _FormControls on _ReceptionRegisterScreenWebState {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [Text(label, style: labelStyle), const SizedBox(height: 6), child]);
         return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: widget.contractOnly ? CrossAxisAlignment.center : CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: 144,
+              width: widget.contractOnly ? 180 : 144,
               child: Padding(
-                padding: EdgeInsets.only(top: widget.contractOnly ? 8 : 10),
+                padding: EdgeInsets.only(top: widget.contractOnly ? 0 : 10),
                 child: Text(label, style: labelStyle),
               ),
             ),
@@ -52,7 +52,7 @@ extension _FormControls on _ReceptionRegisterScreenWebState {
 
   InputDecoration _decoration({String? hintText}) {
     if (widget.contractOnly) {
-      return InputDecoration(hintText: hintText, isDense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9), enabledBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(4)), borderSide: BorderSide(color: Color(0xFFDDE5E3))), focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(4)), borderSide: BorderSide(color: Color(0xFF285B51))));
+      return InputDecoration(hintText: hintText, isDense: true, constraints: const BoxConstraints(minHeight: 34), contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9), enabledBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(4)), borderSide: BorderSide(color: Color(0xFFDDE5E3))), focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(4)), borderSide: BorderSide(color: Color(0xFF285B51))));
     }
     return const InputDecoration(
       border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))),
