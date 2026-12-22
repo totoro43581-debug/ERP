@@ -24,7 +24,11 @@ extension _EstimateSelection on _ReceptionRegisterScreenWebState {
     if (estId == null || estId.isEmpty) return;
     final match = _estimateOptions.where((e) => e.id == estId).firstOrNull;
     if (match != null && _autoCalc) {
-      final total = match.total;
+      _applyPaymentTotal(match.total);
+    }
+  }
+
+  void _applyPaymentTotal(int total) {
       final supply = (total / 1.1).round();
       final vat = total - supply;
       _setMoney(_totalSupply, supply);
@@ -56,6 +60,6 @@ extension _EstimateSelection on _ReceptionRegisterScreenWebState {
       _setMoney(_finalSupply, (finalPay / 1.1).round());
       _setMoney(_finalVat, finalPay - (finalPay / 1.1).round());
       _setMoney(_finalSum, finalPay);
-    }
+      _recalcTotalFromParts();
   }
 }
