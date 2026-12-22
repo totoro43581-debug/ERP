@@ -103,17 +103,17 @@ Future<void> openEstimatePdfWindow({
 
         final isNeg = l.amount < 0 || l.price < 0;
         final nameStyle = l.isExcluded
-            ? 'color: #687873; text-decoration: line-through;'
+            ? 'color: #687873;'
             : (l.isAdditional ? 'color: #285B51; font-weight: bold;' : (isNeg ? 'color: #DC2626; font-weight: bold;' : ''));
         final amountStyle = l.isExcluded
-            ? 'color: #687873; text-decoration: line-through;'
+            ? 'color: #B42318; font-weight: bold;'
             : (isNeg ? 'color: #DC2626 !important; font-weight: bold;' : nameStyle);
 
         detailsHtml += '''
           <tr style="${l.isAdditional ? 'background: #EAF0EE;' : (l.isExcluded ? 'background: #F5F8F7;' : '')}">
             <td class="center nowrap">${lineNum++}</td>
             <td class="item-name" style="$nameStyle">${badgeHtml}${l.name.isEmpty ? '직접 입력' : l.name}</td>
-            <td class="item-desc" style="${l.isExcluded ? 'color: #687873; text-decoration: line-through;' : ''}">${l.description.isEmpty ? '-' : l.description}</td>
+            <td class="item-desc" style="${l.isExcluded ? 'color: #687873;' : ''}">${l.description.isEmpty ? '-' : l.description}</td>
             ${customerMode ? '' : '<td class="center nowrap" style="' + (l.isExcluded ? 'color: #687873;' : '') + '">' + (l.unit.isEmpty ? '-' : l.unit) + '</td><td class="right nowrap" style="$amountStyle">${won(l.price)}</td><td class="center nowrap" style="$nameStyle">${l.isExcluded && l.baseQuantity == null ? '제외' : '${l.quantity}'}</td>'}
             <td class="right nowrap" style="$amountStyle">${won(l.amount) + l.deltaLabel}</td>
           </tr>
