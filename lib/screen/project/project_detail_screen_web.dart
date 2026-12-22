@@ -284,7 +284,7 @@ class ProjectTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 44,
+      height: 48,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       alignment: Alignment.centerLeft,
       decoration: const BoxDecoration(
@@ -324,7 +324,7 @@ class ProjectTabBar extends StatelessWidget {
                           child: Text(
                             tab,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 15,
                               fontWeight: selectedIndex == i ? FontWeight.bold : FontWeight.normal,
                               color: selectedIndex == i ? const Color(0xFF285B51) : const Color(0xFF66736F),
                             ),
