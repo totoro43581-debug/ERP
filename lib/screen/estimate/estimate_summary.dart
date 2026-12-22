@@ -12,12 +12,12 @@ class EstimateSummary extends StatelessWidget {
     return DecoratedBox(
         decoration: const BoxDecoration(
             color: Colors.white,
-            border: Border(left: BorderSide(color: Color(0xffdceeff)))),
+            border: Border(left: BorderSide(color: Color(0xffdde5e3)))),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
-              color: Colors.black,
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+              color: const Color(0xff285b51),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -25,13 +25,13 @@ class EstimateSummary extends StatelessWidget {
                         text: '총 견적금액 ',
                         style: TextStyle(
                             color: Colors.white,
-                            fontSize: 20,
+                            fontSize: 14,
                             fontWeight: FontWeight.bold),
                         children: [
                           TextSpan(
                               text: '(공급가액+세액)',
                               style: TextStyle(
-                                  fontSize: 15, fontWeight: FontWeight.normal))
+                                  fontSize: 11, fontWeight: FontWeight.normal))
                         ])),
                     const SizedBox(height: 6),
                     Align(
@@ -40,43 +40,43 @@ class EstimateSummary extends StatelessWidget {
                             fit: BoxFit.scaleDown,
                             child: Text(won(draft.total),
                                 style: const TextStyle(
-                                    fontSize: 32,
-                                    color: Color(0xffb7dfff),
+                                    fontSize: 28,
+                                    color: Color(0xffffffff),
                                     fontWeight: FontWeight.w900))))
                   ])),
           Expanded(
               child: ListView(
                   primary: false,
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   children: [
                 const Text('공간별 견적합계',
                     style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                const Divider(height: 28, color: Colors.black26),
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                const Divider(height: 14, color: Colors.black26),
                 if (selected.isEmpty) const Text('수량을 입력하면 여기에 품목별 금액이 표시됩니다.'),
                 for (final (i, group) in selected) ...[
                   Row(children: [
                     Flexible(
                         child: Container(
                             decoration: BoxDecoration(
-                                color: const Color(0xffdceeff),
-                                borderRadius: BorderRadius.circular(14)),
+                                color: const Color(0xffeaf0ee),
+                                borderRadius: BorderRadius.circular(4)),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 5),
+                                horizontal: 6, vertical: 3),
                             child: Text('${i + 1}. ${group.key}',
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.bold)))),
+                                    fontSize: 12, fontWeight: FontWeight.bold)))),
                     const SizedBox(width: 8),
                     Text(won(draft.subtotal(group.key)),
-                        style: const TextStyle(fontWeight: FontWeight.bold))
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))
                   ]),
                   const SizedBox(height: 6),
                   for (final line in group.value)
                     if (line.quantity > 0)
                       Padding(
                           padding: const EdgeInsets.symmetric(
-                              vertical: 3, horizontal: 4),
+                              vertical: 2, horizontal: 4),
                           child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -85,18 +85,18 @@ class EstimateSummary extends StatelessWidget {
                                         line.name.trim().isEmpty
                                             ? '직접 입력'
                                             : line.name,
-                                        style: const TextStyle(fontSize: 13))),
+                                        style: const TextStyle(fontSize: 11))),
                                 const SizedBox(width: 8),
                                 Text(won(line.amount),
-                                    style: const TextStyle(fontSize: 13))
+                                    style: const TextStyle(fontSize: 11))
                               ])),
-                  const Divider(height: 28, color: Color(0xffdceeff))
+                  const Divider(height: 14, color: Color(0xffdde5e3))
                 ]
               ])),
           const ColoredBox(
-              color: Color(0xffdceeff),
+              color: Color(0xffdde5e3),
               child: Padding(
-                  padding: EdgeInsets.all(14),
+                  padding: EdgeInsets.all(8),
                   child: Text('실측 후 정확한 견적 산출이 가능합니다.',
                       style: TextStyle(fontSize: 12))))
         ]));
