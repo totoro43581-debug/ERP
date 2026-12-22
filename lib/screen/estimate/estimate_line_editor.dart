@@ -36,6 +36,7 @@ class _LineState extends State<EstimateLineEditor> {
   void step(int delta) {
     final n = ((line.quantity + delta) * 1000).round().clamp(0, 999999999) / 1000;
     line.quantity = n == n.truncate() ? n.truncate() : n;
+    line.syncStatus();
     qty.text = line.quantity.toString();
     widget.changed();
   }
@@ -44,6 +45,7 @@ class _LineState extends State<EstimateLineEditor> {
   Widget build(BuildContext context) {
     final effectiveAdditional = widget.line.isAdditional || widget.isAdditional;
     final isExc = widget.line.isExcluded;
+    final locked = isExc && line.baseQuantity == null;
 
     // 3-state badge: 기본 / 추가 / 제외
     String badgeText = '기본';
@@ -62,7 +64,10 @@ class _LineState extends State<EstimateLineEditor> {
     final statusToggle = InkWell(
       onTap: () {
         setState(() {
-          if (!line.isAdditional && !line.isExcluded) {
+          if (line.baseQuantity != null) {
+            line.quantity = (line.quantity + (line.isAdditional ? -1 : 1)).clamp(0, 999999.999);
+            line.syncStatus();
+          } else if (!line.isAdditional && !line.isExcluded) {
             line.isAdditional = true;
             line.quantity = (line.quantity + 1).clamp(0, 999999.999);
           } else if (line.isAdditional && !line.isExcluded) {
@@ -101,7 +106,7 @@ class _LineState extends State<EstimateLineEditor> {
     );
 
     if (widget.customerMode) {
-      if (isExc) return const SizedBox.shrink();
+      if (locked) return const SizedBox.shrink();
       return Container(
           padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 10),
           decoration: BoxDecoration(
@@ -140,7 +145,7 @@ class _LineState extends State<EstimateLineEditor> {
         TextFormField(
             initialValue: value,
             style: const TextStyle(fontSize: 12),
-            enabled: !isExc,
+            enabled: !locked,
             keyboardType: numeric ? TextInputType.number : TextInputType.text,
             inputFormatters: numeric
                 ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(9)]
@@ -200,7 +205,7 @@ class _LineState extends State<EstimateLineEditor> {
         ? const Color(0xFFDC2626)
         : (isExc ? Colors.grey : (effectiveAdditional ? const Color(0xff285b51) : Colors.black87));
 
-    final amount = Text(won(line.amount),
+    final amount = Text(won(line.amount) + line.deltaLabel,
         textAlign: TextAlign.right, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: amountColor));
 
     final quantity = SizedBox(
@@ -210,13 +215,13 @@ class _LineState extends State<EstimateLineEditor> {
               constraints: const BoxConstraints.tightFor(width: 28, height: 28),
               padding: EdgeInsets.zero,
               tooltip: '수량 감소',
-              onPressed: !isExc && line.quantity > 0 ? () => step(-1) : null,
+              onPressed: !locked && line.quantity > 0 ? () => step(-1) : null,
               icon: const Icon(Icons.remove, size: 18)),
           Expanded(
               child: TextField(
                   controller: qty,
                   style: const TextStyle(fontSize: 12),
-                  enabled: !isExc,
+                  enabled: !locked,
                   textAlign: TextAlign.center,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(
@@ -231,13 +236,14 @@ class _LineState extends State<EstimateLineEditor> {
                   ],
                   onChanged: (s) {
                     line.quantity = num.tryParse(s) ?? 0;
+                    line.syncStatus();
                     widget.changed();
                   })),
           IconButton(
               constraints: const BoxConstraints.tightFor(width: 28, height: 28),
               padding: EdgeInsets.zero,
               tooltip: '수량 증가',
-              onPressed: !isExc ? () => step(1) : null,
+              onPressed: !locked ? () => step(1) : null,
               icon: const Icon(Icons.add, size: 18))
         ]));
 
