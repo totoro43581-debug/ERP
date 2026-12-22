@@ -192,7 +192,7 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
       if (_isEdit) {
         if (widget.contractOnly) {
           final patch = Map<String, dynamic>.fromEntries(map.entries.where((e) => e.key.startsWith('pay') || ['contractDate', 'contractEstimate', 'siteFinalEstimatePublic', 'sitePhotoPublic', 'autoCalc'].contains(e.key)));
-          await ErpStore.instance.collection('receptions').doc(widget.editingDocId!).update({...patch, 'updatedAt': ErpStore.serverTime});
+          await _saveEdit(patch);
           if (mounted) widget.onSubmit?.call(patch);
           if (mounted) widget.onCancel();
           return;
