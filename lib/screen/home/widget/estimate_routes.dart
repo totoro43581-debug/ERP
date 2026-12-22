@@ -50,75 +50,70 @@ extension _EstimateRoutes on _HomeScreenWebState {
             });
           },
           onContract: (estimateId, estimateData) async {
-            final latest = (await ErpStore.instance.collection('estimates').doc(estimateId).get()).data();
-            if (!mounted) return;
-            if (latest == null || latest['isDeleted'] == true) return;
-            final total = latest['estimateTotal'] as num? ?? 0;
-            if (total <= 0) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('계약금액을 확인해 주세요.')));
-              return;
+            void notice(String message) {
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
             }
-            final existing = await Supabase.instance.client.from('receptions').select('id').eq('contractEstimate', estimateId).limit(1);
-            if (!mounted) return;
-            if (existing.isNotEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('이미 계약 전환된 견적입니다.')));
-              return;
+            try {
+              final latest = (await ErpStore.instance.collection('estimates').doc(estimateId).get()).data();
+              if (!mounted) return;
+              if (latest == null || latest['isDeleted'] == true) {
+                notice('견적을 찾을 수 없습니다.');
+                return;
+              }
+              final receptionId = latest['receptionId']?.toString().trim() ?? '';
+              if (receptionId.isEmpty) {
+                notice('프로젝트에 연결된 견적만 계약 설정이 가능합니다.');
+                return;
+              }
+              final ref = ErpStore.instance.collection('receptions').doc(receptionId);
+              final project = (await ref.get()).data();
+              if (!mounted) return;
+              if (project == null || project['isDeleted'] == true ||
+                  !['contract', 'construct', 'done'].contains(project['status'])) {
+                notice('프로젝트에 등록된 현장만 계약 설정이 가능합니다.');
+                return;
+              }
+              final total = latest['estimateTotal'] as num? ?? 0;
+              if (total <= 0) {
+                notice('계약금액을 확인해 주세요.');
+                return;
+              }
+              if (project['contractEstimate']?.toString() != estimateId) {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('계약 견적서 설정'),
+                    content: Text('선택한 ${latest['version'] ?? latest['revision'] ?? 1}차 견적서를 기존 프로젝트의 계약 견적서로 설정하시겠습니까? 기존 결제금액은 유지됩니다.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+                      TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('설정')),
+                    ],
+                  ),
+                );
+                if (!mounted || confirmed != true) return;
+                final current = (await ref.get()).data();
+                if (!mounted) return;
+                if (current == null || current['isDeleted'] == true ||
+                    !['contract', 'construct', 'done'].contains(current['status']) ||
+                    current['contractEstimate'] != project['contractEstimate']) {
+                  notice('프로젝트 정보가 변경되었습니다. 다시 시도해 주세요.');
+                  return;
+                }
+                await ref.update({'contractEstimate': estimateId, 'updatedAt': ErpStore.serverTime});
+              }
+              final updated = (await ref.get()).data();
+              if (!mounted) return;
+              _updateView(() {
+                _selectedIndex = 3;
+                _selectedProjectId = receptionId;
+                _selectedProjectData = {...?updated, 'id': receptionId};
+                _projectSubScreen = 'edit';
+                _isCustomerDashboard = false;
+              });
+              notice('계약 견적서가 설정되었습니다.');
+            } catch (_) {
+              notice('계약 견적서 설정에 실패했습니다. 다시 시도해 주세요.');
             }
-            estimateData = latest;
-            final deposit = (total * 0.10).round();
-            final start = (total * 0.30).round();
-            final mid1 = (total * 0.40).round();
-            final mid2 = 0;
-            final finalPay = total - (deposit + start + mid1 + mid2);
-
-            final nowIso = DateTime.now().toIso8601String();
-            final receptionData = {
-              'customerName': estimateData['customerName'] ?? '',
-              'phone1': estimateData['phone1'] ?? estimateData['phone'] ?? '',
-              'project': estimateData['estimateTitle'] ?? estimateData['estimateName'] ?? '견적 계약',
-              'address1': estimateData['address1'] ?? estimateData['address'] ?? '',
-              'address2': estimateData['address2'] ?? '',
-              'status': 'contract',
-              'contractEstimate': estimateId,
-              'payTotalSupply': total - (total / 11).round(),
-              'payTotalVat': (total / 11).round(),
-              'payTotalSum': total,
-              'payDepositSupply': deposit - (deposit / 11).round(),
-              'payDepositVat': (deposit / 11).round(),
-              'payDepositSum': deposit,
-              'payStartSupply': start - (start / 11).round(),
-              'payStartVat': (start / 11).round(),
-              'payStartSum': start,
-              'payMid1Supply': mid1 - (mid1 / 11).round(),
-              'payMid1Vat': (mid1 / 11).round(),
-              'payMid1Sum': mid1,
-              'payMid2Supply': mid2 - (mid2 / 11).round(),
-              'payMid2Vat': 0,
-              'payMid2Sum': 0,
-              'payFinalSupply': finalPay - (finalPay / 11).round(),
-              'payFinalVat': (finalPay / 11).round(),
-              'payFinalSum': finalPay,
-              'isDeleted': false,
-              'createdAt': nowIso,
-              'createdAtTs': nowIso,
-            };
-
-            final record = await Supabase.instance.client
-                .from('receptions')
-                .insert(receptionData)
-                .select()
-                .single();
-            final newId = record['id']?.toString() ?? '';
-
-            if (!mounted) return;
-            _updateView(() {
-              _selectedIndex = 0;
-              _selectedReceptionId = newId;
-              _receptionSubScreen = 'edit';
-            });
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('견적을 기반으로 프로젝트 최초 계약서가 생성되었습니다!')),
-            );
           },
         );
     }
