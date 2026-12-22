@@ -89,6 +89,7 @@ class EstimateDraft {
       // Custom rows are independent, even when names match.
 
       if (target != null) {
+        target.name = name.isEmpty ? target.name : name;
         target.quantity = num.tryParse(row['quantity']?.toString() ?? '0') ?? target.quantity;
         target.price = int.tryParse(row['price']?.toString() ?? '0') ?? target.price;
         target.unit = (row['unit'] ?? target.unit).toString();
@@ -101,7 +102,7 @@ class EstimateDraft {
       } else {
         // Custom or unmatched row
         final line = EstimateLine(
-          code,
+          code == null || code.isEmpty ? null : code,
           name,
           (row['unit'] ?? '개').toString(),
           int.tryParse(row['price']?.toString() ?? '0') ?? 0,
@@ -129,13 +130,26 @@ class EstimateDraft {
     }
   }
   void compareWith(EstimateDraft previous) {
+    for (final key in previous.groups.keys) {
+      groups.putIfAbsent(key, () => []);
+    }
     for (final entry in groups.entries) {
-      final old = previous.groups[entry.key] ?? [];
+      final old = List<EstimateLine>.of(previous.groups[entry.key] ?? []);
       for (final line in entry.value) {
-        final match = old.where((l) => line.code != null ? l.code == line.code : l.custom && l.name == line.name).firstOrNull;
+        final index = old.indexWhere((l) => line.code != null ? l.code == line.code : l.custom && l.name == line.name);
+        final match = index < 0 ? null : old.removeAt(index);
+        if (line.isExcluded && line.baseQuantity == null) line.quantity = 0;
         line.baseQuantity = match == null ? 0 : (match.isExcluded && match.baseQuantity == null ? 0 : match.quantity);
         line.basePrice = match?.price ?? line.price;
         line.syncStatus();
+      }
+      for (final match in old) {
+        if (match.quantity == 0 || (match.isExcluded && match.baseQuantity == null)) continue;
+        final removed = EstimateLine(match.code, match.name, match.unit, match.price, description: match.description);
+        removed.baseQuantity = match.quantity;
+        removed.basePrice = match.price;
+        removed.syncStatus();
+        entry.value.add(removed);
       }
     }
   }
