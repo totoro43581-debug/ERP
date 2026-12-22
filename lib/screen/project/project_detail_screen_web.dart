@@ -174,7 +174,7 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
     final statusText = _s(d['status']) == 'contract' ? '계약' : (_s(d['status']) == 'construct' ? '시공중' : '예정');
 
     return Scaffold(
-      backgroundColor: const Color(0xfff8fafc),
+      backgroundColor: const Color(0xffF5F8F7),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -234,28 +234,13 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
         return ProjectConsultationTabContent(projectData: widget.projectData);
       case 3:
         final id = _s(widget.projectData['id'] ?? widget.projectData['docId']);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Card(
-              child: ListTile(
-                title: const Text('계약 관리'),
-                subtitle: Text('계약금액: ${widget.projectData['payTotalSum'] ?? 0}원'),
-                trailing: OutlinedButton(
-                  onPressed: id.isEmpty ? null : () => setState(() => _contractFormVersion++),
-                  child: const Text('다시 불러오기'),
-                ),
-              ),
-            ),
-            if (id.isNotEmpty)
-              ReceptionRegisterScreenWeb(
-                key: ValueKey('contract:$id:$_contractFormVersion'),
-                editingDocId: id,
-                contractOnly: true,
-                onSubmit: (data) => setState(() => widget.projectData.addAll(data)),
-                onCancel: () => setState(() => _contractFormVersion++),
-              ),
-          ],
+        if (id.isEmpty) return const Text('프로젝트 식별 정보가 없습니다.');
+        return ReceptionRegisterScreenWeb(
+          key: ValueKey('contract:$id:$_contractFormVersion'),
+          editingDocId: id,
+          contractOnly: true,
+          onSubmit: (data) => setState(() => widget.projectData.addAll(data)),
+          onCancel: () => setState(() => _contractFormVersion++),
         );
       case 4:
         return ProjectEstimateTabContent(
@@ -269,7 +254,7 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xffdceeff)),
+            border: Border.all(color: const Color(0xffDDE5E3)),
           ),
           child: Text('${_tabs[_selectedTab]} 화면 준비 중입니다.',
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.grey)),
@@ -299,12 +284,12 @@ class ProjectTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 56,
+      height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       alignment: Alignment.centerLeft,
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xffdceeff))),
+        border: Border(bottom: BorderSide(color: Color(0xffDDE5E3))),
       ),
       child: Row(
         children: [
@@ -323,15 +308,15 @@ class ProjectTabBar extends StatelessWidget {
                 children: [
                   for (final (i, tab) in tabs.indexed)
                     Padding(
-                      padding: const EdgeInsets.only(right: 28),
+                      padding: const EdgeInsets.only(right: 20),
                       child: InkWell(
                         onTap: () => onTabSelected(i),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(
                             border: Border(
                               bottom: BorderSide(
-                                color: selectedIndex == i ? Colors.black : Colors.transparent,
+                                color: selectedIndex == i ? const Color(0xFF285B51) : Colors.transparent,
                                 width: 2.5,
                               ),
                             ),
@@ -339,9 +324,9 @@ class ProjectTabBar extends StatelessWidget {
                           child: Text(
                             tab,
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: 13,
                               fontWeight: selectedIndex == i ? FontWeight.bold : FontWeight.normal,
-                              color: selectedIndex == i ? Colors.black : Colors.grey[600],
+                              color: selectedIndex == i ? const Color(0xFF285B51) : Colors.grey[600],
                             ),
                           ),
                         ),
