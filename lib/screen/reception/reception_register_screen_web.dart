@@ -77,12 +77,14 @@ class ReceptionRegisterScreenWeb extends StatefulWidget {
 
   /// 편집할 문서 id (null => 신규 등록)
   final String? editingDocId;
+  final bool contractOnly;
 
   const ReceptionRegisterScreenWeb({
     super.key,
     required this.onCancel,
     this.onSubmit,
     this.editingDocId,
+    this.contractOnly = false,
   });
 
   @override
