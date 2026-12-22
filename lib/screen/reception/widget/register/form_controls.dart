@@ -5,7 +5,7 @@ extension _FormControls on _ReceptionRegisterScreenWebState {
   Widget _row(String label, TextStyle labelStyle, {required Widget child}) {
     return Padding(
       key: ValueKey("reception-field-$label"),
-      padding: EdgeInsets.symmetric(vertical: widget.contractOnly ? 3 : 8),
+      padding: EdgeInsets.symmetric(vertical: widget.contractOnly ? 6 : 8),
       child: LayoutBuilder(builder: (_, box) {
         if (box.maxWidth < 620)
           return Column(
@@ -17,7 +17,7 @@ extension _FormControls on _ReceptionRegisterScreenWebState {
             SizedBox(
               width: 144,
               child: Padding(
-                padding: EdgeInsets.only(top: widget.contractOnly ? 5 : 10),
+                padding: EdgeInsets.only(top: widget.contractOnly ? 8 : 10),
                 child: Text(label, style: labelStyle),
               ),
             ),
@@ -52,7 +52,7 @@ extension _FormControls on _ReceptionRegisterScreenWebState {
 
   InputDecoration _decoration({String? hintText}) {
     if (widget.contractOnly) {
-      return InputDecoration(hintText: hintText, isDense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7), enabledBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(4)), borderSide: BorderSide(color: Color(0xFFDDE5E3))), focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(4)), borderSide: BorderSide(color: Color(0xFF285B51))));
+      return InputDecoration(hintText: hintText, isDense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9), enabledBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(4)), borderSide: BorderSide(color: Color(0xFFDDE5E3))), focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(4)), borderSide: BorderSide(color: Color(0xFF285B51))));
     }
     return const InputDecoration(
       border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))),
