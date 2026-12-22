@@ -27,8 +27,8 @@ class WebCommonButton extends StatelessWidget {
     required this.text,
     required this.onPressed,
     this.type = WebButtonType.neutral,
-    this.height = 28,
-    this.radius = 999,
+    this.height = 30,
+    this.radius = 5,
     this.minWidth = 70,
     this.padding = const EdgeInsets.symmetric(horizontal: 10),
   });
@@ -39,8 +39,8 @@ class WebCommonButton extends StatelessWidget {
     required String text,
     required VoidCallback? onPressed,
     WebButtonType type = WebButtonType.neutral,
-    double height = 28,
-    double radius = 999,
+    double height = 30,
+    double radius = 5,
     double minWidth = 70,
     EdgeInsets padding = const EdgeInsets.symmetric(horizontal: 10),
   }) {
@@ -71,9 +71,9 @@ class WebCommonButton extends StatelessWidget {
         border = const Color(0xFFB42318);
         break;
       case WebButtonType.register:
-        bg = const Color(0xFF35685F);
+        bg = const Color(0xFF285B51);
         fg = Colors.white;
-        border = const Color(0xFF35685F);
+        border = const Color(0xFF285B51);
         break;
       case WebButtonType.edit:
         bg = Colors.white;
@@ -110,7 +110,7 @@ class WebCommonButton extends StatelessWidget {
               side: BorderSide(color: border, width: 1),
             ),
             textStyle: const TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w500,
               height: 1.0,
             ),
