@@ -25,6 +25,10 @@ extension _EstimateRoutes on _HomeScreenWebState {
         return EstimateFormScreenWeb(
           key: _estimateKey,
           estimateId: _selectedEstimateId!,
+          onRevisionCreated: (id) => _updateView(() {
+            _selectedEstimateId = id;
+            _estimateSubScreen = 'edit';
+          }),
           onBack: () => _updateView(() {
             _estimateSubScreen = 'list';
             _selectedEstimateId = null;
