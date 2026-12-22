@@ -143,17 +143,19 @@ class _ContentState extends State<EstimateContent> {
   Widget build(BuildContext context) {
     final draft = widget.draft;
     final groups = draft.groups.keys.toList();
-    return ListView(padding: const EdgeInsets.all(12), children: [
+    return ListView(padding: const EdgeInsets.all(8), children: [
       if (!widget.customerMode)
         Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: 5),
             child: TextField(
                 onChanged: (value) => setState(() => query = value.trim().toLowerCase()),
                 decoration: InputDecoration(
                     isDense: true,
                     hintText: '공종 · 품목 검색',
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 30),
                     prefixIcon: const Icon(Icons.search, size: 18),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))))),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(4))))),
       for (final (i, key) in groups.indexed) ...section(key, i),
     ]);
   }
@@ -176,6 +178,8 @@ class _ContentState extends State<EstimateContent> {
           child: ListTile(
               dense: true,
               visualDensity: VisualDensity.compact,
+              minTileHeight: 32,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10),
               onTap: widget.customerMode
                   ? null
                   : () => setState(() {
@@ -195,9 +199,9 @@ class _ContentState extends State<EstimateContent> {
                   ? const SizedBox.shrink()
                   : Container(
                       color: const Color(0xff285b51),
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                       child: DefaultTextStyle(
-                          style: const TextStyle(color: Colors.white, fontSize: 13),
+                          style: const TextStyle(color: Colors.white, fontSize: 12),
                           child: estimateColumns(
                               const Text('소분류'),
                               const Text('설명'),
@@ -219,7 +223,7 @@ class _ContentState extends State<EstimateContent> {
                   icon: const Icon(Icons.add_circle_outline),
                   label: const Text('직접 입력 행 추가'))),
       ],
-      const Divider(height: 1, color: Color(0xffdceeff))
+      const Divider(height: 1, color: Color(0xffdde5e3))
     ];
   }
 }
