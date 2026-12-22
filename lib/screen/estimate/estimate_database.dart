@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:hoho/service/erp_store.dart';
 import 'estimate_amount.dart';
 
@@ -26,9 +27,18 @@ class EstimateDatabase {
     return data;
   }
 
+  static void checkExpected(Map<String, dynamic> expected, Map<String, dynamic> actual) {
+    for (final key in ['estimateLines', 'estimateTotal', 'managerUid', 'managerName']) {
+      if (jsonEncode(expected[key]) != jsonEncode(actual[key])) {
+        throw StateError('다른 곳에서 견적이 변경되었습니다. 다시 불러와 주세요.');
+      }
+    }
+  }
+
   static Future<void> save(String id, EstimateDraft draft,
-      {EstimateManager? manager}) async {
+      {EstimateManager? manager, Map<String, dynamic>? expected}) async {
     if (draft.error != null) throw StateError(draft.error!);
+    if (expected != null) checkExpected(expected, await read(id));
     await _records.doc(id).update({
       ...draft.toMap(),
       if (manager != null) ...{
