@@ -351,12 +351,14 @@ class _ReceptionListScreenWebState extends State<ReceptionListScreenWeb> {
           selectedIndex: _spaceGroupIndex,
           onChanged: (i) => _change(() => _spaceGroupIndex = i),
         ),
+        const ListFilterDivider(),
         ListFilterGroup(
           compact: true,
           labels: const ['전체', '시지·경산', '월성', '수성못', '침산'],
           selectedIndex: _areaGroupIndex,
           onChanged: (i) => _change(() => _areaGroupIndex = i),
         ),
+        const ListFilterDivider(),
         ListFilterGroup(
           compact: true,
           labels: const ['전체', '오늘', '7일', '30일', '이번달', '직접입력'],
