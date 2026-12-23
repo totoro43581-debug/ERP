@@ -42,7 +42,9 @@ import 'package:hoho/screen/estimate/estimate_form_screen_web.dart';
 import 'package:hoho/screen/estimate/estimate_list_screen_web.dart';
 import 'package:hoho/screen/estimate/estimate_register_screen_web.dart';
 
+import 'package:hoho/screen/project/project_overview_screen.dart';
 part 'widget/sidebar.dart';
+part 'widget/project_menu.dart';
 part 'widget/navigation.dart';
 part 'widget/content_router.dart';
 part 'widget/reception_routes.dart';
@@ -117,6 +119,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   String _estimateSubScreen = 'list';
   String? _selectedEstimateId;
 
+  bool _isProjectFolderExpanded = true;
   String _projectSubScreen = 'list';
   Map<String, dynamic>? _selectedProjectData;
   String? _selectedProjectId;
@@ -180,7 +183,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         _consultationSubScreen = con != null && ['detail','edit'].contains(v[4]) ? v[4] : 'list';
         _selectedProjectData = proj;
         _selectedProjectId = proj?['id']?.toString();
-        _projectSubScreen = proj != null && ['detail','edit'].contains(v[6]) ? v[6] : 'list';
+        _projectSubScreen = ['overview','payments','expenses'].contains(v[6]) || (proj != null && ['detail','edit'].contains(v[6])) ? v[6] : 'list';
         _estimateSubScreen = 'list';
         _managementSubScreen = ['dashboard','vendors','users','recycleBin'].contains(v[10]) ? v[10] : 'dashboard';
         _selectedScheduleReceptionData = schedule;
