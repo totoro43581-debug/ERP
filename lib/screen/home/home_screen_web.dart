@@ -43,6 +43,7 @@ import 'package:hoho/screen/estimate/estimate_list_screen_web.dart';
 import 'package:hoho/screen/estimate/estimate_register_screen_web.dart';
 
 import 'package:hoho/screen/project/project_overview_screen.dart';
+import 'package:hoho/screen/project/project_dashboard.dart';
 part 'widget/sidebar.dart';
 part 'widget/project_menu.dart';
 part 'widget/navigation.dart';
@@ -183,7 +184,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         _consultationSubScreen = con != null && ['detail','edit'].contains(v[4]) ? v[4] : 'list';
         _selectedProjectData = proj;
         _selectedProjectId = proj?['id']?.toString();
-        _projectSubScreen = ['overview','payments','expenses'].contains(v[6]) || (proj != null && ['detail','edit'].contains(v[6])) ? v[6] : 'list';
+        _projectSubScreen = ['dashboard','overview','payments','expenses'].contains(v[6]) || (proj != null && ['detail','edit'].contains(v[6])) ? v[6] : 'list';
         _estimateSubScreen = 'list';
         _managementSubScreen = ['dashboard','vendors','users','recycleBin'].contains(v[10]) ? v[10] : 'dashboard';
         _selectedScheduleReceptionData = schedule;
