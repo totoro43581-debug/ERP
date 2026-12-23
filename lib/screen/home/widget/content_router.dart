@@ -128,6 +128,19 @@ extension _ContentRouter on _HomeScreenWebState {
         return _buildEstimateContent();
 
       case 3:
+        if (_projectSubScreen == 'expenses') {
+          return Center(child: Text(_isAdmin ? '결제내역: 지출 저장 및 권한 검증 후 연결 예정' : '접근 권한이 없습니다.'));
+        }
+        if (['overview','payments'].contains(_projectSubScreen)) {
+          return ProjectOverviewScreen(
+            key: ValueKey(_projectSubScreen), payments: _projectSubScreen == 'payments',
+            onOpen: (id, data) => _updateView(() {
+              _selectedProjectId = id;
+              _selectedProjectData = data;
+              _projectSubScreen = 'detail';
+            }),
+          );
+        }
         if (_projectSubScreen == 'edit') {
           final id = _selectedProjectId;
           if (id == null) {
