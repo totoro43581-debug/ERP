@@ -109,6 +109,7 @@ extension _ContentRouter on _HomeScreenWebState {
 
     if (_isCustomerDashboard && (_selectedIndex == 0 || _selectedIndex == 1)) {
       return CustomerSalesDashboardWeb(
+        onOpenEstimate: () => _onMenuTap(2),
         onOpenReception: () => _updateView(() {
           _isCustomerDashboard = false;
           _onMenuTap(0);
@@ -128,6 +129,7 @@ extension _ContentRouter on _HomeScreenWebState {
         return _buildEstimateContent();
 
       case 3:
+        if (_projectSubScreen == 'dashboard') return ProjectDashboard(showExpenses: _isAdmin, onOpen: _openProjectMenu);
         if (_projectSubScreen == 'expenses') {
           return Center(child: Text(_isAdmin ? '결제내역: 지출 저장 및 권한 검증 후 연결 예정' : '접근 권한이 없습니다.'));
         }
