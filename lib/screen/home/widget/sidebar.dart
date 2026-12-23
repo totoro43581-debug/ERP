@@ -146,7 +146,8 @@ extension _Sidebar on _HomeScreenWebState {
           ),
 
           // 나머지 상위 메뉴들 (3 ~ 6)
-          for (int i = 3; i <= 6; i++) ...[
+          _projectMenu(),
+          for (int i = 4; i <= 6; i++) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: InkWell(
