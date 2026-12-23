@@ -7,9 +7,9 @@ extension _CalendarLayout on _ProjectScheduleTabContentState {
 
   Widget _buildExportableCalendarView(List<List<DateTime>> weeks) {
     return Container(
-      width: 960,
+      width: double.infinity,
       color: Colors.white,
-      padding: const EdgeInsets.all(28),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
