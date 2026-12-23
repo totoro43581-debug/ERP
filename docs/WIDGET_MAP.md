@@ -101,3 +101,8 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - `lib/screen/project/project_overview_screen.dart`: 계약 현황 및 입금 계획 읽기 전용 목록.
 - `lib/service/project_overview_repository.dart`: 기존 receptions 조회 및 결제 항목 매핑.
 - 결제내역은 관리자 메뉴 자리만 연결. 지출 저장, 서버 권한, 지급 처리 미구현. 실제 컴파일 및 회귀 테스트 미실행.
+
+### 대시보드 및 계약 현황
+- `lib/screen/common/workspace_card.dart`: 공통 대시보드 카드.
+- `lib/screen/project/project_dashboard.dart`: 프로젝트 대시보드.
+- `lib/screen/project/widget/project_overview_table.dart`: 계약별 결제 차수 그룹 테이블. 기존 결제 계획 및 확인 상태 읽기 전용. 가로 스크롤은 계약 종합표에 한해 허용. 고정 열/헤더, 실제 입금 원장, 세금계산서 및 최종 계약금액 검증은 후속 작업. 컴파일 및 화면 테스트 미실행.
