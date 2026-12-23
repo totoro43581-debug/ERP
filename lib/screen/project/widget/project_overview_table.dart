@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'project_overview_editor.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/service/project_overview_repository.dart';
@@ -83,6 +84,12 @@ class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
       ]),
       for (final d in widget.rows) _row(d),
     ]))));
+  void _edit(ErpData d, String field, String title, {bool memo=false, bool isDate=false}) {
+    showProjectFieldEditor(context, title: title,
+      initial: isDate ? date(d, field) : value(d, field), memo: memo, date: isDate,
+      save: (v) => _repository.saveField(value(d, 'id'), field, v));
+  }
+
   Widget _row(ErpData d) {
     num confirmed=0, pending=0;
     for (final p in ProjectOverviewRepository.paymentLabels.keys) {
@@ -90,14 +97,23 @@ class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
       if(d['pay${p}Checked']==true) {confirmed+=n;} else {pending+=n;}
     }
     final values=[value(d,'contractNo'),value(d,'branch'),(d['spaceType']??d['type']??'').toString(),date(d,'contractDate'),value(d,'phone1'),value(d,'customerName'),[d['project']??d['projectName'],d['address2']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' '),(d['siteMainName']??'').toString(),value(d,'area'),[date(d,'constructStart'),date(d,'constructEnd')].join(' ~ '),money(d['payTotalSum'])];
-    return InkWell(onTap:()=>widget.onOpen(value(d,'id'),d),child: Row(children:[
-      for(var i=0;i<basic.length;i++) cell(values[i],basic[i].$2,amount:i==basic.length-1),
+    return Row(children:[
+      for(var i=0;i<basic.length;i++)
+        if (i == 0 || i == 3 || i == 6)
+          InkWell(onTap: () {
+            if (i == 0) { _edit(d, 'contractNo', '계약번호 수정'); }
+            else if (i == 3) { _edit(d, 'contractDate', '계약일 수정', isDate:true); }
+            else { widget.onOpen(value(d,'id'),d); }
+          }, child: cell(values[i],basic[i].$2))
+        else cell(values[i],basic[i].$2,amount:i==basic.length-1),
       for(final p in ProjectOverviewRepository.paymentLabels.keys) ...[
-        cell(money(d['pay${p}Sum']),110,amount:true,checked:d['pay${p}Checked']==true),
-        cell(date(d,'pay${p}Date'),85,checked:d['pay${p}Checked']==true),
+        InkWell(onTap: () => _edit(d, 'pay${p}Memo', '${ProjectOverviewRepository.paymentLabels[p]} 메모', memo:true),
+          child: cell('${money(d['pay${p}Sum'])}${value(d,'pay${p}Memo').isNotEmpty ? ' ▤' : ''}',110,amount:true,checked:d['pay${p}Checked']==true)),
+        InkWell(onTap: () => _edit(d, 'pay${p}Date', '${ProjectOverviewRepository.paymentLabels[p]} 예정일', isDate:true),
+          child: cell(date(d,'pay${p}Date'),85,checked:d['pay${p}Checked']==true)),
         _checkCell(d, p),
       ],
       cell(money(confirmed),135,amount:true),cell(money(pending),135,amount:true),
-    ]));
+    ]);
   }
 }
