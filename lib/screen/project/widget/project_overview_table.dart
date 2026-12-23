@@ -1,0 +1,58 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:hoho/service/erp_store.dart';
+import 'package:hoho/service/project_overview_repository.dart';
+
+class ProjectOverviewTable extends StatefulWidget {
+  final List<ErpData> rows;
+  final void Function(String, ErpData) onOpen;
+  const ProjectOverviewTable({super.key, required this.rows, required this.onOpen});
+  @override
+  State<ProjectOverviewTable> createState() => _ProjectOverviewTableState();
+}
+
+class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
+  final horizontal = ScrollController();
+  @override
+  void dispose() { horizontal.dispose(); super.dispose(); }
+  static const basic = <(String,double)>[('계약번호',90),('지점',90),('유형',70),('계약일',100),('연락처',120),('고객명',90),('프로젝트 / 주소',260),('담당자',100),('평수',60),('시공 일정',190),('결제계획금액',135)];
+  String value(ErpData d, String key) => (d[key] ?? '').toString();
+  String date(ErpData d, String key) => value(d,key).split('T').first;
+  String money(dynamic v) => v == null || v == '' ? '' : NumberFormat('#,##0.###').format(v is num ? v : num.tryParse(v.toString()) ?? 0);
+  Widget cell(String text, double width, {bool header=false, bool amount=false, bool checked=false, double height=38}) => Container(
+    width: width, height: height, alignment: amount ? Alignment.centerRight : Alignment.centerLeft,
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+    decoration: BoxDecoration(color: header ? const Color(0xFF285B51) : checked ? const Color(0xFFEAF0EE) : Colors.white,
+      border: Border(right: BorderSide(color: header ? const Color(0xFF829994) : const Color(0xFFDDE5E3)), bottom: const BorderSide(color: Color(0xFFDDE5E3)))),
+    child: Tooltip(message: text, child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: header ? Colors.white : const Color(0xFF202826), fontWeight: header ? FontWeight.w600 : FontWeight.w400))));
+  @override
+  Widget build(BuildContext context) => Scrollbar(controller: horizontal, thumbVisibility: true, notificationPredicate: (n) => n.metrics.axis == Axis.horizontal,
+    child: SingleChildScrollView(controller: horizontal, scrollDirection: Axis.horizontal, child: Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        for (final c in basic) cell(c.$1,c.$2,header:true,height:64),
+        for (final p in ProjectOverviewRepository.paymentLabels.values) Column(children: [
+          cell(p,230,header:true,height:32),
+          Row(children: [cell('금액',110,header:true,height:32),cell('날짜',85,header:true,height:32),cell('확인',35,header:true,height:32)]),
+        ]),
+        cell('확인금액 합계',135,header:true,height:64),cell('미확인금액',135,header:true,height:64),
+      ]),
+      for (final d in widget.rows) _row(d),
+    ]))));
+  Widget _row(ErpData d) {
+    num confirmed=0, pending=0;
+    for (final p in ProjectOverviewRepository.paymentLabels.keys) {
+      final v=d['pay${p}Sum']; final n=v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+      if(d['pay${p}Checked']==true) {confirmed+=n;} else {pending+=n;}
+    }
+    final values=[value(d,'contractNo'),value(d,'branch'),(d['spaceType']??d['type']??'').toString(),date(d,'contractDate'),value(d,'phone1'),value(d,'customerName'),[d['project']??d['projectName'],d['address2']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' '),(d['siteMainName']??'').toString(),value(d,'area'),[date(d,'constructStart'),date(d,'constructEnd')].join(' ~ '),money(d['payTotalSum'])];
+    return InkWell(onTap:()=>widget.onOpen(value(d,'id'),d),child: Row(children:[
+      for(var i=0;i<basic.length;i++) cell(values[i],basic[i].$2,amount:i==basic.length-1),
+      for(final p in ProjectOverviewRepository.paymentLabels.keys) ...[
+        cell(money(d['pay${p}Sum']),110,amount:true,checked:d['pay${p}Checked']==true),
+        cell(date(d,'pay${p}Date'),85,checked:d['pay${p}Checked']==true),
+        cell(d['pay${p}Checked']==true?'✓':'',35,checked:d['pay${p}Checked']==true),
+      ],
+      cell(money(confirmed),135,amount:true),cell(money(pending),135,amount:true),
+    ]));
+  }
+}
