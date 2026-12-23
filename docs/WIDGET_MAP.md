@@ -94,3 +94,10 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 | 고객명 | customerName |
 
 신규 접수 시 contactState는 신규접수로 초기화합니다. 최초상담자는 firstCounselor에 자동 기록합니다. 기존 region, branch, budgetWon, workScope, expansion은 수정 요청에서 제외합니다.
+
+
+## 프로젝트 업무 기반
+- `lib/screen/home/widget/project_menu.dart`: 프로젝트 하위 메뉴 및 이동.
+- `lib/screen/project/project_overview_screen.dart`: 계약 현황 및 입금 계획 읽기 전용 목록.
+- `lib/service/project_overview_repository.dart`: 기존 receptions 조회 및 결제 항목 매핑.
+- 결제내역은 관리자 메뉴 자리만 연결. 지출 저장, 서버 권한, 지급 처리 미구현. 실제 컴파일 및 회귀 테스트 미실행.
