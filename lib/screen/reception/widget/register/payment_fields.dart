@@ -44,14 +44,18 @@ extension _PaymentFields on _ReceptionRegisterScreenWebState {
     );
   }
 
+  Widget _paymentGap() => widget.contractOnly
+      ? const SizedBox(width: 8, height: 36, child: VerticalDivider(width: 8, thickness: 1, color: Color(0xFFDDE5E3)))
+      : const SizedBox(width: 8);
+
   Widget _paymentColumnHeader() {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(color: const Color(0xFF285B51), borderRadius: BorderRadius.circular(4)),
+      decoration: BoxDecoration(color: const Color(0xFF285B51), borderRadius: BorderRadius.zero),
       child: Row(children: [
         for (final label in ['공급가액', '부가세', '합계', '결제일']) ...[
           Expanded(child: Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500))),
-          const SizedBox(width: 8),
+          const SizedBox(width: 8, height: 20, child: VerticalDivider(width: 8, thickness: 1, color: Color(0xFF829994))),
         ],
         const SizedBox(width: 74, child: Text('입금 확인', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 13))),
       ]),
@@ -68,11 +72,11 @@ extension _PaymentFields on _ReceptionRegisterScreenWebState {
     return Row(
       children: [
         Expanded(child: _moneyTf(supply, onChanged)),
-        const SizedBox(width: 8),
+        _paymentGap(),
         Expanded(child: _moneyTf(vat, onChanged, readOnlyIfAuto: true)),
-        const SizedBox(width: 8),
+        _paymentGap(),
         Expanded(child: _moneyTf(sum, onChanged, readOnlyIfAuto: true)),
-        if (widget.contractOnly) ...[const SizedBox(width: 8), const Expanded(child: SizedBox()), const SizedBox(width: 82)],
+        if (widget.contractOnly) ...[_paymentGap(), const Expanded(child: SizedBox()), _paymentGap(), const SizedBox(width: 74)],
       ],
     );
   }
@@ -91,11 +95,11 @@ extension _PaymentFields on _ReceptionRegisterScreenWebState {
     return Row(
       children: [
         Expanded(child: _moneyTf(supply, onChanged)),
-        const SizedBox(width: 8),
+        _paymentGap(),
         Expanded(child: _moneyTf(vat, onChanged, readOnlyIfAuto: true)),
-        const SizedBox(width: 8),
+        _paymentGap(),
         Expanded(child: _moneyTf(sum, onChanged, readOnlyIfAuto: true)),
-        const SizedBox(width: 8),
+        _paymentGap(),
         Expanded(
           child: _dateFieldAnchor(
             anchorKey: dateKey,
@@ -108,7 +112,7 @@ extension _PaymentFields on _ReceptionRegisterScreenWebState {
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        _paymentGap(),
         SizedBox(
           width: 74,
           child: Row(
@@ -130,7 +134,7 @@ extension _PaymentFields on _ReceptionRegisterScreenWebState {
     return TextField(
       controller: c,
       textAlign: widget.contractOnly ? TextAlign.right : TextAlign.start,
-      style: widget.contractOnly ? const TextStyle(fontSize: 14, color: Color(0xFF202826)) : null,
+      style: widget.contractOnly ? TextStyle(fontSize: 14, color: const Color(0xFF202826), fontWeight: [ _totalSum, _depositSum, _startSum, _mid1Sum, _mid2Sum, _finalSum ].contains(c) ? FontWeight.w600 : FontWeight.w400) : null,
       readOnly: readOnlyIfAuto ? _autoCalc : false,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
