@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widget/project_overview_table.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/service/project_overview_repository.dart';
@@ -60,6 +61,8 @@ class _ProjectOverviewScreenState extends State<ProjectOverviewScreen> {
             }));
           }
         }
+        entries.sort((a,b) => (b.data['contractDate'] ?? '').toString().compareTo((a.data['contractDate'] ?? '').toString()));
+        if (!widget.payments && entries.isNotEmpty) return ProjectOverviewTable(rows: entries.take(limit).map((e)=>e.data).toList(), onOpen: widget.onOpen);
         if (entries.isEmpty) return const Center(child: Text('표시할 내역이 없습니다.'));
         return ResponsiveGrid(entries: entries.take(limit).toList(),
           selectable: false, strongHeader: true, actionWidth: 0,
