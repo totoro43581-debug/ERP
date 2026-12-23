@@ -1,14 +1,17 @@
 // lib/screen/common/customer_sales_dashboard_web.dart
 import 'package:flutter/material.dart';
+import 'workspace_card.dart';
 
 class CustomerSalesDashboardWeb extends StatelessWidget {
   final VoidCallback onOpenReception;
   final VoidCallback onOpenConsultation;
+  final VoidCallback? onOpenEstimate;
 
   const CustomerSalesDashboardWeb({
     super.key,
     required this.onOpenReception,
     required this.onOpenConsultation,
+    this.onOpenEstimate,
   });
 
   @override
@@ -20,17 +23,17 @@ class CustomerSalesDashboardWeb extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            '고객 영업 대시보드',
+            '고객 관리 대시보드',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Color(0xFF183D37), letterSpacing: -0.3),
           ),
           const SizedBox(height: 8),
           const Text(
-            '고객 접수 및 상담 일정을 관리합니다.',
+            '고객 접수, 상담 및 견적을 관리합니다.',
             style: TextStyle(fontSize: 13, color: Color(0xFF52635F)),
           ),
           const SizedBox(height: 24),
           LayoutBuilder(builder: (context, box) {
-            final w = box.maxWidth >= 800 ? (box.maxWidth - 12) / 2 : box.maxWidth;
+            final w = box.maxWidth >= 1000 ? (box.maxWidth - 24) / 3 : box.maxWidth >= 650 ? (box.maxWidth - 12) / 2 : box.maxWidth;
             return Wrap(spacing: 12, runSpacing: 12, children: [
               SizedBox(
                   width: w,
@@ -50,6 +53,7 @@ class CustomerSalesDashboardWeb extends StatelessWidget {
                     color: const Color(0xFF35685F),
                     onTap: onOpenConsultation,
                   )),
+              if (onOpenEstimate != null) SizedBox(width: w, child: workspaceCard(title: '견적 관리', subtitle: '견적 작성 및 차수 관리', icon: Icons.request_quote_outlined, color: const Color(0xFF285B51), onTap: onOpenEstimate!)),
             ]);
           }),
         ],
