@@ -13,71 +13,6 @@ class CustomerSalesDashboardWeb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget cardSection({
-      required String title,
-      required String subtitle,
-      required IconData icon,
-      required Color color,
-      required VoidCallback onTap,
-    }) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFDDE5E3)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x08183D37),
-                blurRadius: 8,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEAF0EE),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: color, size: 24),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF202826),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF52635F),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: Color(0xFF35685F)),
-            ],
-          ),
-        ),
-      );
-    }
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -99,7 +34,7 @@ class CustomerSalesDashboardWeb extends StatelessWidget {
             return Wrap(spacing: 12, runSpacing: 12, children: [
               SizedBox(
                   width: w,
-                  child: cardSection(
+                  child: workspaceCard(
                     title: '접수 관리',
                     subtitle: '신규 고객 접수, 공실 여부 및 프로젝트 배정 관리',
                     icon: Icons.inbox_outlined,
@@ -108,7 +43,7 @@ class CustomerSalesDashboardWeb extends StatelessWidget {
                   )),
               SizedBox(
                   width: w,
-                  child: cardSection(
+                  child: workspaceCard(
                     title: '상담 관리',
                     subtitle: '고객 상담 이력, 예약 일정 및 소통 기록 관리',
                     icon: Icons.chat_bubble_outline,
