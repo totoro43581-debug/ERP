@@ -13,6 +13,51 @@ class ProjectOverviewTable extends StatefulWidget {
 
 class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
   final horizontal = ScrollController();
+  final _saving = <String>{};
+  final _repository = ProjectOverviewRepository();
+
+  Future<void> _setChecked(ErpData d, String stage, bool checked) async {
+    final id = value(d, 'id');
+    final key = '$id:$stage';
+    if (_saving.contains(key)) return;
+    setState(() => _saving.add(key));
+    try {
+      await _repository.setPaymentChecked(id, stage, checked);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('입금 확인 저장 실패. 다시 시도하세요.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving.remove(key));
+    }
+  }
+
+  Widget _checkCell(ErpData d, String stage) {
+    final checked = d['pay${stage}Checked'] == true;
+    final raw = d['pay${stage}Sum'];
+    final amount = raw is num ? raw : num.tryParse('${raw ?? ''}') ?? 0;
+    final busy = _saving.contains('${value(d, 'id')}:$stage');
+    return Container(
+      width: 35, height: 38,
+      decoration: BoxDecoration(
+        color: checked ? const Color(0xFFEAF0EE) : Colors.white,
+        border: const Border(right: BorderSide(color: Color(0xFFDDE5E3)), bottom: BorderSide(color: Color(0xFFDDE5E3))),
+      ),
+      child: Center(child: busy
+        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+        : Checkbox(
+            value: checked,
+            activeColor: const Color(0xFF285B51),
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.compact,
+            onChanged: amount > 0 || checked
+              ? (v) { if (v != null) _setChecked(d, stage, v); }
+              : null,
+          )),
+    );
+  }
   @override
   void dispose() { horizontal.dispose(); super.dispose(); }
   static const basic = <(String,double)>[('계약번호',90),('지점',90),('유형',70),('계약일',100),('연락처',120),('고객명',90),('프로젝트 / 주소',260),('담당자',100),('평수',60),('시공 일정',190),('결제계획금액',135)];
@@ -50,7 +95,7 @@ class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
       for(final p in ProjectOverviewRepository.paymentLabels.keys) ...[
         cell(money(d['pay${p}Sum']),110,amount:true,checked:d['pay${p}Checked']==true),
         cell(date(d,'pay${p}Date'),85,checked:d['pay${p}Checked']==true),
-        cell(d['pay${p}Checked']==true?'✓':'',35,checked:d['pay${p}Checked']==true),
+        _checkCell(d, p),
       ],
       cell(money(confirmed),135,amount:true),cell(money(pending),135,amount:true),
     ]));
