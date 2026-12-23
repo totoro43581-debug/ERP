@@ -118,9 +118,9 @@ extension _ContractDetails on _ReceptionRegisterScreenWebState {
         ),
         _divider(),
 
-        if (widget.contractOnly) _row('결제 계획', labelStyle.copyWith(fontWeight: FontWeight.w600), child: _paymentColumnHeader()),
+        if (widget.contractOnly) _paymentPlanRow('구분', labelStyle, child: _paymentColumnHeader(), header: true),
         // 최초 결제금액(총액)
-        _row(
+        _paymentPlanRow(
           '최초 결제금액',
           labelStyle,
           child: _money3(
@@ -132,10 +132,10 @@ extension _ContractDetails on _ReceptionRegisterScreenWebState {
             },
           ),
         ),
-        _divider(),
+        if (!widget.contractOnly) _divider(),
 
         // 계약금
-        _row(
+        _paymentPlanRow(
           '계약금',
           labelStyle,
           child: _payRow(
@@ -153,10 +153,10 @@ extension _ContractDetails on _ReceptionRegisterScreenWebState {
             },
           ),
         ),
-        _divider(),
+        if (!widget.contractOnly) _divider(),
 
         // 시작금
-        _row(
+        _paymentPlanRow(
           '시작금',
           labelStyle,
           child: _payRow(
@@ -174,10 +174,10 @@ extension _ContractDetails on _ReceptionRegisterScreenWebState {
             },
           ),
         ),
-        _divider(),
+        if (!widget.contractOnly) _divider(),
 
         // 중도금1차
-        _row(
+        _paymentPlanRow(
           '중도금1차',
           labelStyle,
           child: _payRow(
@@ -195,10 +195,10 @@ extension _ContractDetails on _ReceptionRegisterScreenWebState {
             },
           ),
         ),
-        _divider(),
+        if (!widget.contractOnly) _divider(),
 
         // 중도금2차
-        _row(
+        _paymentPlanRow(
           '중도금2차',
           labelStyle,
           child: _payRow(
@@ -216,10 +216,10 @@ extension _ContractDetails on _ReceptionRegisterScreenWebState {
             },
           ),
         ),
-        _divider(),
+        if (!widget.contractOnly) _divider(),
 
         // 막대금
-        _row(
+        _paymentPlanRow(
           '막대금',
           labelStyle,
           child: _payRow(
@@ -240,4 +240,44 @@ extension _ContractDetails on _ReceptionRegisterScreenWebState {
       ],
     );
   }
+
+  Widget _paymentPlanRow(String label, TextStyle labelStyle, {
+    required Widget child,
+    bool header = false,
+  }) {
+    if (!widget.contractOnly) return _row(label, labelStyle, child: child);
+    final summary = label == '최초 결제금액';
+    const border = BorderSide(color: Color(0xFFDDE5E3));
+    return Container(
+      key: ValueKey('payment-plan-$label'),
+      decoration: BoxDecoration(
+        color: header ? const Color(0xFF285B51) : summary ? const Color(0xFFEAF0EE) : Colors.white,
+        border: header ? null : const Border(left: border, right: border, bottom: border),
+        borderRadius: header ? const BorderRadius.vertical(top: Radius.circular(4)) : null,
+      ),
+      child: LayoutBuilder(builder: (_, box) {
+        final labelWidget = Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Text(label, style: labelStyle.copyWith(
+            fontSize: 14,
+            color: header ? Colors.white : const Color(0xFF202826),
+            fontWeight: header || summary ? FontWeight.w600 : labelStyle.fontWeight,
+          )),
+        );
+        final fields = Padding(
+          padding: EdgeInsets.symmetric(horizontal: header ? 0 : 4, vertical: header ? 0 : 6),
+          child: child,
+        );
+        if (box.maxWidth < 620) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [labelWidget, fields]);
+        }
+        return Row(children: [
+          SizedBox(width: 180, child: labelWidget),
+          SizedBox(width: 1, height: header ? 24 : 36, child: ColoredBox(color: header ? const Color(0xFF829994) : const Color(0xFFDDE5E3))),
+          Expanded(child: fields),
+        ]);
+      }),
+    );
+  }
+
 }
