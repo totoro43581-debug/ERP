@@ -106,3 +106,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - `lib/screen/common/workspace_card.dart`: 공통 대시보드 카드.
 - `lib/screen/project/project_dashboard.dart`: 프로젝트 대시보드.
 - `lib/screen/project/widget/project_overview_table.dart`: 계약별 결제 차수 그룹 테이블. 기존 결제 계획 및 확인 상태 읽기 전용. 가로 스크롤은 계약 종합표에 한해 허용. 고정 열/헤더, 실제 입금 원장, 세금계산서 및 최종 계약금액 검증은 후속 작업. 컴파일 및 화면 테스트 미실행.
+
+- `lib/screen/project/widget/project_overview_editor.dart`: 계약번호·계약일·결제 예정일·차수별 메모 편집 팝업. 저장 실패 시 입력 유지. Repository에서 기존 계약 필드 부분 갱신 및 계약번호 사전 중복 검사. 서버 고유 제약 및 동시 수정, 상세 화면 캐시 갱신, 컴파일 검증은 미완료.
