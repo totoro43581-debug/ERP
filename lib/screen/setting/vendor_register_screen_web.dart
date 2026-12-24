@@ -98,7 +98,9 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
                 BoxShadow(blurRadius: 12, offset: Offset(0, 4), color: Color(0x0A000000)),
               ],
             ),
-            child: Column(
+            child: FocusTraversalGroup(
+              policy: WidgetOrderTraversalPolicy(),
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -386,6 +388,7 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
                   ],
                 ),
               ],
+            ),
             ),
           ),
         ),
