@@ -1,0 +1,20 @@
+import 'dart:math';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class ProjectExpenseRepository {
+  static String newId() {
+    final r = Random.secure();
+    final b = List.generate(16, (_) => r.nextInt(256));
+    b[6] = (b[6] & 15) | 64;
+    b[8] = (b[8] & 63) | 128;
+    final h = b.map((v) => v.toRadixString(16).padLeft(2, '0')).join();
+    return '${h.substring(0,8)}-${h.substring(8,12)}-${h.substring(12,16)}-${h.substring(16,20)}-${h.substring(20)}';
+  }
+  Future<List<Map<String,dynamic>>> load([String? projectId]) async {
+    final result = await Supabase.instance.client.rpc('hoho_expense_read', params: {'project_key': projectId});
+    return (result as List).map((e) => Map<String,dynamic>.from(e as Map)).toList();
+  }
+  Future<void> save(String projectId, List<Map<String,dynamic>> rows) async {
+    await Supabase.instance.client.rpc('hoho_expense_save', params: {'project_key': projectId, 'entries': rows});
+  }
+}
