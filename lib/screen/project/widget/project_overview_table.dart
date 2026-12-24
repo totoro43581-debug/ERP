@@ -27,13 +27,29 @@ class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
 
   void _select(ErpData d) => setState(() => _selectedId = value(d, 'id'));
 
-  void _memo(String stage) {
-    final d = _selectedRow;
+  ErpData? get _memoRow => _selectedRow ?? (widget.rows.length == 1 ? widget.rows.first : null);
+
+  String _projectLabel(ErpData d) => [
+    value(d, 'contractNo'),
+    value(d, 'project').isEmpty ? value(d, 'projectName') : value(d, 'project'),
+    value(d, 'address2'),
+    value(d, 'customerName'),
+  ].where((v) => v.isNotEmpty).join(' · ');
+
+  Future<void> _memo(String stage) async {
+    var d = _memoRow;
     if (d == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('먼저 프로젝트 행을 선택하세요.')));
-      return;
+      if (widget.rows.isEmpty) return;
+      final id = await showProjectMemoTarget(context,
+        title: '${ProjectOverviewRepository.paymentLabels[stage]} 메모',
+        projects: {for (final row in widget.rows) value(row, 'id'): _projectLabel(row)});
+      if (!mounted || id == null) return;
+      for (final row in widget.rows) {
+        if (value(row, 'id') == id) { d = row; break; }
+      }
     }
-    _edit(d, 'pay${stage}Memo', '${value(d, 'project').isEmpty ? value(d, 'projectName') : value(d, 'project')} · ${ProjectOverviewRepository.paymentLabels[stage]} 메모', memo:true);
+    if (d == null) return;
+    _edit(d, 'pay${stage}Memo', '${_projectLabel(d)} · ${ProjectOverviewRepository.paymentLabels[stage]} 메모', memo:true);
   }
 
   void _amount(ErpData d, String stage) {
@@ -104,7 +120,7 @@ class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
         for (final c in basic) cell(c.$1,c.$2,header:true,height:64),
         for (final p in ProjectOverviewRepository.paymentLabels.keys) Column(children: [
           InkWell(onTap: () => _memo(p), child: cell(
-            '${ProjectOverviewRepository.paymentLabels[p]}${value(_selectedRow ?? <String,dynamic>{}, 'pay${p}Memo').isNotEmpty ? ' ▤' : ''}',
+            '${ProjectOverviewRepository.paymentLabels[p]}${value(_memoRow ?? <String,dynamic>{}, 'pay${p}Memo').isNotEmpty ? ' ▤' : ''}',
             230,header:true,height:32)),
           Row(children: [cell('금액',110,header:true,height:32),cell('날짜',85,header:true,height:32),cell('확인',35,header:true,height:32)]),
         ]),
