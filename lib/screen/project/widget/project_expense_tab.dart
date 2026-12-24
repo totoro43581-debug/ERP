@@ -1,12 +1,32 @@
 import 'package:flutter/material.dart';
+import 'expense_input_row.dart';
+import 'package:intl/intl.dart';
 
-class ProjectExpenseTabContent extends StatelessWidget {
+class ProjectExpenseTabContent extends StatefulWidget {
   const ProjectExpenseTabContent({super.key});
 
+  @override
+  State<ProjectExpenseTabContent> createState() => _ProjectExpenseTabContentState();
+}
+
+class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
+  final _rows = <ExpenseDraft>[ExpenseDraft()];
+  String get _total => NumberFormat('#,##0').format(_rows.fold<int>(0, (sum, row) => sum + (int.tryParse(row.supply) ?? 0)));
+  Future<void> _remove(ExpenseDraft row) async {
+    if (_rows.length <= 1) return;
+    if (!row.isEmpty) {
+      final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('입력행 삭제'), content: const Text('작성 중인 입력행을 삭제하시겠습니까?'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('삭제'))]));
+      if (!mounted || ok != true) return;
+    }
+    if (_rows.length > 1) setState(() => _rows.remove(row));
+  }
   static const _teal = Color(0xFF285B51);
   static const _border = Color(0xFFDDE5E3);
   static const _columns = <(String, double)>[
-    ('소분류', 120), ('업체 / 일용직', 120),
+    ('', 62), ('소분류', 120), ('업체 / 일용직', 120),
     ('금액(별도)', 100), ('금액(포함)', 100),
     ('세부사항', 130), ('날짜', 90),
   ];
@@ -18,7 +38,7 @@ class ProjectExpenseTabContent extends StatelessWidget {
       for (final label in ['고객가 (VAT 별도)', '실행가 (VAT 별도)', '현재 마진 (VAT 별도)', '마진율'])
         Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
           Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 14))),
-          const Text('—', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+          Text(label == '실행가 (VAT 별도)' ? '${_total}원' : '—', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
         ])),
     ]),
   );
@@ -56,13 +76,7 @@ class ProjectExpenseTabContent extends StatelessWidget {
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         const Expanded(child: Text('실행금액 정리', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-        const Text('—', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _teal)),
-        const SizedBox(width: 12),
-        FilledButton.icon(
-          onPressed: null,
-          style: FilledButton.styleFrom(minimumSize: const Size(90, 30),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
-          icon: const Icon(Icons.add, size: 16), label: const Text('지출 등록')),
+        Text('${_total}원', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _teal)),
       ]),
       const SizedBox(height: 12),
       LayoutBuilder(builder: (context, constraints) {
@@ -75,14 +89,18 @@ class ProjectExpenseTabContent extends StatelessWidget {
                 Container(width: c.$2 * width / total, height: 34,
                   alignment: Alignment.centerLeft,
                   padding: const EdgeInsets.symmetric(horizontal: 5),
-                  decoration: const BoxDecoration(color: _teal,
-                    border: Border(right: BorderSide(color: Color(0xFF829994)))),
+                  color: _teal,
                   child: Text(c.$1, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600))),
             ]),
-            Container(height: 76, alignment: Alignment.center,
-              decoration: BoxDecoration(border: Border.all(color: _border)),
-              child: const Text('지출 등록 및 저장 기능 연결 예정', style: TextStyle(fontSize: 13, color: Color(0xFF66736F)))),
+            for (final row in _rows)
+              ExpenseInputRow(key: ObjectKey(row), draft: row,
+                widths: [for (final c in _columns) c.$2 * width / total],
+                onAdd: () => setState(() => _rows.insert(_rows.indexOf(row) + 1, ExpenseDraft())),
+                onRemove: () => _remove(row), canRemove: _rows.length > 1,
+                onChanged: () => setState(() {})),
+            const Padding(padding: EdgeInsets.all(8), child: Text('입력 테스트용 · 아직 저장되지 않습니다.',
+              style: TextStyle(fontSize: 12, color: Color(0xFF66736F)))),
           ])));
       }),
     ]),
