@@ -19,7 +19,7 @@ class ProjectOverviewRepository {
   }
 
   Future<void> saveField(String id, String field, String value) async {
-    final allowed = {'contractNo', 'contractDate',
+    final allowed = {'contractNo', 'contractDate', 'projectOverviewMemo',
       for (final stage in paymentLabels.keys) ...['pay${stage}Date', 'pay${stage}Memo']};
     if (id.isEmpty || !allowed.contains(field)) throw ArgumentError('Invalid field');
     final collection = ErpStore.instance.collection('receptions');
