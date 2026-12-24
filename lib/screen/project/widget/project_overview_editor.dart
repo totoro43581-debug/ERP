@@ -4,14 +4,16 @@ Future<void> showProjectFieldEditor(BuildContext context, {
   required String title, required String initial,
   required Future<void> Function(String) save,
   bool memo = false, bool date = false,
+  Map<String, String>? sourceMemos,
 }) => showDialog<void>(context: context, barrierDismissible: false,
-  builder: (_) => _FieldEditor(title: title, initial: initial, save: save, memo: memo, date: date));
+  builder: (_) => _FieldEditor(title: title, initial: initial, save: save, memo: memo, date: date, sourceMemos: sourceMemos));
 
 class _FieldEditor extends StatefulWidget {
   final String title, initial;
   final bool memo, date;
+  final Map<String, String>? sourceMemos;
   final Future<void> Function(String) save;
-  const _FieldEditor({required this.title, required this.initial, required this.save, required this.memo, required this.date});
+  const _FieldEditor({required this.title, required this.initial, required this.save, required this.memo, required this.date, this.sourceMemos});
   @override
   State<_FieldEditor> createState() => _FieldEditorState();
 }
@@ -40,6 +42,43 @@ class _FieldEditorState extends State<_FieldEditor> {
     }
   }
 
+  void _importMemos() {
+    var draft = controller.text.trim();
+    for (final entry in widget.sourceMemos!.entries) {
+      if (entry.value.trim().isEmpty) continue;
+      final block = '[${entry.key}] ${entry.value.trim()}';
+      if (!draft.contains(block)) {
+        draft = draft.isEmpty ? block : '$draft\n$block';
+      }
+    }
+    controller.text = draft;
+    controller.selection = TextSelection.collapsed(offset: draft.length);
+  }
+
+  Widget _textEditor() => TextField(controller: controller, enabled: !saving,
+    autofocus: true, maxLines: widget.memo ? 4 : 1,
+    decoration: InputDecoration(isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(5)), errorText: error));
+
+  Widget _remarksEditor() => SingleChildScrollView(child: Column(
+    mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text('전체 메모', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 8), _textEditor(), const SizedBox(height: 12),
+      Row(children: [
+        const Expanded(child: Text('결제 차수별 메모', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+        TextButton(onPressed: saving || !widget.sourceMemos!.values.any((v) => v.trim().isNotEmpty) ? null : _importMemos,
+          child: const Text('메모 가져오기')),
+      ]),
+      for (final entry in widget.sourceMemos!.entries) ...[
+        const Divider(height: 1, color: Color(0xFFDDE5E3)),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 84, child: Text(entry.key, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+          Expanded(child: Text(entry.value.trim().isEmpty ? '미작성' : entry.value, style: const TextStyle(fontSize: 13))),
+        ])),
+      ],
+    ],
+  ));
+
   @override
   Widget build(BuildContext context) => PopScope(canPop: !saving, child: AlertDialog(
     backgroundColor: Colors.white,
@@ -49,7 +88,7 @@ class _FieldEditorState extends State<_FieldEditor> {
     contentPadding: const EdgeInsets.symmetric(horizontal: 12),
     actionsPadding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
     title: Text(widget.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-    content: SizedBox(width: widget.date ? 320 : 360, child: widget.date
+    content: SizedBox(width: widget.date ? 320 : widget.sourceMemos != null ? 440 : 360, child: widget.date
       ? Column(mainAxisSize: MainAxisSize.min, children: [
           IgnorePointer(ignoring: saving, child: CalendarDatePicker(
             initialDate: selectedDate,
@@ -64,9 +103,7 @@ class _FieldEditorState extends State<_FieldEditor> {
                 style: const TextStyle(fontSize: 14, color: Color(0xFF285B51))))),
           if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 13)),
         ])
-      : TextField(controller: controller, enabled: !saving,
-          autofocus: true, maxLines: widget.memo ? 4 : 1,
-          decoration: InputDecoration(isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(5)), errorText: error))),
+      : widget.sourceMemos != null ? _remarksEditor() : _textEditor()),
     actions: [
       TextButton(onPressed: saving ? null : () => Navigator.of(context).pop(), child: const Text('취소')),
       FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF285B51), minimumSize: const Size(72, 30), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))), onPressed: saving ? null : submit, child: Text(saving ? '저장 중' : '저장')),
