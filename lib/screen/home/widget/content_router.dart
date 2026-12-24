@@ -131,7 +131,7 @@ extension _ContentRouter on _HomeScreenWebState {
       case 3:
         if (_projectSubScreen == 'dashboard') return ProjectDashboard(showExpenses: _isAdmin, onOpen: _openProjectMenu);
         if (_projectSubScreen == 'expenses') {
-          return Center(child: Text(_isAdmin ? '결제내역: 지출 저장 및 권한 검증 후 연결 예정' : '접근 권한이 없습니다.'));
+          return _isAdmin ? const ProjectExpenseListScreen() : const Center(child: Text('접근 권한이 없습니다.'));
         }
         if (['overview','payments'].contains(_projectSubScreen)) {
           return ProjectOverviewScreen(
