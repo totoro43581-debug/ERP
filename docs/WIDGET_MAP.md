@@ -110,3 +110,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - `lib/screen/project/widget/project_overview_editor.dart`: 계약번호·계약일·결제 예정일·차수별 메모 편집 팝업. 저장 실패 시 입력 유지. Repository에서 기존 계약 필드 부분 갱신 및 계약번호 사전 중복 검사. 서버 고유 제약 및 동시 수정, 상세 화면 캐시 갱신, 컴파일 검증은 미완료.
 
 - `lib/screen/project/widget/project_expense_tab.dart`: 프로젝트 지출 탭 기본 목록 및 합계 UI. 등록 버튼 비활성, 데이터 연결 전 합계 미표시. 저장 및 통합 결제내역 연결 예정. 좁은 화면은 지출표 가로 스크롤 사용.
+
+- 지출 탭 변경: `expense_input_row.dart` 입력행 및 +/- 제어, `project_expense_tab.dart` 임시 행 상태 및 공급가 합계. DB 저장, 업체/공정 선택, VAT 자동계산 및 견적 연동 미구현. 탭 이탈 시 임시 입력 소멸. 컴파일 미검증.
