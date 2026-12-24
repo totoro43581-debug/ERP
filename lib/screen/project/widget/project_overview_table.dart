@@ -52,6 +52,23 @@ class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
     _edit(d, 'pay${stage}Memo', '${_projectLabel(d)} · ${ProjectOverviewRepository.paymentLabels[stage]} 메모', memo:true);
   }
 
+  void _remarks(ErpData d) {
+    _select(d);
+    showProjectFieldEditor(context, title: '${_projectLabel(d)} · 비고',
+      initial: value(d, 'projectOverviewMemo'), memo: true,
+      sourceMemos: {for (final p in ProjectOverviewRepository.paymentLabels.entries)
+        p.value: value(d, 'pay${p.key}Memo')},
+      save: (v) => _repository.saveField(value(d, 'id'), 'projectOverviewMemo', v));
+  }
+
+  String _remarksPreview(ErpData d) {
+    final memo = value(d, 'projectOverviewMemo').trim();
+    if (memo.isNotEmpty) return memo.replaceAll('\n', ' ');
+    final count = ProjectOverviewRepository.paymentLabels.keys
+        .where((p) => value(d, 'pay${p}Memo').trim().isNotEmpty).length;
+    return count == 0 ? '메모 작성' : '차수별 메모 $count건';
+  }
+
   void _amount(ErpData d, String stage) {
     _select(d);
     showProjectFieldEditor(context, title: '${ProjectOverviewRepository.paymentLabels[stage]} 합계금액 수정',
@@ -124,7 +141,7 @@ class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
             230,header:true,height:32)),
           Row(children: [cell('금액',110,header:true,height:32),cell('날짜',85,header:true,height:32),cell('확인',35,header:true,height:32)]),
         ]),
-        cell('확인금액 합계',135,header:true,height:64),cell('미확인금액',135,header:true,height:64),
+        cell('확인금액 합계',135,header:true,height:64),cell('미확인금액',135,header:true,height:64),cell('비고',240,header:true,height:64),
       ]),
       for (final d in widget.rows) _row(d),
     ]))));
@@ -160,6 +177,7 @@ class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
         _checkCell(d, p),
       ],
       InkWell(onTap: () => _select(d), child: cell(money(confirmed),135,amount:true,selected:selected)),InkWell(onTap: () => _select(d), child: cell(money(pending),135,amount:true,selected:selected)),
+      InkWell(onTap: () => _remarks(d), child: cell(_remarksPreview(d),240,selected:selected)),
     ]);
   }
 }
