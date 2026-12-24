@@ -1,9 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 class ExpenseDraft {
   String category = '', vendor = '', supply = '', included = '', memo = '';
+  String vendorId = '';
   DateTime? date;
+  String get includedText {
+    final amount = int.tryParse(supply);
+    if (amount == null) return '—';
+    final whole = amount + amount ~/ 10;
+    final fraction = amount % 10;
+    return NumberFormat('#,##0').format(whole) + (fraction == 0 ? '' : '.$fraction');
+  }
   bool get isEmpty => category.isEmpty && vendor.isEmpty && supply.isEmpty &&
       included.isEmpty && memo.isEmpty && date == null;
 }
@@ -11,11 +20,12 @@ class ExpenseDraft {
 class ExpenseInputRow extends StatelessWidget {
   final ExpenseDraft draft;
   final List<double> widths;
+  final List<({String id, String name, String category})> vendors;
   final VoidCallback onAdd, onRemove, onChanged;
   final bool canRemove;
   const ExpenseInputRow({super.key, required this.draft, required this.widths,
     required this.onAdd, required this.onRemove, required this.onChanged,
-    required this.canRemove});
+    required this.canRemove, required this.vendors});
 
   Widget _field(String initial, String hint, ValueChanged<String> change, {bool amount = false}) =>
     TextFormField(initialValue: initial, style: const TextStyle(fontSize: 13),
@@ -38,10 +48,21 @@ class ExpenseInputRow extends StatelessWidget {
         _action(Icons.add, const Color(0xFF285B51), onAdd, '행 추가'),
         _action(Icons.remove, const Color(0xFFB84040), canRemove ? onRemove : null, '행 삭제'),
       ]),
-      _field(draft.category, '품목', (v) => draft.category = v),
-      _field(draft.vendor, '업체', (v) => draft.vendor = v),
+      Text(draft.category.isEmpty ? '—' : draft.category, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+      DropdownButtonHideUnderline(child: DropdownButton<String>(
+        isExpanded: true, isDense: true,
+        value: vendors.any((v) => v.id == draft.vendorId) ? draft.vendorId : null,
+        hint: const Text('업체 선택', style: TextStyle(fontSize: 13)),
+        items: [for (final v in vendors) DropdownMenuItem(value: v.id,
+          child: Text(v.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)))],
+        onChanged: vendors.isEmpty ? null : (id) {
+          final v = vendors.firstWhere((v) => v.id == id);
+          draft.vendorId = v.id; draft.vendor = v.name; draft.category = v.category;
+          onChanged();
+        },
+      )),
       _field(draft.supply, '별도', (v) => draft.supply = v, amount: true),
-      _field(draft.included, '포함', (v) => draft.included = v, amount: true),
+      Text(draft.includedText, textAlign: TextAlign.right, style: const TextStyle(fontSize: 13)),
       _field(draft.memo, '세부사항', (v) => draft.memo = v),
       OutlinedButton(onPressed: () async {
         final date = await showDatePicker(context: context, initialDate: draft.date ?? DateTime.now(),
