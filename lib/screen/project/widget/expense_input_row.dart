@@ -49,13 +49,33 @@ class ExpenseInputRow extends StatelessWidget {
         _action(Icons.remove, const Color(0xFFB84040), canRemove ? onRemove : null, '행 삭제'),
       ]),
       Text(draft.category.isEmpty ? '—' : draft.category, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-      DropdownButtonHideUnderline(child: DropdownButton<String>(
-        isExpanded: true, isDense: true,
-        value: vendors.any((v) => v.id == draft.vendorId) ? draft.vendorId : null,
-        hint: const Text('업체 선택', style: TextStyle(fontSize: 13)),
-        items: [for (final v in vendors) DropdownMenuItem(value: v.id,
-          child: Text(v.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)))],
-        onChanged: vendors.isEmpty ? null : (id) {
+      LayoutBuilder(builder: (context, constraints) => DropdownMenu<String>(
+        key: ValueKey(draft.vendorId),
+        width: constraints.maxWidth,
+        menuHeight: 280,
+        enabled: vendors.isNotEmpty,
+        initialSelection: vendors.any((v) => v.id == draft.vendorId) ? draft.vendorId : null,
+        hintText: '업체 선택',
+        enableFilter: true,
+        requestFocusOnTap: true,
+        textStyle: const TextStyle(fontSize: 13),
+        inputDecorationTheme: InputDecorationTheme(
+          isDense: true, constraints: const BoxConstraints.tightFor(height: 34),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(5))),
+        menuStyle: const MenuStyle(backgroundColor: WidgetStatePropertyAll(Colors.white)),
+        filterCallback: (entries, query) {
+          final q = query.trim().toLowerCase();
+          return entries.where((entry) {
+            final v = vendors.firstWhere((v) => v.id == entry.value);
+            return '${v.name} ${v.category}'.toLowerCase().contains(q);
+          }).toList();
+        },
+        dropdownMenuEntries: [for (final v in vendors)
+          DropdownMenuEntry(value: v.id, label: v.name,
+            labelWidget: Text('${v.name} · ${v.category}', style: const TextStyle(fontSize: 13)))],
+        onSelected: (id) {
+          if (id == null) return;
           final v = vendors.firstWhere((v) => v.id == id);
           draft.vendorId = v.id; draft.vendor = v.name; draft.category = v.category;
           onChanged();
