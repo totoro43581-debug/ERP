@@ -18,6 +18,7 @@ class _FieldEditor extends StatefulWidget {
 
 class _FieldEditorState extends State<_FieldEditor> {
   late final controller = TextEditingController(text: widget.initial);
+  late DateTime selectedDate = DateTime.tryParse(widget.initial) ?? DateTime.now();
   bool saving = false;
   String? error;
   @override
@@ -26,7 +27,7 @@ class _FieldEditorState extends State<_FieldEditor> {
   Future<void> submit() async {
     if (saving) return;
     final raw = controller.text.trim();
-    final parsed = widget.date ? DateTime.tryParse(raw) : null;
+    final parsed = widget.date ? DateTime(selectedDate.year, selectedDate.month, selectedDate.day) : null;
     if (widget.date && parsed == null) {
       setState(() => error = '날짜를 선택하세요.'); return;
     }
@@ -39,26 +40,36 @@ class _FieldEditorState extends State<_FieldEditor> {
     }
   }
 
-  Future<void> pick() async {
-    final first = DateTime(1900), last = DateTime(2200);
-    final current = DateTime.tryParse(controller.text) ?? DateTime.now();
-    final selected = await showDatePicker(context: context,
-      initialDate: current.isBefore(first) || current.isAfter(last) ? DateTime.now() : current,
-      firstDate: first, lastDate: last);
-    if (selected != null && mounted) setState(() => controller.text = selected.toIso8601String().split('T').first);
-  }
-
   @override
   Widget build(BuildContext context) => PopScope(canPop: !saving, child: AlertDialog(
-    title: Text(widget.title, style: const TextStyle(fontSize: 16)),
-    content: SizedBox(width: 360, child: TextField(controller: controller,
-      enabled: !saving, readOnly: widget.date, onTap: widget.date ? pick : null,
-      autofocus: !widget.date, maxLines: widget.memo ? 4 : 1,
-      decoration: InputDecoration(border: const OutlineInputBorder(), errorText: error,
-        suffixIcon: widget.date ? const Icon(Icons.calendar_today_outlined) : null))),
+    backgroundColor: Colors.white,
+    surfaceTintColor: Colors.transparent,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+    titlePadding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+    actionsPadding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+    title: Text(widget.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+    content: SizedBox(width: widget.date ? 320 : 360, child: widget.date
+      ? Column(mainAxisSize: MainAxisSize.min, children: [
+          IgnorePointer(ignoring: saving, child: CalendarDatePicker(
+            initialDate: selectedDate,
+            firstDate: DateTime(selectedDate.year < 1900 ? selectedDate.year : 1900),
+            lastDate: DateTime(selectedDate.year > 2200 ? selectedDate.year : 2200, 12, 31),
+            onDateChanged: (d) => setState(() { selectedDate = d; error = null; }),
+          )),
+          const Divider(height: 1, color: Color(0xFFDDE5E3)),
+          Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Align(alignment: Alignment.centerLeft,
+              child: Text(selectedDate.toIso8601String().split('T').first,
+                style: const TextStyle(fontSize: 14, color: Color(0xFF285B51))))),
+          if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 13)),
+        ])
+      : TextField(controller: controller, enabled: !saving,
+          autofocus: true, maxLines: widget.memo ? 4 : 1,
+          decoration: InputDecoration(isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(5)), errorText: error))),
     actions: [
       TextButton(onPressed: saving ? null : () => Navigator.of(context).pop(), child: const Text('취소')),
-      FilledButton(onPressed: saving ? null : submit, child: Text(saving ? '저장 중' : '저장')),
+      FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF285B51), minimumSize: const Size(72, 30), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))), onPressed: saving ? null : submit, child: Text(saving ? '저장 중' : '저장')),
     ],
   ));
 }
