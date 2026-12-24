@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widget/project_expense_tab.dart';
 import 'package:hoho/screen/reception/reception_register_screen_web.dart';
 import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/screen/project/widget/project_header_card.dart';
@@ -247,6 +248,8 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
           projectData: widget.projectData,
           onOpenEstimateEdit: widget.onOpenEstimateEdit,
         );
+      case 8:
+        return const ProjectExpenseTabContent();
       default:
         return Container(
           padding: const EdgeInsets.all(40),
