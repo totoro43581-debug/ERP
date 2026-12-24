@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'expense_input_row.dart';
 import 'package:intl/intl.dart';
+import 'package:hoho/service/erp_store.dart';
 
 class ProjectExpenseTabContent extends StatefulWidget {
   const ProjectExpenseTabContent({super.key});
@@ -11,6 +12,31 @@ class ProjectExpenseTabContent extends StatefulWidget {
 
 class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
   final _rows = <ExpenseDraft>[ExpenseDraft()];
+  List<({String id, String name, String category})> _vendors = [];
+  bool _vendorLoading = true;
+  bool _vendorError = false;
+  @override
+  void initState() {
+    super.initState();
+    _loadVendors();
+  }
+  Future<void> _loadVendors() async {
+    try {
+      final qs = await ErpStore.instance.collection('receptions').get();
+      final vendors = <({String id, String name, String category})>[];
+      for (final doc in qs.docs) {
+        final d = doc.data();
+        if (d['isVendor'] != true || d['isDeleted'] == true) continue;
+        final name = (d['vendorName'] ?? '').toString().trim();
+        if (name.isEmpty) continue;
+        vendors.add((id: doc.id, name: name, category: (d['category'] ?? '').toString()));
+      }
+      vendors.sort((a,b) => a.name.compareTo(b.name));
+      if (mounted) setState(() { _vendors = vendors; _vendorLoading = false; _vendorError = false; });
+    } catch (_) {
+      if (mounted) setState(() { _vendorLoading = false; _vendorError = true; });
+    }
+  }
   String get _total => NumberFormat('#,##0').format(_rows.fold<int>(0, (sum, row) => sum + (int.tryParse(row.supply) ?? 0)));
   Future<void> _remove(ExpenseDraft row) async {
     if (_rows.length <= 1) return;
@@ -95,10 +121,14 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
             ]),
             for (final row in _rows)
               ExpenseInputRow(key: ObjectKey(row), draft: row,
+                vendors: _vendors,
                 widths: [for (final c in _columns) c.$2 * width / total],
                 onAdd: () => setState(() => _rows.insert(_rows.indexOf(row) + 1, ExpenseDraft())),
                 onRemove: () => _remove(row), canRemove: _rows.length > 1,
                 onChanged: () => setState(() {})),
+            if (_vendorLoading) const Text('업체 불러오는 중…')
+            else if (_vendorError) TextButton(onPressed: _loadVendors, child: const Text('업체 조회 실패 · 다시 시도'))
+            else if (_vendors.isEmpty) const Text('등록된 업체가 없습니다.'),
             const Padding(padding: EdgeInsets.all(8), child: Text('입력 테스트용 · 아직 저장되지 않습니다.',
               style: TextStyle(fontSize: 12, color: Color(0xFF66736F)))),
           ])));
