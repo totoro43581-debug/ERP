@@ -2,13 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/service/project_expense_repository.dart';
-import 'package:hoho/widget/calendar/calendar_single_picker.dart';
 
 class ExpenseDraft {
   final id = ProjectExpenseRepository.newId();
   String category = '', vendor = '', supply = '', included = '', memo = '';
   String vendorId = '';
   DateTime? date;
+  String dateInput = '';
+  final int year = DateTime.now().year;
+
+  void setDateInput(String value) {
+    dateInput = value;
+    date = null;
+    final digits = value.replaceAll('-', '');
+    if (digits.length != 4) return;
+    final month = int.parse(digits.substring(0, 2));
+    final day = int.parse(digits.substring(2));
+    final candidate = DateTime(year, month, day);
+    if (candidate.year == year && candidate.month == month && candidate.day == day) date = candidate;
+  }
   String get includedText {
     final amount = int.tryParse(supply);
     if (amount == null) return '—';
@@ -17,7 +29,7 @@ class ExpenseDraft {
     return NumberFormat('#,##0').format(whole) + (fraction == 0 ? '' : '.$fraction');
   }
   bool get isEmpty => category.isEmpty && vendor.isEmpty && supply.isEmpty &&
-      included.isEmpty && memo.isEmpty && date == null;
+      included.isEmpty && memo.isEmpty && dateInput.isEmpty && date == null;
 }
 
 class ExpenseInputRow extends StatefulWidget {
@@ -35,8 +47,6 @@ class ExpenseInputRow extends StatefulWidget {
 }
 
 class _ExpenseInputRowState extends State<ExpenseInputRow> {
-  final _dateKey = GlobalKey();
-  final _picker = CalendarSinglePickerPopover();
   ExpenseDraft get draft => widget.draft;
   List<double> get widths => widget.widths;
   List<({String id, String name, String category})> get vendors => widget.vendors;
@@ -44,14 +54,12 @@ class _ExpenseInputRowState extends State<ExpenseInputRow> {
   VoidCallback get onAdd => widget.onAdd;
   VoidCallback get onRemove => widget.onRemove;
   bool get canRemove => widget.canRemove;
-  @override
-  void dispose() { _picker.close(); super.dispose(); }
 
   Widget _field(String initial, String hint, ValueChanged<String> change, {bool amount = false}) =>
-    TextFormField(initialValue: initial, style: const TextStyle(fontSize: 13),
+    TextFormField(initialValue: amount && initial.isNotEmpty ? NumberFormat('#,##0').format(int.parse(initial)) : initial, style: const TextStyle(fontSize: 13),
       keyboardType: amount ? TextInputType.number : TextInputType.text,
-      inputFormatters: amount ? [FilteringTextInputFormatter.digitsOnly] : null,
-      onChanged: (v) { change(v); onChanged(); },
+      inputFormatters: amount ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9,]')), const _ExpenseNumberFormatter()] : null,
+      onChanged: (v) { change(amount ? v.replaceAll(',', '') : v); onChanged(); },
       decoration: InputDecoration(hintText: hint, isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(5),
@@ -104,13 +112,20 @@ class _ExpenseInputRowState extends State<ExpenseInputRow> {
       _field(draft.supply, '별도', (v) => draft.supply = v, amount: true),
       Text(draft.includedText, textAlign: TextAlign.right, style: const TextStyle(fontSize: 13)),
       _field(draft.memo, '세부사항', (v) => draft.memo = v),
-      OutlinedButton(key: _dateKey, onPressed: () {
-        _picker.show(context: context, anchorKey: _dateKey, initial: draft.date,
-          title: '지출 날짜 선택', width: 320, height: 400,
-          onPicked: (date) { if (mounted) { draft.date = date; onChanged(); } });
-      }, style: OutlinedButton.styleFrom(padding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
-        child: Text(draft.date?.toIso8601String().split('T').first ?? '날짜', style: const TextStyle(fontSize: 12))),
+      Tooltip(message: '${draft.year}년 기준 월일 입력', child: TextFormField(
+        initialValue: draft.dateInput,
+        style: const TextStyle(fontSize: 13),
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')), const _ExpenseDateFormatter()],
+        onChanged: (v) { draft.setDateInput(v); onChanged(); },
+        decoration: InputDecoration(hintText: 'MM-DD', isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(5),
+            borderSide: const BorderSide(color: Color(0xFFDDE5E3))),
+          enabledBorder: draft.dateInput.length == 5 && draft.date == null
+            ? OutlineInputBorder(borderRadius: BorderRadius.circular(5), borderSide: const BorderSide(color: Color(0xFFB84040)))
+            : null),
+      )),
     ];
     return Container(height: 42, decoration: const BoxDecoration(
       border: Border(bottom: BorderSide(color: Color(0xFFDDE5E3)))),
@@ -118,5 +133,37 @@ class _ExpenseInputRowState extends State<ExpenseInputRow> {
         for (var i = 0; i < cells.length; i++)
           SizedBox(width: widths[i], child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: cells[i])),
       ]));
+  }
+}
+
+class _ExpenseNumberFormatter extends TextInputFormatter {
+  const _ExpenseNumberFormatter();
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(',', '');
+    if (digits.isEmpty) return const TextEditingValue();
+    final n = int.tryParse(digits);
+    if (n == null || n > 900000000000000) return oldValue;
+    final formatted = NumberFormat('#,##0').format(n);
+    final end = newValue.selection.extentOffset.clamp(0, newValue.text.length).toInt();
+    final remaining = newValue.text.substring(end).replaceAll(',', '').length;
+    var cursor = formatted.length;
+    var count = 0;
+    while (cursor > 0 && count < remaining) {
+      cursor--;
+      if (formatted[cursor] != ',') count++;
+    }
+    return TextEditingValue(text: formatted, selection: TextSelection.collapsed(offset: cursor));
+  }
+}
+
+class _ExpenseDateFormatter extends TextInputFormatter {
+  const _ExpenseDateFormatter();
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll('-', '');
+    if (digits.length > 4) return oldValue;
+    final formatted = digits.length > 2 ? '${digits.substring(0, 2)}-${digits.substring(2)}' : digits;
+    return TextEditingValue(text: formatted, selection: TextSelection.collapsed(offset: formatted.length));
   }
 }
