@@ -6,47 +6,63 @@ class ProjectExpenseTabContent extends StatelessWidget {
   static const _teal = Color(0xFF285B51);
   static const _border = Color(0xFFDDE5E3);
   static const _columns = <(String, double)>[
-    ('번호', 32), ('시공품목', 110), ('업체 / 일용직', 140),
-    ('정리날짜', 95), ('공급가액', 110), ('부가세', 90),
-    ('합계금액', 110), ('출금', 48), ('신고', 48),
-    ('지급일', 95), ('비고', 150),
+    ('소분류', 120), ('업체 / 일용직', 120),
+    ('금액(별도)', 100), ('금액(포함)', 100),
+    ('세부사항', 130), ('날짜', 90),
   ];
 
-  Widget _summary(String label) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: BoxDecoration(
-      color: const Color(0xFFF5F8F7),
-      border: Border.all(color: _border),
-      borderRadius: BorderRadius.circular(5),
-    ),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(fontSize: 13)),
-      const SizedBox(height: 4),
-      const Text('—', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: _teal)),
+  Widget _summary() => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: _teal, borderRadius: BorderRadius.circular(5)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final label in ['고객가 (VAT 별도)', '실행가 (VAT 별도)', '현재 마진 (VAT 별도)', '마진율'])
+        Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
+          Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 14))),
+          const Text('—', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+        ])),
     ]),
   );
 
+  Widget _reference() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    _summary(),
+    const SizedBox(height: 12),
+    Container(padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: _border), borderRadius: BorderRadius.circular(5)),
+      child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('고객 견적내역', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        SizedBox(height: 12),
+        Text('계약 견적서 연동 예정', style: TextStyle(fontSize: 13, color: Color(0xFF66736F))),
+      ])),
+  ]);
+
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
+    if (constraints.maxWidth < 1000) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _expenseList(), const SizedBox(height: 12), _reference(),
+      ]);
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(flex: 7, child: _expenseList()),
+      const SizedBox(width: 12),
+      Expanded(flex: 3, child: _reference()),
+    ]);
+  });
+
+  Widget _expenseList() => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(color: Colors.white,
       border: Border.all(color: _border), borderRadius: BorderRadius.circular(6)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        const Expanded(child: Text('지출내역', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+        const Expanded(child: Text('실행금액 정리', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+        const Text('—', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _teal)),
+        const SizedBox(width: 12),
         FilledButton.icon(
           onPressed: null,
           style: FilledButton.styleFrom(minimumSize: const Size(90, 30),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
           icon: const Icon(Icons.add, size: 16), label: const Text('지출 등록')),
-      ]),
-      const SizedBox(height: 12),
-      Row(children: [
-        Expanded(child: _summary('지출 합계')),
-        const SizedBox(width: 8),
-        Expanded(child: _summary('출금 합계')),
-        const SizedBox(width: 8),
-        Expanded(child: _summary('미출금 합계')),
       ]),
       const SizedBox(height: 12),
       LayoutBuilder(builder: (context, constraints) {
