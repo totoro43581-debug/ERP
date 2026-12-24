@@ -16,6 +16,32 @@ class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
   final horizontal = ScrollController();
   final _saving = <String>{};
   final _repository = ProjectOverviewRepository();
+  String? _selectedId;
+
+  ErpData? get _selectedRow {
+    for (final row in widget.rows) {
+      if (value(row, 'id') == _selectedId) return row;
+    }
+    return null;
+  }
+
+  void _select(ErpData d) => setState(() => _selectedId = value(d, 'id'));
+
+  void _memo(String stage) {
+    final d = _selectedRow;
+    if (d == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('먼저 프로젝트 행을 선택하세요.')));
+      return;
+    }
+    _edit(d, 'pay${stage}Memo', '${value(d, 'project').isEmpty ? value(d, 'projectName') : value(d, 'project')} · ${ProjectOverviewRepository.paymentLabels[stage]} 메모', memo:true);
+  }
+
+  void _amount(ErpData d, String stage) {
+    _select(d);
+    showProjectFieldEditor(context, title: '${ProjectOverviewRepository.paymentLabels[stage]} 합계금액 수정',
+      initial: money(d['pay${stage}Sum']),
+      save: (v) => _repository.savePaymentAmount(value(d, 'id'), stage, v, d));
+  }
 
   Future<void> _setChecked(ErpData d, String stage, bool checked) async {
     final id = value(d, 'id');
@@ -65,10 +91,10 @@ class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
   String value(ErpData d, String key) => (d[key] ?? '').toString();
   String date(ErpData d, String key) => value(d,key).split('T').first;
   String money(dynamic v) => v == null || v == '' ? '' : NumberFormat('#,##0.###').format(v is num ? v : num.tryParse(v.toString()) ?? 0);
-  Widget cell(String text, double width, {bool header=false, bool amount=false, bool checked=false, double height=38}) => Container(
+  Widget cell(String text, double width, {bool header=false, bool amount=false, bool checked=false, bool selected=false, double height=38}) => Container(
     width: width, height: height, alignment: amount ? Alignment.centerRight : Alignment.centerLeft,
     padding: const EdgeInsets.symmetric(horizontal: 6),
-    decoration: BoxDecoration(color: header ? const Color(0xFF285B51) : checked ? const Color(0xFFEAF0EE) : Colors.white,
+    decoration: BoxDecoration(color: header ? const Color(0xFF285B51) : checked ? const Color(0xFFEAF0EE) : selected ? const Color(0xFFF0F5F3) : Colors.white,
       border: Border(right: BorderSide(color: header ? const Color(0xFF829994) : const Color(0xFFDDE5E3)), bottom: const BorderSide(color: Color(0xFFDDE5E3)))),
     child: Tooltip(message: text, child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: header ? Colors.white : const Color(0xFF202826), fontWeight: header ? FontWeight.w600 : FontWeight.w400))));
   @override
@@ -76,8 +102,10 @@ class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
     child: SingleChildScrollView(controller: horizontal, scrollDirection: Axis.horizontal, child: Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         for (final c in basic) cell(c.$1,c.$2,header:true,height:64),
-        for (final p in ProjectOverviewRepository.paymentLabels.values) Column(children: [
-          cell(p,230,header:true,height:32),
+        for (final p in ProjectOverviewRepository.paymentLabels.keys) Column(children: [
+          InkWell(onTap: () => _memo(p), child: cell(
+            '${ProjectOverviewRepository.paymentLabels[p]}${value(_selectedRow ?? <String,dynamic>{}, 'pay${p}Memo').isNotEmpty ? ' ▤' : ''}',
+            230,header:true,height:32)),
           Row(children: [cell('금액',110,header:true,height:32),cell('날짜',85,header:true,height:32),cell('확인',35,header:true,height:32)]),
         ]),
         cell('확인금액 합계',135,header:true,height:64),cell('미확인금액',135,header:true,height:64),
@@ -85,6 +113,7 @@ class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
       for (final d in widget.rows) _row(d),
     ]))));
   void _edit(ErpData d, String field, String title, {bool memo=false, bool isDate=false}) {
+    _select(d);
     showProjectFieldEditor(context, title: title,
       initial: isDate ? date(d, field) : value(d, field), memo: memo, date: isDate,
       save: (v) => _repository.saveField(value(d, 'id'), field, v));
@@ -97,23 +126,24 @@ class _ProjectOverviewTableState extends State<ProjectOverviewTable> {
       if(d['pay${p}Checked']==true) {confirmed+=n;} else {pending+=n;}
     }
     final values=[value(d,'contractNo'),value(d,'branch'),(d['spaceType']??d['type']??'').toString(),date(d,'contractDate'),value(d,'phone1'),value(d,'customerName'),[d['project']??d['projectName'],d['address2']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' '),(d['siteMainName']??'').toString(),value(d,'area'),[date(d,'constructStart'),date(d,'constructEnd')].join(' ~ '),money(d['payTotalSum'])];
+    final selected = value(d, 'id') == _selectedId;
     return Row(children:[
       for(var i=0;i<basic.length;i++)
         if (i == 0 || i == 3 || i == 6)
           InkWell(onTap: () {
             if (i == 0) { _edit(d, 'contractNo', '계약번호 수정'); }
             else if (i == 3) { _edit(d, 'contractDate', '계약일 수정', isDate:true); }
-            else { widget.onOpen(value(d,'id'),d); }
-          }, child: cell(values[i],basic[i].$2))
-        else cell(values[i],basic[i].$2,amount:i==basic.length-1),
+            else { _select(d); widget.onOpen(value(d,'id'),d); }
+          }, child: cell(values[i],basic[i].$2,selected:selected))
+        else InkWell(onTap: () => _select(d), child: cell(values[i],basic[i].$2,amount:i==basic.length-1,selected:selected)),
       for(final p in ProjectOverviewRepository.paymentLabels.keys) ...[
-        InkWell(onTap: () => _edit(d, 'pay${p}Memo', '${ProjectOverviewRepository.paymentLabels[p]} 메모', memo:true),
-          child: cell('${money(d['pay${p}Sum'])}${value(d,'pay${p}Memo').isNotEmpty ? ' ▤' : ''}',110,amount:true,checked:d['pay${p}Checked']==true)),
+        InkWell(onTap: () => _amount(d, p),
+          child: cell(money(d['pay${p}Sum']),110,amount:true,checked:d['pay${p}Checked']==true,selected:selected)),
         InkWell(onTap: () => _edit(d, 'pay${p}Date', '${ProjectOverviewRepository.paymentLabels[p]} 예정일', isDate:true),
-          child: cell(date(d,'pay${p}Date'),85,checked:d['pay${p}Checked']==true)),
+          child: cell(date(d,'pay${p}Date'),85,checked:d['pay${p}Checked']==true,selected:selected)),
         _checkCell(d, p),
       ],
-      cell(money(confirmed),135,amount:true),cell(money(pending),135,amount:true),
+      InkWell(onTap: () => _select(d), child: cell(money(confirmed),135,amount:true,selected:selected)),InkWell(onTap: () => _select(d), child: cell(money(pending),135,amount:true,selected:selected)),
     ]);
   }
 }
