@@ -73,3 +73,22 @@ class _FieldEditorState extends State<_FieldEditor> {
     ],
   ));
 }
+
+Future<String?> showProjectMemoTarget(BuildContext context, {
+  required String title, required Map<String, String> projects,
+}) => showDialog<String>(context: context, builder: (context) => AlertDialog(
+  backgroundColor: Colors.white,
+  surfaceTintColor: Colors.transparent,
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+  title: Text(title, style: const TextStyle(fontSize: 16)),
+  content: SizedBox(width: 420, child: ConstrainedBox(
+    constraints: const BoxConstraints(maxHeight: 320),
+    child: ListView(shrinkWrap: true, children: [
+      const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('메모를 작성할 프로젝트를 선택하세요.')),
+      for (final entry in projects.entries)
+        ListTile(dense: true, title: Text(entry.value, style: const TextStyle(fontSize: 14)),
+          onTap: () => Navigator.of(context).pop(entry.key)),
+    ]),
+  )),
+  actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('취소'))],
+));
