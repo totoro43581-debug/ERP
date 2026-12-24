@@ -112,3 +112,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - `lib/screen/project/widget/project_expense_tab.dart`: 프로젝트 지출 탭 기본 목록 및 합계 UI. 등록 버튼 비활성, 데이터 연결 전 합계 미표시. 저장 및 통합 결제내역 연결 예정. 좁은 화면은 지출표 가로 스크롤 사용.
 
 - 지출 탭 변경: `expense_input_row.dart` 입력행 및 +/- 제어, `project_expense_tab.dart` 임시 행 상태 및 공급가 합계. DB 저장, 업체/공정 선택, VAT 자동계산 및 견적 연동 미구현. 탭 이탈 시 임시 입력 소멸. 컴파일 미검증.
+
+- 지출 저장: `lib/service/project_expense_repository.dart`, `supabase/migrations/202612240001_project_expenses.sql` (운영 DB 적용 필요). 통합 결제내역: `lib/screen/project/project_expense_list_screen.dart`, 관리자 조회 RPC. 기존 지출 입력행은 공통 달력 사용. 저장된 행은 읽기 전용이며 수정/삭제는 미구현. 컴파일 및 실제 DB 검증 미실행.
