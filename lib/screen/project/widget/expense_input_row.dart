@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:hoho/widget/calendar/calendar_single_picker.dart';
 
 class ExpenseDraft {
   String category = '', vendor = '', supply = '', included = '', memo = '';
@@ -17,7 +18,7 @@ class ExpenseDraft {
       included.isEmpty && memo.isEmpty && date == null;
 }
 
-class ExpenseInputRow extends StatelessWidget {
+class ExpenseInputRow extends StatefulWidget {
   final ExpenseDraft draft;
   final List<double> widths;
   final List<({String id, String name, String category})> vendors;
@@ -26,6 +27,23 @@ class ExpenseInputRow extends StatelessWidget {
   const ExpenseInputRow({super.key, required this.draft, required this.widths,
     required this.onAdd, required this.onRemove, required this.onChanged,
     required this.canRemove, required this.vendors});
+
+  @override
+  State<ExpenseInputRow> createState() => _ExpenseInputRowState();
+}
+
+class _ExpenseInputRowState extends State<ExpenseInputRow> {
+  final _dateKey = GlobalKey();
+  final _picker = CalendarSinglePickerPopover();
+  ExpenseDraft get draft => widget.draft;
+  List<double> get widths => widget.widths;
+  List<({String id, String name, String category})> get vendors => widget.vendors;
+  VoidCallback get onChanged => widget.onChanged;
+  VoidCallback get onAdd => widget.onAdd;
+  VoidCallback get onRemove => widget.onRemove;
+  bool get canRemove => widget.canRemove;
+  @override
+  void dispose() { _picker.close(); super.dispose(); }
 
   Widget _field(String initial, String hint, ValueChanged<String> change, {bool amount = false}) =>
     TextFormField(initialValue: initial, style: const TextStyle(fontSize: 13),
@@ -84,10 +102,10 @@ class ExpenseInputRow extends StatelessWidget {
       _field(draft.supply, '별도', (v) => draft.supply = v, amount: true),
       Text(draft.includedText, textAlign: TextAlign.right, style: const TextStyle(fontSize: 13)),
       _field(draft.memo, '세부사항', (v) => draft.memo = v),
-      OutlinedButton(onPressed: () async {
-        final date = await showDatePicker(context: context, initialDate: draft.date ?? DateTime.now(),
-          firstDate: DateTime(1900), lastDate: DateTime(2200));
-        if (date != null && context.mounted) { draft.date = date; onChanged(); }
+      OutlinedButton(key: _dateKey, onPressed: () {
+        _picker.show(context: context, anchorKey: _dateKey, initial: draft.date,
+          title: '지출 날짜 선택', width: 320, height: 400,
+          onPicked: (date) { if (mounted) { draft.date = date; onChanged(); } });
       }, style: OutlinedButton.styleFrom(padding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
         child: Text(draft.date?.toIso8601String().split('T').first ?? '날짜', style: const TextStyle(fontSize: 12))),
