@@ -249,7 +249,7 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
           onOpenEstimateEdit: widget.onOpenEstimateEdit,
         );
       case 8:
-        return const ProjectExpenseTabContent();
+        return ProjectExpenseTabContent(projectId: _s(widget.projectData['id'] ?? widget.projectData['docId']));
       default:
         return Container(
           padding: const EdgeInsets.all(40),
