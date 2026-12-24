@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:hoho/service/project_expense_repository.dart';
 import 'package:hoho/widget/calendar/calendar_single_picker.dart';
 
 class ExpenseDraft {
+  final id = ProjectExpenseRepository.newId();
   String category = '', vendor = '', supply = '', included = '', memo = '';
   String vendorId = '';
   DateTime? date;
