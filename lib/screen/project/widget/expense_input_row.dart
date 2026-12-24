@@ -14,7 +14,7 @@ class ExpenseDraft {
   void setDateInput(String value) {
     dateInput = value;
     date = null;
-    final digits = value.replaceAll('-', '');
+    final digits = value.replaceAll('/', '');
     if (digits.length != 4) return;
     final month = int.parse(digits.substring(0, 2));
     final day = int.parse(digits.substring(2));
@@ -116,9 +116,9 @@ class _ExpenseInputRowState extends State<ExpenseInputRow> {
         initialValue: draft.dateInput,
         style: const TextStyle(fontSize: 13),
         keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')), const _ExpenseDateFormatter()],
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9/]')), const _ExpenseDateFormatter()],
         onChanged: (v) { draft.setDateInput(v); onChanged(); },
-        decoration: InputDecoration(hintText: 'MM-DD', isDense: true,
+        decoration: InputDecoration(hintText: 'MM/DD', isDense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(5),
             borderSide: const BorderSide(color: Color(0xFFDDE5E3))),
@@ -161,9 +161,9 @@ class _ExpenseDateFormatter extends TextInputFormatter {
   const _ExpenseDateFormatter();
   @override
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final digits = newValue.text.replaceAll('-', '');
+    final digits = newValue.text.replaceAll('/', '');
     if (digits.length > 4) return oldValue;
-    final formatted = digits.length > 2 ? '${digits.substring(0, 2)}-${digits.substring(2)}' : digits;
+    final formatted = digits.length > 2 ? '${digits.substring(0, 2)}/${digits.substring(2)}' : digits;
     return TextEditingValue(text: formatted, selection: TextSelection.collapsed(offset: formatted.length));
   }
 }
