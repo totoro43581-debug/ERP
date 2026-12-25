@@ -263,6 +263,7 @@ extension _ContentRouter on _HomeScreenWebState {
         );
 
       case 7:
+        if (_managementSubScreen == 'trades') return _isAdmin ? const TradeManagementScreen() : const Center(child:Text('접근 권한이 없습니다.'));
         if (_managementSubScreen == 'vendors') {
           return VendorListScreenWeb(
             onBack: () => _updateView(() => _managementSubScreen = 'dashboard'),
