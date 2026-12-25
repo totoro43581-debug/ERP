@@ -10,6 +10,34 @@ class ProjectExpenseListScreen extends StatefulWidget {
 class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
   late Future<List<Map<String,dynamic>>> _data = ProjectExpenseRepository().load();
   bool _changing = false;
+  String _filter='결제내역';
+  int _page=0,_size=25;
+  DateTimeRange? _period;
+  final Set<String> _selected={};
+  static const _filters=['전체','누락','결제내역','결제지급','일용직','결제완료'];
+  bool _matches(Map<String,dynamic> r){
+    final paid=r['paid']==true;
+    final color=r['accounting_color'];
+    switch(_filter){
+      case '전체':return true;
+      case '누락':return !paid&&(color==null||color=='black');
+      case '결제지급':return !paid&&color=='gray';
+      case '일용직':return !paid&&color=='blue';
+      case '결제완료':return paid;
+      default:return !paid&&color!='gray'&&color!='blue';
+    }
+  }
+  void _selectFilter(String value)=>setState((){_filter=value;_page=0;_selected.clear();});
+  Future<void> _pickPeriod() async {
+    final value=await showDateRangePicker(context:context,firstDate:DateTime(2000),lastDate:DateTime(2100),initialDateRange:_period);
+    if(value!=null&&mounted)setState((){_period=value;_page=0;_selected.clear();});
+  }
+  Widget _filterButton(String value)=>Padding(padding:const EdgeInsets.only(right:4),child:InkWell(
+    borderRadius:BorderRadius.circular(6),onTap:()=>_selectFilter(value),
+    child:Container(height:30,alignment:Alignment.center,padding:const EdgeInsets.symmetric(horizontal:12),decoration:BoxDecoration(color:_filter==value?const Color(0xFFEAF0EE):Colors.transparent,borderRadius:BorderRadius.circular(6)),child:Text(value,style:TextStyle(fontSize:14,color:_filter==value?const Color(0xFF285B51):const Color(0xFF66736F),fontWeight:_filter==value?FontWeight.w600:FontWeight.normal))),
+  ));
+  int _sum(Iterable<Map<String,dynamic>> rows,{bool included=false})=>rows.fold<int>(0,(sum,r)=>sum+(included?ProjectExpenseRepository.includedAmount((r['supply'] as num).toInt()):(r['supply'] as num).toInt()));
+
   Future<void> _change(Map<String,dynamic> row,String field,dynamic value) async {
     if(_changing) return;
     setState(()=>_changing=true);
@@ -50,17 +78,46 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
         const Expanded(child: Text('결제내역', style: TextStyle(fontSize: 20,fontWeight: FontWeight.w600))),
         IconButton(tooltip:'새로고침',onPressed:()=>setState(()=>_data=ProjectExpenseRepository().load()),icon:const Icon(Icons.refresh)),
       ]),
+      const SizedBox(height:8),
+      SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+        SizedBox(height:30,child:DropdownButton<int>(value:_size,isDense:true,underline:const SizedBox(),items:[for(final n in [25,50,100])DropdownMenuItem(value:n,child:Text('$n건',style:const TextStyle(fontSize:14)))],onChanged:(v)=>setState((){_size=v??25;_page=0;}))),
+        const SizedBox(width:12),
+        for(final f in _filters)_filterButton(f),
+        const SizedBox(width:12),
+        TextButton.icon(onPressed:_pickPeriod,icon:const Icon(Icons.date_range_outlined,size:16),label:Text(_period==null?'전체 기간':'${DateFormat('yy/MM/dd').format(_period!.start)} ~ ${DateFormat('yy/MM/dd').format(_period!.end)}')),
+        if(_period!=null)IconButton(tooltip:'기간 초기화',onPressed:()=>setState((){_period=null;_page=0;_selected.clear();}),icon:const Icon(Icons.close,size:16)),
+      ])),
+      const SizedBox(height:8),
       Expanded(child: FutureBuilder<List<Map<String,dynamic>>>(future:_data,builder:(context,snapshot){
         if(snapshot.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
         if(snapshot.hasError) return const Center(child:Text('결제내역 조회 실패 · DB 연결 및 권한을 확인하세요.'));
-        final rows=snapshot.data??[];
-        if(rows.isEmpty) return const Center(child:Text('등록된 지출내역이 없습니다.'));
-        return SingleChildScrollView(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:DataTable(
-          headingRowColor: const WidgetStatePropertyAll(Color(0xFF285B51)),
-          headingTextStyle: const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w600),
+        final filtered=(snapshot.data??[]).where((r){
+          if(!_matches(r))return false;
+          if(_period==null)return true;
+          final date=DateTime.tryParse(r['expense_date']?.toString()??'');
+          return date!=null&&!date.isBefore(_period!.start)&&!date.isAfter(_period!.end);
+        }).toList();
+        final last=filtered.isEmpty?0:(filtered.length-1)~/_size;
+        final page=_page.clamp(0,last).toInt();
+        final rows=filtered.skip(page*_size).take(_size).toList();
+        final chosen=filtered.where((r)=>_selected.contains(r['id'].toString())).toList();
+        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+            Text('전체 ${filtered.length}건 · 별도 ${money(_sum(filtered))}원 · 포함 ${money(_sum(filtered,included:true))}원',style:const TextStyle(fontSize:13)),
+            const SizedBox(width:24),
+            Text('선택 ${chosen.length}건 · 별도 ${money(_sum(chosen))}원 · 포함 ${money(_sum(chosen,included:true))}원',style:const TextStyle(fontSize:13,color:Color(0xFF285B51),fontWeight:FontWeight.w600)),
+          ])),
+          const SizedBox(height:8),
+          Expanded(child:rows.isEmpty?const Center(child:Text('해당 결제내역이 없습니다.')):Container(decoration:BoxDecoration(border:Border.all(color:const Color(0xFFDDE5E3)),borderRadius:BorderRadius.circular(6)),clipBehavior:Clip.antiAlias,child:SingleChildScrollView(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:DataTable(
+          headingRowColor: const WidgetStatePropertyAll(Color(0xFFF5F8F7)),
+          headingRowHeight:34,columnSpacing:18,horizontalMargin:12,dividerThickness:0.6,
+          dataTextStyle:const TextStyle(fontSize:13,color:Color(0xFF202826)),
+          headingTextStyle: const TextStyle(color:Color(0xFF202826),fontSize:13,fontWeight:FontWeight.w600),
           dataRowMinHeight:38,dataRowMaxHeight:38,
-          columns:[for(final h in ['고객번호','프로젝트','시공품목','업체/일용직','정리날짜','출금','신고','금액(별도)','금액(포함)','날짜','세부사항','비고']) DataColumn(label:Text(h))],
-          rows:[for(final r in rows) DataRow(cells:[
+          columns:[for(final h in ['번호','선택','고객번호','프로젝트','시공품목','업체/일용직','정리날짜','출금','신고','금액(별도)','금액(포함)','날짜','세부사항','비고']) DataColumn(label:Text(h))],
+          rows:[for(final r in rows) DataRow(color:WidgetStatePropertyAll(_selected.contains(r['id'].toString())?const Color(0xFFEAF0EE):Colors.white),cells:[
+            DataCell(Text('${page*_size+rows.indexOf(r)+1}')),
+            DataCell(Checkbox(value:_selected.contains(r['id'].toString()),onChanged:(v)=>setState((){if(v==true){_selected.add(r['id'].toString());}else{_selected.remove(r['id'].toString());}}))),
             for(final k in ['contract_no','project_name','category','vendor_name']) DataCell(Text('${r[k]??''}')),
             DataCell(Text(r['planned_date']?.toString()??'날짜 선택'),onTap:_changing?null:()=>_date(r)),
             DataCell(Checkbox(value:r['paid']==true,onChanged:_changing?null:(v)=>_paid(r,v==true))),
@@ -70,7 +127,13 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
             DataCell(Text('(매) ${r['expense_date']??''}\n(등) ${DateTime.tryParse(r['registered_at']?.toString()??'')?.toLocal().toIso8601String().split('T').first??''}',style:const TextStyle(fontSize:12))),DataCell(Text('${r['memo']??''}')),
             DataCell(Text(r['accounting_note']?.toString().isNotEmpty==true?r['accounting_note'].toString():'내용'),onTap:_changing?null:()=>_note(r)),
           ])],
-        )));
+        ))))),
+        Row(mainAxisAlignment:MainAxisAlignment.end,children:[
+          IconButton(onPressed:page>0?()=>setState(()=>_page=page-1):null,icon:const Icon(Icons.chevron_left,size:18)),
+          Text('${page+1} / ${last+1}',style:const TextStyle(fontSize:13)),
+          IconButton(onPressed:page<last?()=>setState(()=>_page=page+1):null,icon:const Icon(Icons.chevron_right,size:18)),
+        ]),
+        ]);
       })),
     ]));
 }
