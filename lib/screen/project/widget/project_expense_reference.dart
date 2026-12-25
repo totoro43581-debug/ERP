@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hoho/service/project_margin.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/screen/estimate/estimate_database.dart';
@@ -6,7 +7,8 @@ import 'package:hoho/screen/estimate/estimate_database.dart';
 class ProjectExpenseReference extends StatefulWidget {
   final String projectId;
   final int? execution;
-  const ProjectExpenseReference({super.key, required this.projectId, required this.execution});
+  final List<Map<String,dynamic>> expenses;
+  const ProjectExpenseReference({super.key, required this.projectId, required this.execution, required this.expenses});
 
   @override
   State<ProjectExpenseReference> createState() => _ProjectExpenseReferenceState();
@@ -58,12 +60,23 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
 
   String _won(num? amount) => amount == null ? '—' : '${_money.format(amount)}원';
 
+  Widget _groupRow(String category,String customer,String execution,String rate,{bool header=false,bool negative=false}) =>
+    Container(padding:const EdgeInsets.symmetric(vertical:7),decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:Color(0xFFDDE5E3)))),
+      child:Row(children:[
+        for(final (i,value) in [category,customer,execution,rate].indexed)
+          Expanded(flex:i==0? 3 : i==3? 2 : 3,child:Padding(padding:const EdgeInsets.only(right:3),child:Text(value,
+            textAlign:i==0?TextAlign.left:TextAlign.right,
+            style:TextStyle(fontSize:12,fontWeight:header?FontWeight.w600:FontWeight.normal,color:i==3&&negative?const Color(0xFFB84040):const Color(0xFF202826))))),
+      ]));
+
   @override
   Widget build(BuildContext context) {
     final customer = _customer;
     final execution = widget.execution;
     final margin = customer == null || execution == null ? null : customer - execution;
     final rate = margin == null || customer == null || customer == 0 ? '—' : '${(margin / customer * 100).toStringAsFixed(2)}%';
+    final groups = customer == null || execution == null ? <ProjectMarginRow>[] : ProjectMargin.calculate(_lines, widget.expenses);
+    final difference = customer == null ? 0 : customer - groups.fold<num>(0, (sum, row) => sum + row.customer);
     final values = [('고객가 (VAT 별도)', _won(customer)), ('실행가 (VAT 별도)', _won(execution)),
       ('현재 마진 (VAT 별도)', _won(margin)), ('마진율', rate)];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -80,6 +93,19 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
       Container(padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFDDE5E3)), borderRadius: BorderRadius.circular(5)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('공정별 실행 현황', style: TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
+          const SizedBox(height:8),
+          const Text('VAT 별도 · 저장된 지출 기준',style:TextStyle(fontSize:12,color:Color(0xFF66736F))),
+          if (customer != null && execution != null) ...[
+            _groupRow('소분류','고객가','실행가','마진율',header:true),
+            for(final row in groups)
+              _groupRow(row.category,_money.format(row.customer),_money.format(row.execution),row.rate == null ? '미산정' : '${row.rate!.toStringAsFixed(2)}%',negative:row.margin<0),
+            if(difference.abs()>0.000001)
+              _groupRow('계약가 차이',_money.format(difference),'—','—'),
+            _groupRow('합계',_money.format(customer),_money.format(execution),rate,header:true),
+            const Padding(padding:EdgeInsets.symmetric(vertical:6),child:Text('동일 분류명 기준 비교 · 미일치 분류는 별도 표시',style:TextStyle(fontSize:12,color:Color(0xFF66736F)))),
+          ] else const Text('계약 견적 및 지출 조회 후 표시됩니다.',style:TextStyle(fontSize:13)),
+          const Divider(),
           const Text('고객 견적내역', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           if (_lines.isEmpty) Text(_message, style: const TextStyle(fontSize: 13, color: Color(0xFF66736F))),
