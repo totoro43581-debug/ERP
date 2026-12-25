@@ -54,8 +54,23 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
   void initState() {
     super.initState();
     _loadUsers();
+    _loadTradeCategories();
     if (_isEdit) {
       _loadVendor();
+    }
+  }
+
+  Future<void> _loadTradeCategories() async {
+    try {
+      await TradeCatalog.load();
+      if (!mounted) return;
+      setState(() {
+        _categories..clear()..addAll(TradeCatalog.vendorCategories);
+        if (_isEdit && !_categories.contains(_selectedCategory)) _categories.add(_selectedCategory);
+        if (!_isEdit && !_categories.contains(_selectedCategory)) _selectedCategory = _categories.isEmpty ? '' : _categories.first;
+      });
+    } catch (_) {
+      if (mounted) SnackUtils.show(context,'공종 목록 조회 실패. 기존 목록을 표시합니다.');
     }
   }
 
