@@ -2,6 +2,10 @@ import 'dart:math';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProjectExpenseRepository {
+  static int includedAmount(int supply) => supply + (supply + 5) ~/ 10;
+  Future<void> delete(String projectId, String id) async {
+    await Supabase.instance.client.rpc('hoho_expense_delete', params: {'project_key': projectId, 'expense_key': id});
+  }
   static String newId() {
     final r = Random.secure();
     final b = List.generate(16, (_) => r.nextInt(256));
