@@ -1,6 +1,8 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 // Stable codes; preserve legacy labels. Unknown categories remain separate.
 class TradeCatalog {
-  static const groups = <String, (String,List<String>)>{
+  static const defaults = <String, (String,List<String>)>{
     '01': ('공사준비', ['관리사무소', '동의서', '보양', '양중']),
     '02': ('철거', ['철거', '일반철거', '바닥철거', '폐기물']),
     '03': ('설비', ['설비', '급배수', '난방', '방수', '누수', '보일러', '가스', '배관공사']),
@@ -26,6 +28,21 @@ class TradeCatalog {
     '23': ('AS', ['하자보수', 'AS자재', 'AS인건비']),
     '24': ('기타경비', ['기타 현장경비']),
   };
+  static Map<String,(String,List<String>)> groups = defaults;
+  static Set<String> inactive = {};
+  static int revision = 0;
+  static Future<List<Map<String,dynamic>>> load() async {
+    final data = await Supabase.instance.client.from('hoho_trade_catalog').select('revision,groups').eq('id',1).single();
+    final rows = (data['groups'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
+    groups = {for(final row in rows) row['code'].toString(): (row['name'].toString(), List<String>.from(row['aliases'] as List))};
+    inactive = {for(final row in rows) if(row['active'] != true) row['code'].toString()};
+    revision = data['revision'] as int;
+    return rows;
+  }
+  static Future<void> save(int expected,List<Map<String,dynamic>> rows) async {
+    await Supabase.instance.client.rpc('hoho_trade_save',params:{'expected':expected,'items':rows});
+    await load();
+  }
   static String? codeFor(String name) {
     for(final entry in groups.entries) {
       if(entry.value.$1 == name || entry.value.$2.contains(name)) return entry.key;
@@ -34,7 +51,7 @@ class TradeCatalog {
   }
   static String label(String code) => groups[code]?.$1 ?? code;
   static List<String> get vendorCategories => {
-    for(final group in groups.values) ...group.$2.where((name)=>!const {
+    for(final entry in groups.entries) if(!inactive.contains(entry.key)) ...entry.value.$2.where((name)=>!const {
       '바닥철거','배관공사','목수','샤시','방문/문틀','주방/현관타일','베란다타일','거실욕실','안방욕실','필름작업','주방가구(현장 미팅 이후 변동될 수 있습니다)','기타시공'
     }.contains(name)),
   }.toList();
