@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hoho/service/trade_catalog.dart';
+import 'widget/trade_selection_dialog.dart';
 import 'package:hoho/screen/estimate/estimate_catalog.dart';
 
 class TradeManagementScreen extends StatefulWidget {
@@ -13,8 +14,6 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
   bool busy=true, failed=false;
   final name=TextEditingController();
   final Set<String> known = {};
-  String query='';
-  bool unlinkedOnly=false;
   @override
   void initState(){super.initState();load();}
   @override
@@ -61,18 +60,62 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
     setState(()=>known.add(result));
     await toggle(result,true);
   }
-  Widget choices(String title,Iterable<String> source){
-    final items=source.where((v)=>v.contains(query)&&(!unlinkedOnly||owner(v)<0)).toList()..sort();
+  Future<void> choose(String title,Iterable<String> source) async {
+    final target=selected;
+    final items=source.toSet();
+    final initial=items.where((v)=>owner(v)==target).toSet();
+    final result=await showTradeSelection(context,title:title,initial:initial,owners:{
+      for(final v in items) v:owner(v)<0?null:rows[owner(v)]['name'].toString(),
+    });
+    if(result==null||!mounted)return;
+    final moves=result.where((v)=>owner(v)>=0&&owner(v)!=target).toList();
+    final removed=initial.difference(result);
+    if(moves.isNotEmpty||removed.isNotEmpty){
+      final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+        title:const Text('연결 변경 확인'),
+        content:Text('다른 공종에서 이동 ${moves.length}개, 연결 해제 ${removed.length}개. 기존 지출 및 견적의 잠정 집계가 달라질 수 있습니다.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('확인'))]));
+      if(ok!=true||!mounted)return;
+    }
+    setState((){
+      for(final v in removed){(rows[target]['aliases'] as List).remove(v);}
+      for(final v in result.difference(initial)){
+        final previous=owner(v);
+        if(previous>=0)(rows[previous]['aliases'] as List).remove(v);
+        (rows[target]['aliases'] as List).add(v);
+      }
+    });
+  }
+  Future<void> rename() async {
+    String value=name.text;
+    final result=await showDialog<String>(context:context,builder:(c)=>AlertDialog(
+      title:const Text('공종명 수정'),
+      content:TextFormField(initialValue:value,autofocus:true,onChanged:(v)=>value=v.trim()),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(c,value),child:const Text('적용'))]));
+    if(!mounted||result==null||result.isEmpty)return;
+    setState((){name.text=result;capture();});
+  }
+  Widget choices(String title,Iterable<String> source,{bool vendor=false}){
+    final items=source.toSet().where((v)=>owner(v)==selected).toList()..sort();
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text(title,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
-      if(items.isEmpty)const Text('표시할 항목 없음'),
-      Wrap(spacing:6,runSpacing:4,children:[
-        for(final value in items) FilterChip(
-          label:Text(owner(value)>=0 && owner(value)!=selected ? '$value · ${rows[owner(value)]['name']}' : value,style:const TextStyle(fontSize:13)),
-          selected:owner(value)==selected,
-          selectedColor:const Color(0xFFEAF0EE),
-          onSelected:busy?null:(v)=>toggle(value,v)),
+      Row(children:[
+        Expanded(child:Text('$title (${items.length})',style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))),
+        if(vendor)TextButton(onPressed:busy?null:addAlias,child:const Text('+ 신규')),
+        TextButton(onPressed:busy?null:()=>choose(title,source),child:const Text('+ 항목 연결')),
       ]),
+      const Divider(height:1),
+      if(items.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('연결된 항목 없음',style:TextStyle(fontSize:13,color:Color(0xFF66736F)))),
+      for(final value in items)...[
+        SizedBox(height:38,child:Row(children:[
+          const SizedBox(width:8),
+          Expanded(child:Text(value,style:const TextStyle(fontSize:14))),
+          IconButton(tooltip:'연결 해제',icon:const Icon(Icons.close,size:16),onPressed:busy?null:()async{
+            final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('연결 해제'),content:Text('$value 연결을 해제하시겠습니까? 잠정 마진 집계에 영향을 줄 수 있습니다.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('취소')),TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('해제'))]));
+            if(ok==true&&mounted)await toggle(value,false);
+          }),
+        ])),
+        const Divider(height:1),
+      ],
     ]);
   }
   void add(){
@@ -103,18 +146,20 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
         SizedBox(width:180,child:ReorderableListView.builder(buildDefaultDragHandles:true,onReorder:(oldIndex,newIndex){if(busy)return;capture();final code=rows[selected]['code'];setState((){if(newIndex>oldIndex)newIndex--;rows.insert(newIndex,rows.removeAt(oldIndex));selected=rows.indexWhere((r)=>r['code']==code);});},itemCount:rows.length,itemBuilder:(c,i)=>ListTile(key:ValueKey(rows[i]['code']),dense:true,selected:i==selected,selectedTileColor:const Color(0xFFEAF0EE),title:Text('${rows[i]['code']}  ${rows[i]['name']}'),subtitle:rows[i]['active']==true?null:const Text('사용 중지'),onTap:busy?null:(){capture();setState((){selected=i;fill();});}))),
         const VerticalDivider(width:20),
         Expanded(child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('공종코드 ${rows[selected]['code']}'),
-          const SizedBox(height:8),
-          TextField(controller:name,enabled:!busy,decoration:const InputDecoration(labelText:'통합공종명',border:OutlineInputBorder())),
+          Row(children:[
+            Expanded(child:Text(name.text,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w600))),
+            IconButton(onPressed:busy?null:rename,icon:const Icon(Icons.edit_outlined,size:18),tooltip:'공종명 수정'),
+            const Spacer(),
+            const Text('사용 중',style:TextStyle(fontSize:13)),
+            Switch(value:rows[selected]['active']==true,onChanged:busy?null:(v)=>setState(()=>rows[selected]['active']=v)),
+          ]),
+          Text('공종코드 ${rows[selected]['code']}',style:const TextStyle(fontSize:13,color:Color(0xFF66736F))),
+          const SizedBox(height:16),
+          choices('업체 소분류',known.where((v)=>!estimateCatalog.containsKey(v)||TradeCatalog.vendorCategories.contains(v)),vendor:true),
+          const SizedBox(height:20),
+          choices('견적 분류',estimateCatalog.keys),
           const SizedBox(height:12),
-          TextField(enabled:!busy,onChanged:(v)=>setState(()=>query=v.trim()),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'분류 검색',isDense:true,border:OutlineInputBorder())),
-          CheckboxListTile(contentPadding:EdgeInsets.zero,dense:true,title:const Text('미연결 항목만 보기'),value:unlinkedOnly,onChanged:busy?null:(v)=>setState(()=>unlinkedOnly=v??false)),
-          Row(children:[const Spacer(),TextButton(onPressed:busy?null:addAlias,child:const Text('+ 업체 소분류 추가'))]),
-          choices('업체 소분류 연결',known.where((v)=>!estimateCatalog.containsKey(v)||TradeCatalog.vendorCategories.contains(v))),
-          const Divider(),
-          choices('견적 분류 연결',estimateCatalog.keys),
-          SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('사용 중'),value:rows[selected]['active']==true,onChanged:busy?null:(v)=>setState(()=>rows[selected]['active']=v)),
-          const Text('다른 공종의 항목을 선택하면 이동 확인 후 연결됩니다. 저장 시 전체 변경이 반영됩니다.',style:TextStyle(fontSize:13)),
+          const Text('변경 내용은 상단 저장 버튼을 눌러 반영합니다.',style:TextStyle(fontSize:13,color:Color(0xFF66736F))),
         ]))),
       ])),
     ]));
