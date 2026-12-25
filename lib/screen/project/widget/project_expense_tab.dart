@@ -34,10 +34,10 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
     final entries = <Map<String,dynamic>>[];
     for(final r in rows) {
       final amount=int.tryParse(r.supply);
-      if(r.vendorId.isEmpty || r.category.isEmpty || amount==null || amount<=0 || amount>900000000000000 || r.date==null) {
-        error='업체, 품목, 0원 초과 별도금액 및 날짜를 확인하세요.'; break;
+      if(r.vendorId.isEmpty || r.category.isEmpty || amount==null || amount<=0 || amount>900000000000000 || (r.dateInput.isNotEmpty && r.date==null)) {
+        error='업체, 품목, 0원 초과 별도금액을 확인하세요. 날짜는 비워두거나 올바른 월일을 입력하세요.'; break;
       }
-      entries.add({'id':r.id,'vendorId':r.vendorId,'supply':amount,'memo':r.memo,'date':r.date!.toIso8601String().split('T').first});
+      entries.add({'id':r.id,'vendorId':r.vendorId,'supply':amount,'memo':r.memo,'date':r.date?.toIso8601String().split('T').first});
     }
     if(error!=null) {
       await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('입력 확인'),content:Text(error!),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
@@ -52,6 +52,30 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('지출 저장 완료')));
     } catch (_) {
       if(mounted) await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('저장 실패'),content:const Text('입력은 유지됩니다. DB 연결 및 권한을 확인하고 다시 시도하세요.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
+    } finally { if(mounted) setState(()=>_saving=false); }
+  }
+  Future<void> _confirmDate(Map<String,dynamic> saved) async {
+    if (_saving || _loadingSaved) return;
+    final draft = ExpenseDraft();
+    final date = await showDialog<DateTime>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+      title:const Text('지출 날짜 입력'),
+      content:SizedBox(width:240,child:TextField(
+        autofocus:true, keyboardType:TextInputType.number,
+        decoration:InputDecoration(labelText:'${draft.year}년 월일 (MM/DD)',hintText:'1225',errorText:draft.dateInput.isNotEmpty && draft.date==null ? '월일을 확인하세요' : null),
+        onChanged:(v)=>update(()=>draft.setDateInput(v)),
+      )),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),
+        TextButton(onPressed:draft.date==null ? null : ()=>Navigator.pop(ctx,draft.date),child:const Text('확정'))],
+    )));
+    if (!mounted || date==null || _saving) return;
+    setState(()=>_saving=true);
+    try {
+      await _repo.confirmDate(widget.projectId,'${saved['id']}',date);
+      await _loadSaved();
+    } catch (_) {
+      if(mounted) await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('날짜 저장 실패'),content:const Text('이미 확정되었거나 권한이 없습니다. 다시 조회해 주세요.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
+      if(mounted) await _loadSaved();
     } finally { if(mounted) setState(()=>_saving=false); }
   }
   List<({String id, String name, String category})> _vendors = [];
@@ -148,11 +172,11 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
             ]),
             for (final saved in _saved)
               Container(height:42, decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:_border))),child:Row(children:[
-                for(final (i,v) in ['저장됨','${saved['category']}','${saved['vendor_name']}',NumberFormat('#,##0').format(saved['supply']),NumberFormat('#,##0.#').format((saved['supply'] as num)*1.1),'${saved['memo']}','${saved['expense_date']}'].indexed)
-                  SizedBox(width:_columns[i].$2*width/total,child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:Text(v,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13))))
+                for(final (i,v) in [saved['expense_date']==null ? '예정' : '저장됨','${saved['category']}','${saved['vendor_name']}',NumberFormat('#,##0').format(saved['supply']),NumberFormat('#,##0.#').format((saved['supply'] as num)*1.1),'${saved['memo']}','${saved['expense_date'] ?? '날짜 입력'}'].indexed)
+                  SizedBox(width:_columns[i].$2*width/total,child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child: i==6 && saved['expense_date']==null ? InkWell(onTap:_saving || _loadingSaved ? null : ()=>_confirmDate(saved),child:Text(v,style:const TextStyle(fontSize:13,color:_teal,decoration:TextDecoration.underline))) : Text(v,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13))))
               ])),
             for (final row in _rows)
-              IgnorePointer(ignoring:_saving, child:ExpenseInputRow(key: ObjectKey(row), draft: row,
+              IgnorePointer(key:ObjectKey(row),ignoring:_saving, child:ExpenseInputRow(key: ObjectKey(row), draft: row,
                 vendors: _vendors,
                 widths: [for (final c in _columns) c.$2 * width / total],
                 onAdd: () => setState(() => _rows.insert(_rows.indexOf(row) + 1, ExpenseDraft())),
