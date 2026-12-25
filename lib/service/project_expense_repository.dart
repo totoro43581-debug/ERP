@@ -14,6 +14,11 @@ class ProjectExpenseRepository {
     final result = await Supabase.instance.client.rpc('hoho_expense_read', params: {'project_key': projectId});
     return (result as List).map((e) => Map<String,dynamic>.from(e as Map)).toList();
   }
+  Future<void> confirmDate(String projectId, String id, DateTime date) async {
+    await Supabase.instance.client.rpc('hoho_expense_confirm_date', params: {
+      'project_key': projectId, 'expense_key': id, 'confirmed_date': date.toIso8601String().split('T').first,
+    });
+  }
   Future<void> save(String projectId, List<Map<String,dynamic>> rows) async {
     await Supabase.instance.client.rpc('hoho_expense_save', params: {'project_key': projectId, 'entries': rows});
   }
