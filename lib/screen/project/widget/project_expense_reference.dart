@@ -97,13 +97,13 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
           const SizedBox(height:8),
           const Text('VAT 별도 · 저장된 지출 기준',style:TextStyle(fontSize:12,color:Color(0xFF66736F))),
           if (customer != null && execution != null) ...[
-            _groupRow('소분류','고객가','실행가','마진율',header:true),
+            _groupRow('통합공종','고객가','실행가','마진율',header:true),
             for(final row in groups)
               _groupRow(row.category,_money.format(row.customer),_money.format(row.execution),row.rate == null ? '미산정' : '${row.rate!.toStringAsFixed(2)}%',negative:row.margin<0),
             if(difference.abs()>0.000001)
               _groupRow('계약가 차이',_money.format(difference),'—','—'),
             _groupRow('합계',_money.format(customer),_money.format(execution),rate,header:true),
-            const Padding(padding:EdgeInsets.symmetric(vertical:6),child:Text('동일 분류명 기준 비교 · 미일치 분류는 별도 표시',style:TextStyle(fontSize:12,color:Color(0xFF66736F)))),
+            const Padding(padding:EdgeInsets.symmetric(vertical:6),child:Text('통합공종 기준 · 미연결 분류 별도 표시 · 현재 마진은 잠정값',style:TextStyle(fontSize:12,color:Color(0xFF66736F)))),
           ] else const Text('계약 견적 및 지출 조회 후 표시됩니다.',style:TextStyle(fontSize:13)),
           const Divider(),
           const Text('고객 견적내역', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
