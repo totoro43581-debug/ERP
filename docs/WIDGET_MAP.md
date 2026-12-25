@@ -122,3 +122,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - `lib/service/trade_catalog.dart`: 24개 통합공종 고유코드 및 기존 분류명 매핑. 업체등록 선택 목록과 지출 마진 계산에서 공유. DB 공종 마스터 및 복수 공종 지정은 후속 작업. 욕실 복합 견적의 품목별 원가 배분은 미확정.
 
 - `lib/screen/setting/trade_management_screen.dart`: 관리자 항목관리, 공종 추가/이름/연결 분류/사용 중지, revision 충돌 방지. `trade_catalog.dart` Supabase 조회, 업체등록 및 지출 참조 연동. 복수 공종, 확정 정산 스냅샷, 삭제 및 순서 변경은 미구현.
+
+- 결제내역 및 프로젝트 지출의 공통 지급상태 색상: `project/widget/expense_accounting_style.dart`. 누락은 실제 막대금 수령일 연동 전까지 비활성화.
