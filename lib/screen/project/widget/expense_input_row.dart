@@ -24,9 +24,7 @@ class ExpenseDraft {
   String get includedText {
     final amount = int.tryParse(supply);
     if (amount == null) return '—';
-    final whole = amount + amount ~/ 10;
-    final fraction = amount % 10;
-    return NumberFormat('#,##0').format(whole) + (fraction == 0 ? '' : '.$fraction');
+    return NumberFormat('#,##0').format(ProjectExpenseRepository.includedAmount(amount));
   }
   bool get isEmpty => category.isEmpty && vendor.isEmpty && supply.isEmpty &&
       included.isEmpty && memo.isEmpty && dateInput.isEmpty && date == null;
