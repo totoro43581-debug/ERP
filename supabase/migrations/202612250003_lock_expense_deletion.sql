@@ -1,0 +1,1 @@
+revoke execute on function public.hoho_expense_delete(text,uuid) from authenticated, anon, public;
