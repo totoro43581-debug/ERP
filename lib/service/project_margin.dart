@@ -1,3 +1,5 @@
+import 'trade_catalog.dart';
+
 class ProjectMarginRow {
   final String category;
   final num customer;
@@ -8,7 +10,7 @@ class ProjectMarginRow {
 }
 
 class ProjectMargin {
-  // Only identical category names are matched; no inferred cost allocation.
+  // Shared trade codes group legacy estimate and vendor categories.
   static List<ProjectMarginRow> calculate(
     List<Map<String,dynamic>> lines,
     List<Map<String,dynamic>> expenses,
@@ -32,6 +34,8 @@ class ProjectMargin {
 
   static String category(dynamic value) {
     final name = (value ?? '').toString().trim();
-    return name.isEmpty ? '미분류' : name;
+    if (name.isEmpty) return '미분류';
+    final code = TradeCatalog.codeFor(name);
+    return code == null ? '미연결: $name' : TradeCatalog.label(code);
   }
 }
