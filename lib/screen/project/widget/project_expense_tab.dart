@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'expense_input_row.dart';
+import 'project_expense_reference.dart';
 import 'package:hoho/service/project_expense_repository.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
@@ -99,29 +100,11 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
     ('세부사항', 130), ('날짜', 90),
   ];
 
-  Widget _summary() => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: _teal, borderRadius: BorderRadius.circular(5)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final label in ['고객가 (VAT 별도)', '실행가 (VAT 별도)', '현재 마진 (VAT 별도)', '마진율'])
-        Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
-          Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 14))),
-          Text(label == '실행가 (VAT 별도)' ? '${_total}원' : '—', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
-        ])),
-    ]),
+  Widget _reference() => ProjectExpenseReference(
+    key: ValueKey(widget.projectId),
+    projectId: widget.projectId,
+    execution: _loadingSaved || _savedError ? null : _saved.fold<int>(0, (sum, row) => sum + (int.tryParse('${row['supply']}') ?? 0)),
   );
-
-  Widget _reference() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    _summary(),
-    const SizedBox(height: 12),
-    Container(padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: _border), borderRadius: BorderRadius.circular(5)),
-      child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('고객 견적내역', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        SizedBox(height: 12),
-        Text('계약 견적서 연동 예정', style: TextStyle(fontSize: 13, color: Color(0xFF66736F))),
-      ])),
-  ]);
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
