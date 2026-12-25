@@ -3,6 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProjectExpenseRepository {
   static int includedAmount(int supply) => supply + (supply + 5) ~/ 10;
+  Future<void> setColor(String projectId, String id, String color) async {
+    await Supabase.instance.client.rpc('hoho_expense_color', params: {'project_key':projectId,'expense_key':id,'color_key':color});
+  }
   Future<void> delete(String projectId, String id) async {
     await Supabase.instance.client.rpc('hoho_expense_delete', params: {'project_key': projectId, 'expense_key': id});
   }
