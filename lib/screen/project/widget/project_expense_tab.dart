@@ -172,6 +172,7 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
   Widget _reference() => ProjectExpenseReference(
     key: ValueKey(widget.projectId),
     projectId: widget.projectId,
+    expenses: _saved,
     execution: _loadingSaved || _savedError ? null : _saved.fold<int>(0, (sum, row) => sum + (int.tryParse('${row['supply']}') ?? 0)),
   );
 
