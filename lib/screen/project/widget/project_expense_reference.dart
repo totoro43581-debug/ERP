@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hoho/service/project_margin.dart';
+import 'package:hoho/service/trade_catalog.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/screen/estimate/estimate_database.dart';
@@ -30,6 +31,7 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
   Future<void> _load() async {
     setState(() { _error = false; _customer = null; _lines = []; _message = '계약 견적서 조회 중…'; });
     try {
+      await TradeCatalog.load();
       final project = (await ErpStore.instance.collection('receptions').doc(widget.projectId).get()).data();
       if (project == null || project['isDeleted'] == true) throw StateError('계약 정보 없음');
       final id = (project['contractEstimate'] ?? '').toString().trim();
