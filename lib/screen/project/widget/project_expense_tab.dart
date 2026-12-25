@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'expense_input_row.dart';
+import 'expense_accounting_style.dart';
 import 'project_expense_reference.dart';
 import 'package:hoho/service/project_expense_repository.dart';
 import 'package:intl/intl.dart';
@@ -164,7 +165,7 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
   static const _teal = Color(0xFF285B51);
   static const _border = Color(0xFFDDE5E3);
   static const _columns = <(String, double)>[
-    ('', 62), ('소분류', 120), ('업체 / 일용직', 120),
+    ('지급상태', 88), ('소분류', 120), ('업체 / 일용직', 120),
     ('금액(별도)', 100), ('금액(포함)', 100),
     ('세부사항', 130), ('날짜', 90),
   ];
@@ -198,6 +199,7 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
       Row(children: [
         const Expanded(child: Text('실행금액 정리', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
         Text('${_total}원', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _teal)),
+        IconButton(tooltip:'회계 상태 새로고침',onPressed:_saving||_loadingSaved?null:_loadSaved,icon:const Icon(Icons.refresh,size:18)),
         const SizedBox(width:8),
         FilledButton(onPressed: _saving || _loadingSaved || _savedError ? null : _save, child: Text(_saving ? '저장 중' : '저장')),
       ]),
@@ -217,9 +219,9 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
                     style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600))),
             ]),
             for (final saved in _saved)
-              Container(height:42, decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:_border))),child:Row(children:[
-                for(final (i,v) in [saved['expense_date']==null ? (_pendingDates.containsKey(saved['id'].toString()) ? '미저장' : '저장됨') : '저장됨','${saved['category']}','${saved['vendor_name']}',NumberFormat('#,##0').format(saved['supply']),NumberFormat('#,##0').format(ProjectExpenseRepository.includedAmount((saved['supply'] as num).toInt())),'${saved['memo']}','${saved['expense_date'] ?? (_pendingDates.containsKey(saved['id'].toString()) ? DateFormat('MM/dd').format(_pendingDates[saved['id'].toString()]!) : '날짜 입력')}'].indexed)
-                  SizedBox(width:_columns[i].$2*width/total,child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child: i==0 && saved['can_delete']==true ? Row(children:[Expanded(child:Text(v,style:const TextStyle(fontSize:11),overflow:TextOverflow.ellipsis)),InkWell(onTap:_saving || _loadingSaved || _savedError ? null : ()=>_deleteSaved(saved),child:const Tooltip(message:'지출 삭제',child:Icon(Icons.delete_outline,size:16,color:Color(0xFFB84040))))]) : i==0 && saved['accounting_color']!=null ? const Tooltip(message:'경리 처리 중',child:Icon(Icons.lock_outline,size:16)) : i==6 && saved['expense_date']==null ? InkWell(onTap:_saving || _loadingSaved ? null : ()=>_confirmDate(saved),child:Text(v,style:const TextStyle(fontSize:13,color:_teal,decoration:TextDecoration.underline))) : Text(v,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13))))
+              Container(height:42, decoration:BoxDecoration(color:ExpenseAccountingStyle.background(saved),border:const Border(bottom:BorderSide(color:_border))),child:Row(children:[
+                for(final (i,v) in [saved['expense_date']==null ? (_pendingDates.containsKey(saved['id'].toString()) ? '미저장' : '저장됨') : ExpenseAccountingStyle.label(saved),'${saved['category']}','${saved['vendor_name']}',NumberFormat('#,##0').format(saved['supply']),NumberFormat('#,##0').format(ProjectExpenseRepository.includedAmount((saved['supply'] as num).toInt())),'${saved['memo']}','${saved['expense_date'] ?? (_pendingDates.containsKey(saved['id'].toString()) ? DateFormat('MM/dd').format(_pendingDates[saved['id'].toString()]!) : '날짜 입력')}'].indexed)
+                  SizedBox(width:_columns[i].$2*width/total,child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child: i==0 && saved['can_delete']==true ? Row(children:[Expanded(child:Text(v,style:const TextStyle(fontSize:11),overflow:TextOverflow.ellipsis)),InkWell(onTap:_saving || _loadingSaved || _savedError ? null : ()=>_deleteSaved(saved),child:const Tooltip(message:'지출 삭제',child:Icon(Icons.delete_outline,size:16,color:Color(0xFFB84040))))]) : i==6 && saved['expense_date']==null ? InkWell(onTap:_saving || _loadingSaved ? null : ()=>_confirmDate(saved),child:Text(v,style:const TextStyle(fontSize:13,color:_teal,decoration:TextDecoration.underline))) : Text(v,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13))))
               ])),
             for (final row in _rows)
               IgnorePointer(key:ObjectKey(row),ignoring:_saving, child:ExpenseInputRow(key: ObjectKey(row), draft: row,
