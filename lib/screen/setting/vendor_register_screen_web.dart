@@ -1,5 +1,6 @@
 // lib/screen/setting/vendor_register_screen_web.dart
 import 'package:flutter/material.dart';
+import 'package:hoho/service/trade_catalog.dart';
 import 'package:flutter/services.dart';
 import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/widget/common/snack_utils.dart';
@@ -29,12 +30,7 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
   bool get _isEdit => widget.editingVendorId != null;
 
   String _selectedCategory = '철거';
-  final List<String> _categories = [
-    '철거', '목공', '목자재', '도배', '도배지', '바닥시공', '바닥재', '중문', '문/문틀', '문시공', '가구',
-    '타일시공', '타일자재', '도기', '설비', '도장', '필름', '전기', '전기자재', '시스템에어컨', '샷시', '샷시시공',
-    '보양', '동의서', '실리콘', '철물', '유리', '잡철', '방통', '가스', '줄눈', '파티션', '전체청소', '경량',
-    '돔천정', '보일러', '도어락', '자동문', '관리사무소', '기타', '직원', '큐비클', '누수'
-  ];
+  final List<String> _categories = TradeCatalog.vendorCategories;
 
   final TextEditingController _vendorNameController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
