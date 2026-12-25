@@ -20,9 +20,11 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
   List<Map<String,dynamic>> _saved = [];
   bool _loadingSaved = true, _saving = false, _savedError = false;
   Future<void> _loadSaved() async {
+    if (!mounted) return;
+    setState(()=>_loadingSaved=true);
     try {
       final rows = await _repo.load(widget.projectId);
-      if (mounted) setState(() { _saved=rows; _pendingDates.removeWhere((id, date) => !rows.any((r) => r['id'].toString()==id && r['expense_date']==null)); _loadingSaved=false; _savedError=false; });
+      if (mounted) setState(() { _saved=rows; _rows.removeWhere((draft)=>rows.any((r)=>r['id'].toString()==draft.id)); if(_rows.isEmpty) _rows.add(ExpenseDraft()); _pendingDates.removeWhere((id, date) => !rows.any((r) => r['id'].toString()==id && r['expense_date']==null)); _loadingSaved=false; _savedError=false; });
     } catch (_) {
       if (mounted) setState(() { _loadingSaved=false; _savedError=true; });
     }
@@ -64,22 +66,16 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
         ));
         if (!mounted || ok != true) return;
       }
-      if (entries.isNotEmpty) {
-        await _repo.save(widget.projectId,entries);
-        if (!mounted) return;
-        setState(() { _rows.clear(); _rows.add(ExpenseDraft()); });
-      }
-      for (final entry in dates.entries) {
-        await _repo.confirmDate(widget.projectId,entry.key,entry.value);
-        if (!mounted) return;
-        setState(()=>_pendingDates.remove(entry.key));
-      }
-      if(!mounted) return;
-      setState(() { _loadingSaved=true; });
+      await _repo.saveBatch(widget.projectId,entries,dates);
+      if (!mounted) return;
+      setState(() {
+        _rows.clear(); _rows.add(ExpenseDraft());
+        _pendingDates.clear(); _loadingSaved=true;
+      });
       await _loadSaved();
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('지출 저장 완료')));
     } catch (_) {
-      if(mounted) await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('저장 실패'),content:const Text('일부 항목이 저장되었을 수 있습니다. 저장된 내역을 다시 조회합니다. 남은 입력을 확인하고 다시 시도하세요.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
+      if(mounted) await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('저장 실패'),content:const Text('저장 결과를 확인하지 못했습니다. 입력을 유지하고 저장된 내역을 다시 조회합니다.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
       if(mounted) await _loadSaved();
     } finally { if(mounted) setState(()=>_saving=false); }
   }
@@ -104,7 +100,7 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
     } finally { if(mounted) setState(()=>_saving=false); }
   }
   Future<void> _confirmDate(Map<String,dynamic> saved) async {
-    if (_saving || _loadingSaved) return;
+    if (_saving || _loadingSaved || _savedError) return;
     final id = saved['id'].toString();
     final draft = ExpenseDraft();
     final previous = _pendingDates[id];
@@ -155,7 +151,7 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
   }
   String get _total => NumberFormat('#,##0').format(_rows.fold<int>(_saved.fold<int>(0,(sum,r)=>sum+(int.tryParse('${r['supply']}')??0)), (sum, row) => sum + (int.tryParse(row.supply) ?? 0)));
   Future<void> _remove(ExpenseDraft row) async {
-    if (_rows.length <= 1) return;
+    if (_saving || _rows.length <= 1) return;
     if (!row.isEmpty) {
       final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
         title: const Text('입력행 삭제'), content: const Text('작성 중인 입력행을 삭제하시겠습니까?'),
@@ -163,7 +159,7 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('삭제'))]));
       if (!mounted || ok != true) return;
     }
-    if (_rows.length > 1) setState(() => _rows.remove(row));
+    if (!_saving && _rows.length > 1) setState(() => _rows.remove(row));
   }
   static const _teal = Color(0xFF285B51);
   static const _border = Color(0xFFDDE5E3);
