@@ -16,12 +16,13 @@ class ProjectExpenseTabContent extends StatefulWidget {
 class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
   final _rows = <ExpenseDraft>[ExpenseDraft()];
   final _repo = ProjectExpenseRepository();
+  final _pendingDates = <String, DateTime>{};
   List<Map<String,dynamic>> _saved = [];
   bool _loadingSaved = true, _saving = false, _savedError = false;
   Future<void> _loadSaved() async {
     try {
       final rows = await _repo.load(widget.projectId);
-      if (mounted) setState(() { _saved=rows; _loadingSaved=false; _savedError=false; });
+      if (mounted) setState(() { _saved=rows; _pendingDates.removeWhere((id, date) => !rows.any((r) => r['id'].toString()==id && r['expense_date']==null)); _loadingSaved=false; _savedError=false; });
     } catch (_) {
       if (mounted) setState(() { _loadingSaved=false; _savedError=true; });
     }
@@ -29,7 +30,7 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
   Future<void> _save() async {
     if (_saving || _loadingSaved || _savedError) return;
     final rows = _rows.where((r)=>!r.isEmpty).toList();
-    if(rows.isEmpty) return;
+    if(rows.isEmpty && _pendingDates.isEmpty) return;
     String? error;
     final entries = <Map<String,dynamic>>[];
     for(final r in rows) {
@@ -43,40 +44,67 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
       await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('입력 확인'),content:Text(error!),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
       return;
     }
+    final dates = Map<String, DateTime>.of(_pendingDates);
+    final datedEntries = entries.where((e) => e['date'] != null).toList();
+    final count = datedEntries.length + dates.length;
+    final supply = datedEntries.fold<int>(0, (sum, e) => sum + (e['supply'] as int)) +
+        _saved.where((e) => dates.containsKey(e['id'].toString())).fold<int>(0, (sum, e) => sum + (e['supply'] as num).toInt());
     setState(()=>_saving=true);
     try {
-      await _repo.save(widget.projectId,entries);
+      if (count > 0) {
+        final money = NumberFormat('#,##0');
+        final included = money.format(supply + supply ~/ 10) + (supply % 10 == 0 ? '' : '.${supply % 10}');
+        final ok = await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+          title:const Text('지출 저장 확인'),
+          content:Text('날짜가 입력된 지출은 통합 결제내역에 반영됩니다.\n\n반영 건수: $count건\n금액(별도): ${money.format(supply)}원\n금액(포함): ${included}원\n\n날짜와 금액을 다시 확인해 주세요.'),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('취소')),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('확인 및 저장'))],
+        ));
+        if (!mounted || ok != true) return;
+      }
+      if (entries.isNotEmpty) {
+        await _repo.save(widget.projectId,entries);
+        if (!mounted) return;
+        setState(() { _rows.clear(); _rows.add(ExpenseDraft()); });
+      }
+      for (final entry in dates.entries) {
+        await _repo.confirmDate(widget.projectId,entry.key,entry.value);
+        if (!mounted) return;
+        setState(()=>_pendingDates.remove(entry.key));
+      }
       if(!mounted) return;
-      setState(() { _rows.clear(); _rows.add(ExpenseDraft()); _loadingSaved=true; });
+      setState(() { _loadingSaved=true; });
       await _loadSaved();
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('지출 저장 완료')));
     } catch (_) {
-      if(mounted) await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('저장 실패'),content:const Text('입력은 유지됩니다. DB 연결 및 권한을 확인하고 다시 시도하세요.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
+      if(mounted) await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('저장 실패'),content:const Text('일부 항목이 저장되었을 수 있습니다. 저장된 내역을 다시 조회합니다. 남은 입력을 확인하고 다시 시도하세요.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
+      if(mounted) await _loadSaved();
     } finally { if(mounted) setState(()=>_saving=false); }
   }
   Future<void> _confirmDate(Map<String,dynamic> saved) async {
     if (_saving || _loadingSaved) return;
+    final id = saved['id'].toString();
     final draft = ExpenseDraft();
-    final date = await showDialog<DateTime>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>AlertDialog(
+    final previous = _pendingDates[id];
+    if (previous != null) draft.setDateInput(DateFormat('MM/dd').format(previous));
+    final result = await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>AlertDialog(
       shape: RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
       title:const Text('지출 날짜 입력'),
-      content:SizedBox(width:240,child:TextField(
-        autofocus:true, keyboardType:TextInputType.number,
+      content:SizedBox(width:240,child:TextFormField(
+        initialValue:draft.dateInput, autofocus:true, keyboardType:TextInputType.number,
         decoration:InputDecoration(labelText:'${draft.year}년 월일 (MM/DD)',hintText:'1225',errorText:draft.dateInput.isNotEmpty && draft.date==null ? '월일을 확인하세요' : null),
         onChanged:(v)=>update(()=>draft.setDateInput(v)),
       )),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),
-        TextButton(onPressed:draft.date==null ? null : ()=>Navigator.pop(ctx,draft.date),child:const Text('확정'))],
+        if(previous!=null) TextButton(onPressed:()=>Navigator.pop(ctx,'clear'),child:const Text('날짜 지우기')),
+        TextButton(onPressed:draft.date==null ? null : ()=>Navigator.pop(ctx,'apply'),child:const Text('입력'))],
     )));
-    if (!mounted || date==null || _saving) return;
-    setState(()=>_saving=true);
-    try {
-      await _repo.confirmDate(widget.projectId,'${saved['id']}',date);
-      await _loadSaved();
-    } catch (_) {
-      if(mounted) await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('날짜 저장 실패'),content:const Text('이미 확정되었거나 권한이 없습니다. 다시 조회해 주세요.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
-      if(mounted) await _loadSaved();
-    } finally { if(mounted) setState(()=>_saving=false); }
+    if (!mounted || result==null || _saving) return;
+    setState(() {
+      if(result=='clear') { _pendingDates.remove(id); }
+      else if(draft.date!=null) { _pendingDates[id]=draft.date!; }
+    });
   }
   List<({String id, String name, String category})> _vendors = [];
   bool _vendorLoading = true;
@@ -172,7 +200,7 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
             ]),
             for (final saved in _saved)
               Container(height:42, decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:_border))),child:Row(children:[
-                for(final (i,v) in [saved['expense_date']==null ? '예정' : '저장됨','${saved['category']}','${saved['vendor_name']}',NumberFormat('#,##0').format(saved['supply']),NumberFormat('#,##0.#').format((saved['supply'] as num)*1.1),'${saved['memo']}','${saved['expense_date'] ?? '날짜 입력'}'].indexed)
+                for(final (i,v) in [saved['expense_date']==null ? (_pendingDates.containsKey(saved['id'].toString()) ? '미저장' : '예정') : '저장됨','${saved['category']}','${saved['vendor_name']}',NumberFormat('#,##0').format(saved['supply']),NumberFormat('#,##0.#').format((saved['supply'] as num)*1.1),'${saved['memo']}','${saved['expense_date'] ?? (_pendingDates.containsKey(saved['id'].toString()) ? DateFormat('MM/dd').format(_pendingDates[saved['id'].toString()]!) : '날짜 입력')}'].indexed)
                   SizedBox(width:_columns[i].$2*width/total,child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child: i==6 && saved['expense_date']==null ? InkWell(onTap:_saving || _loadingSaved ? null : ()=>_confirmDate(saved),child:Text(v,style:const TextStyle(fontSize:13,color:_teal,decoration:TextDecoration.underline))) : Text(v,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13))))
               ])),
             for (final row in _rows)
