@@ -118,3 +118,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - `lib/screen/project/widget/project_expense_reference.dart`: 계약 공급가액 및 연결 견적 품목 조회, 저장 지출 기준 잠정 마진 계산. 견적 원본 변경 금지 보장은 별도 검증 필요. 컴파일 미검증.
 
 - `lib/service/project_margin.dart`: 공정별 VAT 별도 고객가/실행가/마진율 공통 계산. 동일 분류명 기준, 계약가 차이 별도 표시. 지출 우측 참조 화면에서 사용하며 정산에서 재사용 예정. 컴파일 미검증.
+
+- `lib/service/trade_catalog.dart`: 24개 통합공종 고유코드 및 기존 분류명 매핑. 업체등록 선택 목록과 지출 마진 계산에서 공유. DB 공종 마스터 및 복수 공종 지정은 후속 작업. 욕실 복합 견적의 품목별 원가 배분은 미확정.
