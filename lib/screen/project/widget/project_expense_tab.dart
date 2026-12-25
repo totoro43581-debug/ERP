@@ -53,7 +53,8 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
     try {
       if (count > 0) {
         final money = NumberFormat('#,##0');
-        final included = money.format(supply + supply ~/ 10) + (supply % 10 == 0 ? '' : '.${supply % 10}');
+        final included = money.format(datedEntries.fold<int>(0,(sum,e)=>sum+ProjectExpenseRepository.includedAmount(e['supply'] as int)) +
+          _saved.where((e)=>dates.containsKey(e['id'].toString())).fold<int>(0,(sum,e)=>sum+ProjectExpenseRepository.includedAmount((e['supply'] as num).toInt())));
         final ok = await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
           shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
           title:const Text('지출 저장 확인'),
@@ -79,6 +80,26 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('지출 저장 완료')));
     } catch (_) {
       if(mounted) await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('저장 실패'),content:const Text('일부 항목이 저장되었을 수 있습니다. 저장된 내역을 다시 조회합니다. 남은 입력을 확인하고 다시 시도하세요.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
+      if(mounted) await _loadSaved();
+    } finally { if(mounted) setState(()=>_saving=false); }
+  }
+  Future<void> _deleteSaved(Map<String,dynamic> saved) async {
+    if (_saving || _loadingSaved || _savedError || saved['expense_date']==null) return;
+    setState(()=>_saving=true);
+    try {
+      final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+        title:const Text('지출 삭제 확인'),
+        content:Text('${saved['vendor_name']} · ${NumberFormat('#,##0').format(saved['supply'])}원\n\n삭제하면 결제내역과 실행가 합계에서도 제외됩니다. 삭제하시겠습니까?'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('취소')),
+          TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('삭제'))],
+      ));
+      if (!mounted || ok!=true) return;
+      await _repo.delete(widget.projectId,saved['id'].toString());
+      if (!mounted) return;
+      await _loadSaved();
+    } catch (_) {
+      if(mounted) await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('삭제 실패'),content:const Text('삭제 권한 또는 지출 상태를 확인하세요.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
       if(mounted) await _loadSaved();
     } finally { if(mounted) setState(()=>_saving=false); }
   }
@@ -200,8 +221,8 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
             ]),
             for (final saved in _saved)
               Container(height:42, decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:_border))),child:Row(children:[
-                for(final (i,v) in [saved['expense_date']==null ? (_pendingDates.containsKey(saved['id'].toString()) ? '미저장' : '예정') : '저장됨','${saved['category']}','${saved['vendor_name']}',NumberFormat('#,##0').format(saved['supply']),NumberFormat('#,##0.#').format((saved['supply'] as num)*1.1),'${saved['memo']}','${saved['expense_date'] ?? (_pendingDates.containsKey(saved['id'].toString()) ? DateFormat('MM/dd').format(_pendingDates[saved['id'].toString()]!) : '날짜 입력')}'].indexed)
-                  SizedBox(width:_columns[i].$2*width/total,child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child: i==6 && saved['expense_date']==null ? InkWell(onTap:_saving || _loadingSaved ? null : ()=>_confirmDate(saved),child:Text(v,style:const TextStyle(fontSize:13,color:_teal,decoration:TextDecoration.underline))) : Text(v,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13))))
+                for(final (i,v) in [saved['expense_date']==null ? (_pendingDates.containsKey(saved['id'].toString()) ? '미저장' : '예정') : '저장됨','${saved['category']}','${saved['vendor_name']}',NumberFormat('#,##0').format(saved['supply']),NumberFormat('#,##0').format(ProjectExpenseRepository.includedAmount((saved['supply'] as num).toInt())),'${saved['memo']}','${saved['expense_date'] ?? (_pendingDates.containsKey(saved['id'].toString()) ? DateFormat('MM/dd').format(_pendingDates[saved['id'].toString()]!) : '날짜 입력')}'].indexed)
+                  SizedBox(width:_columns[i].$2*width/total,child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child: i==0 && saved['expense_date']!=null ? Row(children:[Expanded(child:Text(v,style:const TextStyle(fontSize:11),overflow:TextOverflow.ellipsis)),InkWell(onTap:_saving || _loadingSaved || _savedError ? null : ()=>_deleteSaved(saved),child:const Tooltip(message:'지출 삭제',child:Icon(Icons.delete_outline,size:16,color:Color(0xFFB84040))))]) : i==6 && saved['expense_date']==null ? InkWell(onTap:_saving || _loadingSaved ? null : ()=>_confirmDate(saved),child:Text(v,style:const TextStyle(fontSize:13,color:_teal,decoration:TextDecoration.underline))) : Text(v,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13))))
               ])),
             for (final row in _rows)
               IgnorePointer(key:ObjectKey(row),ignoring:_saving, child:ExpenseInputRow(key: ObjectKey(row), draft: row,
