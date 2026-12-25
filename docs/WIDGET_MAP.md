@@ -116,3 +116,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - 지출 저장: `lib/service/project_expense_repository.dart`, `supabase/migrations/202612240001_project_expenses.sql` (운영 DB 적용 필요). 통합 결제내역: `lib/screen/project/project_expense_list_screen.dart`, 관리자 조회 RPC. 기존 지출 입력행은 공통 달력 사용. 저장된 행은 읽기 전용이며 수정/삭제는 미구현. 컴파일 및 실제 DB 검증 미실행.
 
 - `lib/screen/project/widget/project_expense_reference.dart`: 계약 공급가액 및 연결 견적 품목 조회, 저장 지출 기준 잠정 마진 계산. 견적 원본 변경 금지 보장은 별도 검증 필요. 컴파일 미검증.
+
+- `lib/service/project_margin.dart`: 공정별 VAT 별도 고객가/실행가/마진율 공통 계산. 동일 분류명 기준, 계약가 차이 별도 표시. 지출 우측 참조 화면에서 사용하며 정산에서 재사용 예정. 컴파일 미검증.
