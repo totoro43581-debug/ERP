@@ -30,7 +30,7 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
           rows:[for(final r in rows) DataRow(cells:[
             for(final k in ['contract_no','project_name','category','vendor_name']) DataCell(Text('${r[k]??''}')),
             DataCell(Text(money(r['supply']))),
-            DataCell(Text(money((num.tryParse('${r['supply']}')??0)*1.1))),
+            DataCell(Text(money(ProjectExpenseRepository.includedAmount((r['supply'] as num).toInt())))),
             DataCell(Text('${r['expense_date']??''}')),DataCell(Text('${r['memo']??''}')),
           ])],
         )));
