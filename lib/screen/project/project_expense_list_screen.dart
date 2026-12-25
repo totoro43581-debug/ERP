@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widget/expense_accounting_style.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/service/project_expense_repository.dart';
 
@@ -14,13 +15,13 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
   int _page=0,_size=25;
   DateTimeRange? _period;
   final Set<String> _selected={};
-  static const _filters=['전체','누락','결제내역','결제지급','일용직','결제완료'];
+  static const _filters=['결제내역','결제지급','일용직','결제완료','전체','누락'];
   bool _matches(Map<String,dynamic> r){
     final paid=r['paid']==true;
     final color=r['accounting_color'];
     switch(_filter){
       case '전체':return true;
-      case '누락':return !paid&&(color==null||color=='black');
+      case '누락':return false;
       case '결제지급':return !paid&&color=='gray';
       case '일용직':return !paid&&color=='blue';
       case '결제완료':return paid;
@@ -33,8 +34,8 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
     if(value!=null&&mounted)setState((){_period=value;_page=0;_selected.clear();});
   }
   Widget _filterButton(String value)=>Padding(padding:const EdgeInsets.only(right:4),child:InkWell(
-    borderRadius:BorderRadius.circular(6),onTap:()=>_selectFilter(value),
-    child:Container(height:30,alignment:Alignment.center,padding:const EdgeInsets.symmetric(horizontal:12),decoration:BoxDecoration(color:_filter==value?const Color(0xFFEAF0EE):Colors.transparent,borderRadius:BorderRadius.circular(6)),child:Text(value,style:TextStyle(fontSize:14,color:_filter==value?const Color(0xFF285B51):const Color(0xFF66736F),fontWeight:_filter==value?FontWeight.w600:FontWeight.normal))),
+    borderRadius:BorderRadius.circular(6),onTap:value=='누락'?null:()=>_selectFilter(value),
+    child:Container(height:30,alignment:Alignment.center,padding:const EdgeInsets.symmetric(horizontal:12),decoration:BoxDecoration(border:Border(bottom:BorderSide(color:_filter==value?const Color(0xFF285B51):Colors.transparent,width:2))),child:Text(value=='누락'?'누락 (준비 중)':value,style:TextStyle(fontSize:14,color:_filter==value?const Color(0xFF285B51):const Color(0xFF66736F),fontWeight:_filter==value?FontWeight.w600:FontWeight.normal))),
   ));
   int _sum(Iterable<Map<String,dynamic>> rows,{bool included=false})=>rows.fold<int>(0,(sum,r)=>sum+(included?ProjectExpenseRepository.includedAmount((r['supply'] as num).toInt()):(r['supply'] as num).toInt()));
 
@@ -80,9 +81,11 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
       ]),
       const SizedBox(height:8),
       SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
-        SizedBox(height:30,child:DropdownButton<int>(value:_size,isDense:true,underline:const SizedBox(),items:[for(final n in [25,50,100])DropdownMenuItem(value:n,child:Text('$n건',style:const TextStyle(fontSize:14)))],onChanged:(v)=>setState((){_size=v??25;_page=0;}))),
-        const SizedBox(width:12),
         for(final f in _filters)_filterButton(f),
+      ])),
+      const Divider(height:12,color:Color(0xFFDDE5E3)),
+      SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+        SizedBox(height:30,child:DropdownButton<int>(value:_size,isDense:true,underline:const SizedBox(),items:[for(final n in [25,50,100])DropdownMenuItem(value:n,child:Text('$n건',style:const TextStyle(fontSize:14)))],onChanged:(v)=>setState((){_size=v??25;_page=0;}))),
         const SizedBox(width:12),
         TextButton.icon(onPressed:_pickPeriod,icon:const Icon(Icons.date_range_outlined,size:16),label:Text(_period==null?'전체 기간':'${DateFormat('yy/MM/dd').format(_period!.start)} ~ ${DateFormat('yy/MM/dd').format(_period!.end)}')),
         if(_period!=null)IconButton(tooltip:'기간 초기화',onPressed:()=>setState((){_period=null;_page=0;_selected.clear();}),icon:const Icon(Icons.close,size:16)),
@@ -102,20 +105,20 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
         final rows=filtered.skip(page*_size).take(_size).toList();
         final chosen=filtered.where((r)=>_selected.contains(r['id'].toString())).toList();
         return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+          Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),decoration:BoxDecoration(color:const Color(0xFFF5F8F7),borderRadius:BorderRadius.circular(6)),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
             Text('전체 ${filtered.length}건 · 별도 ${money(_sum(filtered))}원 · 포함 ${money(_sum(filtered,included:true))}원',style:const TextStyle(fontSize:13)),
             const SizedBox(width:24),
             Text('선택 ${chosen.length}건 · 별도 ${money(_sum(chosen))}원 · 포함 ${money(_sum(chosen,included:true))}원',style:const TextStyle(fontSize:13,color:Color(0xFF285B51),fontWeight:FontWeight.w600)),
-          ])),
+          ]))),
           const SizedBox(height:8),
           Expanded(child:rows.isEmpty?const Center(child:Text('해당 결제내역이 없습니다.')):Container(decoration:BoxDecoration(border:Border.all(color:const Color(0xFFDDE5E3)),borderRadius:BorderRadius.circular(6)),clipBehavior:Clip.antiAlias,child:SingleChildScrollView(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:DataTable(
           headingRowColor: const WidgetStatePropertyAll(Color(0xFFF5F8F7)),
           headingRowHeight:34,columnSpacing:18,horizontalMargin:12,dividerThickness:0.6,
           dataTextStyle:const TextStyle(fontSize:13,color:Color(0xFF202826)),
           headingTextStyle: const TextStyle(color:Color(0xFF202826),fontSize:13,fontWeight:FontWeight.w600),
-          dataRowMinHeight:38,dataRowMaxHeight:38,
+          dataRowMinHeight:44,dataRowMaxHeight:44,
           columns:[for(final h in ['번호','선택','고객번호','프로젝트','시공품목','업체/일용직','정리날짜','출금','신고','금액(별도)','금액(포함)','날짜','세부사항','비고']) DataColumn(label:Text(h))],
-          rows:[for(final r in rows) DataRow(color:WidgetStatePropertyAll(_selected.contains(r['id'].toString())?const Color(0xFFEAF0EE):Colors.white),cells:[
+          rows:[for(final r in rows) DataRow(color:WidgetStatePropertyAll(ExpenseAccountingStyle.background(r)),cells:[
             DataCell(Text('${page*_size+rows.indexOf(r)+1}')),
             DataCell(Checkbox(value:_selected.contains(r['id'].toString()),onChanged:(v)=>setState((){if(v==true){_selected.add(r['id'].toString());}else{_selected.remove(r['id'].toString());}}))),
             for(final k in ['contract_no','project_name','category','vendor_name']) DataCell(Text('${r[k]??''}')),
