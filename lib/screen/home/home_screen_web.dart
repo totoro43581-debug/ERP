@@ -22,6 +22,7 @@ import 'package:hoho/screen/consultation/consultation_list_screen_web.dart';
 import 'package:hoho/screen/setting/user_list_screen_web.dart';
 import 'package:hoho/screen/setting/user_edit_screen_web.dart';
 import 'package:hoho/screen/setting/management_screen_web.dart';
+import 'package:hoho/screen/setting/trade_management_screen.dart';
 import 'package:hoho/screen/setting/vendor_list_screen_web.dart';
 
 // 휴지통
@@ -187,7 +188,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
         _selectedProjectId = proj?['id']?.toString();
         _projectSubScreen = ['dashboard','overview','payments','expenses'].contains(v[6]) || (proj != null && ['detail','edit'].contains(v[6])) ? v[6] : 'list';
         _estimateSubScreen = 'list';
-        _managementSubScreen = ['dashboard','vendors','users','recycleBin'].contains(v[10]) ? v[10] : 'dashboard';
+        _managementSubScreen = ['dashboard','vendors','users','recycleBin','trades'].contains(v[10]) ? v[10] : 'dashboard';
         _selectedScheduleReceptionData = schedule;
         _scheduleSubScreen = schedule != null && v[11] == 'detail' ? 'detail' : 'calendar';
       });
