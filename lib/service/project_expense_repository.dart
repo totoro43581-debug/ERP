@@ -26,6 +26,12 @@ class ProjectExpenseRepository {
       'project_key': projectId, 'expense_key': id, 'confirmed_date': date.toIso8601String().split('T').first,
     });
   }
+  Future<void> saveBatch(String projectId, List<Map<String,dynamic>> rows, Map<String,DateTime> dates) async {
+    await Supabase.instance.client.rpc('hoho_expense_save_batch', params: {
+      'project_key':projectId,'entries':rows,
+      'dates':[for(final e in dates.entries) {'id':e.key,'date':e.value.toIso8601String().split('T').first}],
+    });
+  }
   Future<void> save(String projectId, List<Map<String,dynamic>> rows) async {
     await Supabase.instance.client.rpc('hoho_expense_save', params: {'project_key': projectId, 'entries': rows});
   }
