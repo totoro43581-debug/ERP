@@ -271,6 +271,10 @@ extension _Sidebar on _HomeScreenWebState {
                       ),
                     ),
                   ),
+                  if (_isAdmin) Padding(
+                    padding: const EdgeInsets.only(left:16),
+                    child: ListTile(dense:true,leading:const Icon(Icons.category_outlined,size:16),title:const Text('항목관리',style:TextStyle(fontSize:13)),selected:_selectedIndex==7 && _managementSubScreen=='trades',onTap:()=>_selectMenu(()=>_updateView((){_selectedIndex=7;_managementSubScreen='trades';}))),
+                  ),
                   // 이용자 관리
                   Padding(
                     padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
