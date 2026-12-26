@@ -51,7 +51,7 @@ extension _WeekRow on _ProjectScheduleTabContentState {
               final isCurrentMonth = day.month == _currentMonth.month;
               return Expanded(
                 child: InkWell(
-                  onTap: _isEditingSchedule ? () => _showCategorySelectionDialog(day) : null,
+                  onTap: _isEditingSchedule && !_scheduleBusy ? () => _showCategorySelectionDialog(day) : null,
                   child: Container(
                     height: 36,
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -124,7 +124,7 @@ extension _WeekRow on _ProjectScheduleTabContentState {
                         Expanded(
                           flex: c2 - c1 + 1,
                           child: InkWell(
-                            onTap: () => _showVendorAssignmentDialog(item, index),
+                            onTap: _scheduleBusy ? null : () => _showVendorAssignmentDialog(item, index),
                             child: Container(
                               height: 26,
                               alignment: Alignment.center,
@@ -157,6 +157,7 @@ extension _WeekRow on _ProjectScheduleTabContentState {
                                       children: [
                                         InkWell(
                                           onTap: () {
+                                            if (_scheduleBusy) return;
                                             _updateView(() {
                                               if (e.isAfter(s)) {
                                                 final prevEnd = e.subtract(const Duration(days: 1));
@@ -170,6 +171,7 @@ extension _WeekRow on _ProjectScheduleTabContentState {
                                         const SizedBox(width: 4),
                                         InkWell(
                                           onTap: () {
+                                            if (_scheduleBusy) return;
                                             _updateView(() {
                                               final nextEnd = e.add(const Duration(days: 1));
                                               item['endDate'] = '${nextEnd.year}-${nextEnd.month.toString().padLeft(2, '0')}-${nextEnd.day.toString().padLeft(2, '0')}';
