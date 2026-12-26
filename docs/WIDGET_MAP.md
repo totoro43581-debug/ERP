@@ -124,3 +124,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - `lib/screen/setting/trade_management_screen.dart`: 관리자 항목관리, 공종 추가/이름/연결 분류/사용 중지, revision 충돌 방지. `trade_catalog.dart` Supabase 조회, 업체등록 및 지출 참조 연동. 복수 공종, 확정 정산 스냅샷, 삭제 및 순서 변경은 미구현.
 
 - 결제내역 및 프로젝트 지출의 공통 지급상태 색상: `project/widget/expense_accounting_style.dart`. 누락은 실제 막대금 수령일 연동 전까지 비활성화.
+
+- `lib/screen/project/widget/project_material_tab.dart`: 마감재 분류 및 임시 자재 입력·수정·제외 화면. 서버 저장, 이미지, 권한, 출력 미구현. 탭 이탈 시 임시 입력 소멸. 컴파일 미검증.
