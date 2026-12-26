@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'material_product_picker.dart';
 
 class ProjectMaterialTab extends StatefulWidget {
   const ProjectMaterialTab({super.key});
@@ -13,8 +14,14 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
   final rows = <Map<String,String>>[];
 
   Future<void> edit([Map<String,String>? old]) async {
-    final fields = ['품목','제조사','제품명 / 모델번호','규격','적용 위치','시공 특이사항'];
-    final values = {for(final f in fields) f: old?[f] ?? ''};
+    if (old == null) {
+      final product = await pickMaterial(context, category);
+      if (!mounted || product == null) return;
+      setState(() => rows.add(product));
+      return;
+    }
+    final fields = ['적용 위치','시공 특이사항'];
+    final values = {...old};
     final form = GlobalKey<FormState>();
     final result = await showDialog<Map<String,String>>(
       context: context,
@@ -50,7 +57,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[
           const Expanded(child:Text('마감재 관리',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold))),
-          FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add,size:16),label:const Text('자재 추가'),style:FilledButton.styleFrom(backgroundColor:teal)),
+          FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add,size:16),label:const Text('제품 검색 / 추가'),style:FilledButton.styleFrom(backgroundColor:teal)),
         ]),
         const SizedBox(height:8),
         const Text('임시 작성 화면 · 서버 저장 전 단계입니다. 탭 이동 시 입력 내용이 사라질 수 있습니다.',style:TextStyle(fontSize:13,color:Colors.brown)),
@@ -66,7 +73,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
             padding:const EdgeInsets.all(12),
             decoration:BoxDecoration(border:Border.all(color:const Color(0xffDDE5E3)),borderRadius:BorderRadius.circular(6)),
             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Container(height:100,color:const Color(0xffF5F8F7),alignment:Alignment.center,child:const Icon(Icons.image_outlined,color:Colors.grey,size:32)),
+              MaterialSamplePreview(product:r),
               const SizedBox(height:8),
               Text(r['품목']??'',style:const TextStyle(fontWeight:FontWeight.bold)),
               for(final f in ['제조사','제품명 / 모델번호','규격','적용 위치','시공 특이사항']) if((r[f]??'').isNotEmpty) Text('$f: ${r[f]}',style:const TextStyle(fontSize:13)),
