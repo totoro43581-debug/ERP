@@ -54,7 +54,9 @@ class _ConstructionNoticeState extends State<_ConstructionNotice> {
       builder: (ctx) => StatefulBuilder(builder: (context, refresh) {
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-          title: const Text('공사기간 선택'),
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          title: const Text('공사기간 선택', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           content: SizedBox(width: 320, child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(selectingEnd ? '종료일을 선택하세요' : '시작일을 선택하세요'),
@@ -102,7 +104,34 @@ class _ConstructionNoticeState extends State<_ConstructionNotice> {
     setState(() { _range = result; _period.text = _rangeLabel(result); });
   }
   Future<void> _pickNoiseDate(TextEditingController c) async {
-    final result = await showDatePicker(context: context, initialDate: _range?.start ?? DateTime.now(), firstDate: DateTime(1900), lastDate: DateTime(2200));
+    var selected = _range?.start ?? DateUtils.dateOnly(DateTime.now());
+    final result = await showDialog<DateTime>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (context, refresh) {
+        return AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          title: const Text('소음공사 날짜 선택', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          content: SizedBox(width: 320, child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('${selected.year}. ${_shortDate(selected)}',
+                style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF285B51))),
+              CalendarDatePicker(
+                initialDate: selected,
+                firstDate: DateTime(1900),
+                lastDate: DateTime(2200),
+                onDateChanged: (day) => refresh(() => selected = day),
+              ),
+            ]),
+          )),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+            TextButton(onPressed: () => Navigator.pop(ctx, selected), child: const Text('확인')),
+          ],
+        );
+      }),
+    );
     if (!mounted || result == null || !_rows.any((r)=>r.contains(c))) return;
     final value = _shortDate(result);
     final dates = c.text.split(', ').where((s)=>s.isNotEmpty).toList();
