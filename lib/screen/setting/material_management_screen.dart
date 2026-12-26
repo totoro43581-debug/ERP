@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../service/material_repository.dart';
+import 'material_editor.dart';
 import '../project/widget/material_product_picker.dart';
 
 class MaterialManagementScreen extends StatefulWidget {
@@ -14,9 +16,22 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
   static const categories = ['전체','도배지','바닥재','필름','타일','중문','가구','주방','욕실','조명','기타'];
   bool matchesCategory(String? value) => category=='전체' || value==category || (category=='욕실' && (value=='거실 욕실'||value=='안방 욕실'));
   String query = '';
+  List<Map<String,String>> saved = [];
+  String loadError = '';
+  @override
+  void initState(){super.initState();reload();}
+  Future<void> reload() async {
+    try{final data=await MaterialRepository().load();if(mounted)setState((){saved=data;loadError='';manufacturer='전체';});}
+    catch(e){if(mounted)setState(()=>loadError='조회 실패: $e');}
+  }
+  Future<void> edit([Map<String,String>? old]) async {
+    final ok=await editMaterial(context,category=='전체'?'도배지':category,old);
+    if(mounted&&ok==true)await reload();
+  }
   @override
   Widget build(BuildContext context) {
     final catalog = <Map<String,String>>[
+      ...saved,
       for (final group in sampleMaterials.entries)
         for (final item in group.value.asMap().entries)
           {'category':group.key,'제조사':item.value.split('|').first,
@@ -39,7 +54,8 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
       child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('자재관리',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
         const SizedBox(height:8),
-        const Text('테스트 제품 목록 · 실제 제품 등록 및 서버 저장은 아직 연결되지 않았습니다.',style:TextStyle(fontSize:13)),
+        const Text('등록 제품 및 테스트용 샘플',style:TextStyle(fontSize:13)),
+        if(loadError.isNotEmpty) Text(loadError,style:const TextStyle(color:Colors.red)),
         const SizedBox(height:12),
         Row(children:[
           DropdownButton<String>(value:manufacturer,items:[
@@ -52,6 +68,8 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
           const Spacer(),
           Flexible(child:TextField(onChanged:(v)=>setState(()=>query=v.trim()),
             decoration:const InputDecoration(prefixIcon:Icon(Icons.search,size:18),hintText:'제품명 / 제조사 검색',isDense:true,border:OutlineInputBorder()))),
+          const SizedBox(width:8),
+          FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add,size:16),label:const Text('자재 등록')),
         ]),
         const SizedBox(height:12),
         Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -64,14 +82,14 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
           itemCount:rows.length,itemBuilder:(context,i){
             final p=rows[i];
             return Card(clipBehavior:Clip.antiAlias,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6),side:const BorderSide(color:Color(0xffDDE5E3))),
-              child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              child:InkWell(onTap:p['id']==null?null:()=>edit(p),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                 RepaintBoundary(child:MaterialSamplePreview(product:p)),
                 Padding(padding:const EdgeInsets.all(8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                   Text('${p['category']} · ${p['제조사']}',style:const TextStyle(fontSize:12)),
                   Text(p['품목']!,style:const TextStyle(fontWeight:FontWeight.w600)),
                   Text(p['제품명 / 모델번호']!,style:const TextStyle(fontSize:12)),
                 ])),
-              ]));
+              ])));
           })),
         ])),
       ]),
