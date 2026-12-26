@@ -2,6 +2,7 @@ part of '../project_consultation_tab.dart';
 
 extension _RecordDialogs on _ProjectConsultationTabContentState {
   Future<void> _showAddUnresolvedDialog() async {
+    if (_saving) return;
     final ctrl = TextEditingController();
     await showDialog(
       context: context,
@@ -23,7 +24,7 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
             onPressed: () {
               if (ctrl.text.trim().isNotEmpty) {
                 Navigator.pop(ctx);
-                _updateView(() {
+                _saveRecords(() {
                   final nowIso = DateTime.now().toIso8601String();
                   final dateStr = '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}';
                   _unresolvedItems.insert(0, {
@@ -33,7 +34,6 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
                     'author': widget.projectData['siteMainName'] ?? '담당자',
                     'status': 'active',
                   });
-                  _saveRecords();
                 });
               }
             },
@@ -45,6 +45,7 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
   }
 
   void _deleteRecord(int index) {
+    if (_saving) return;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -54,12 +55,13 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소', style: TextStyle(color: Colors.grey))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-            onPressed: () {
+            onPressed: () async {
+              if (_saving) return;
               Navigator.pop(ctx);
-              _updateView(() {
+              final saved = await _saveRecords(() {
                 _records.removeAt(index);
-                _saveRecords();
               });
+              if (!saved || !mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('상담 기록이 삭제되었습니다.')),
               );
@@ -72,6 +74,7 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
   }
 
   void _promptForCommentAndStatus(int index, String newStatus) {
+    if (_saving) return;
     final ctrl = TextEditingController();
     final title = newStatus == 'completed'
         ? '완료 처리 및 내역 입력'
@@ -100,9 +103,10 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: Colors.grey))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF285B51), foregroundColor: Colors.white),
-            onPressed: () {
+            onPressed: () async {
+              if (_saving) return;
               Navigator.pop(ctx);
-              _updateView(() {
+              final saved = await _saveRecords(() {
                 _unresolvedItems[index]['status'] = newStatus;
                 final dateStr = '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}';
                 if (newStatus == 'completed') {
@@ -115,8 +119,8 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
                   _unresolvedItems[index]['restoreReason'] = ctrl.text.trim();
                   _unresolvedItems[index]['restoredAt'] = dateStr;
                 }
-                _saveRecords();
               });
+              if (!saved || !mounted) return;
             },
             child: const Text('확인'),
           ),
@@ -208,9 +212,8 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
                             });
                             ctrl.clear();
                           });
-                          _updateView(() {
-                            _unresolvedItems[index]['feedbacks'] = feedbacks;
-                            _saveRecords();
+                          _saveRecords(() {
+                            _unresolvedItems[index]['feedbacks'] = List.of(feedbacks);
                           });
                         }
                       },
