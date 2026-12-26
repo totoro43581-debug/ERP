@@ -8,19 +8,32 @@ class MaterialManagementScreen extends StatefulWidget {
 }
 
 class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
-  String category = '전체';
+  String category = '도배지';
+  String manufacturer = '전체';
+  String sort = '제조사순';
+  static const categories = ['전체','도배지','바닥재','필름','타일','중문','가구','주방','욕실','조명','기타'];
+  bool matchesCategory(String? value) => category=='전체' || value==category || (category=='욕실' && (value=='거실 욕실'||value=='안방 욕실'));
   String query = '';
   @override
   Widget build(BuildContext context) {
-    final rows = <Map<String,String>>[
+    final catalog = <Map<String,String>>[
       for (final group in sampleMaterials.entries)
         for (final item in group.value.asMap().entries)
           {'category':group.key,'제조사':item.value.split('|').first,
            '품목':item.value.split('|').last,'제품명 / 모델번호':'TEST-${item.key+1}',
            'sampleIndex':'${item.key}'},
-    ].where((p)=>(category=='전체'||p['category']==category) &&
+    ];
+    final brands = catalog.where((p)=>matchesCategory(p['category'])).map((p)=>p['제조사']!).toSet().toList()..sort();
+    final rows = catalog.where((p)=>matchesCategory(p['category']) && (manufacturer=='전체'||p['제조사']==manufacturer) &&
       (p.values.join(' ').toLowerCase().contains(query.toLowerCase()) ||
        (query.toLowerCase()=='lg' && p['제조사']=='LX Z:IN'))).toList();
+    rows.sort((a,b){
+      final c = categories.indexOf(a['category']!.endsWith('욕실')?'욕실':a['category']!).compareTo(categories.indexOf(b['category']!.endsWith('욕실')?'욕실':b['category']!));
+      if(c!=0)return c;
+      final field=sort=='제품명순'?'품목':'제조사';
+      final order=a[field]!.compareTo(b[field]!);
+      return order!=0?order:a['품목']!.compareTo(b['품목']!);
+    });
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -29,9 +42,11 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
         const Text('테스트 제품 목록 · 실제 제품 등록 및 서버 저장은 아직 연결되지 않았습니다.',style:TextStyle(fontSize:13)),
         const SizedBox(height:12),
         Row(children:[
-          DropdownButton<String>(value:category,items:[
-            for(final c in ['전체',...sampleMaterials.keys]) DropdownMenuItem(value:c,child:Text(c)),
-          ],onChanged:(v){if(v!=null)setState(()=>category=v);}),
+          DropdownButton<String>(value:manufacturer,items:[
+            for(final c in ['전체',...brands]) DropdownMenuItem(value:c,child:Text(c=='전체'?'전체 제조사':c)),
+          ],onChanged:(v){if(v!=null && v!=manufacturer)setState(()=>manufacturer=v);}),
+          const SizedBox(width:12),
+          DropdownButton<String>(value:sort,items:[for(final c in ['제조사순','제품명순']) DropdownMenuItem(value:c,child:Text(c))],onChanged:(v){if(v!=null&&v!=sort)setState(()=>sort=v);}),
           const SizedBox(width:12),
           Text('${rows.length}개'),
           const Spacer(),
@@ -39,13 +54,18 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
             decoration:const InputDecoration(prefixIcon:Icon(Icons.search,size:18),hintText:'제품명 / 제조사 검색',isDense:true,border:OutlineInputBorder()))),
         ]),
         const SizedBox(height:12),
-        Expanded(child:rows.isEmpty?const Center(child:Text('검색 결과가 없습니다.')):GridView.builder(
+        Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          SizedBox(width:144,child:ListView(children:[
+            for(final c in categories) Padding(padding:const EdgeInsets.only(bottom:2),child:ListTile(dense:true,visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),selected:c==category,selectedTileColor:const Color(0xffEAF0EE),title:Text(c,style:const TextStyle(fontSize:14)),onTap:(){if(c!=category)setState((){category=c;manufacturer='전체';});})),
+          ])),
+          const VerticalDivider(width:20,color:Color(0xffDDE5E3)),
+          Expanded(child:rows.isEmpty?const Center(child:Text('검색 결과가 없습니다.')):GridView.builder(
           gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:240,mainAxisExtent:190,crossAxisSpacing:10,mainAxisSpacing:10),
           itemCount:rows.length,itemBuilder:(context,i){
             final p=rows[i];
             return Card(clipBehavior:Clip.antiAlias,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6),side:const BorderSide(color:Color(0xffDDE5E3))),
               child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                MaterialSamplePreview(product:p),
+                RepaintBoundary(child:MaterialSamplePreview(product:p)),
                 Padding(padding:const EdgeInsets.all(8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                   Text('${p['category']} · ${p['제조사']}',style:const TextStyle(fontSize:12)),
                   Text(p['품목']!,style:const TextStyle(fontWeight:FontWeight.w600)),
@@ -53,6 +73,7 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
                 ])),
               ]));
           })),
+        ])),
       ]),
     );
   }
