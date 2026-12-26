@@ -172,7 +172,37 @@ class _ConstructionNoticeState extends State<_ConstructionNotice> {
     final rows = [for(var i=0;i<_rows.length;i++) if(_rows[i][0].text.trim().isNotEmpty) '<tr><td>${_escape(_rows[i][0].text)}</td><td class="noise">${_escape(_levels[i])}</td><td>${_escape(_rows[i][1].text)}</td></tr>', for(var i=filledCount;i<3;i++) '<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>'].join();
     final source = '''<!doctype html><html lang="ko"><meta charset="utf-8"><title>공사 안내문</title><style>
 @page{size:A4;margin:8mm}*{box-sizing:border-box}body{margin:0;color:#171717;font-family:Arial,"Malgun Gothic",sans-serif;font-size:17px}main{width:100%;max-width:194mm;min-height:279mm;margin:auto;padding:5mm 5mm 5mm;position:relative;display:flex;flex-direction:column}h1{font-size:62px;line-height:1.12;margin:17mm 0 9mm;letter-spacing:-2px}p{font-size:18px;line-height:1.6;margin:0 0 8mm;padding-right:9mm}.rule{height:6px;background:#171717;width:80%;flex-shrink:0}.tag{position:absolute;right:3mm;top:5mm;writing-mode:vertical-rl;font-size:19px}table{border-collapse:collapse;width:100%;table-layout:fixed;margin:0}td,th{padding:10px 6px;background:#ededed;border:2px solid white;overflow-wrap:anywhere;text-align:center;height:11mm}th{background:#ddd}.noise{background:#555;color:white}.line{display:grid;grid-template-columns:25mm minmax(0,1fr);align-items:center;margin:2mm 0;gap:2mm}.value{background:#eee;padding:10px;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;min-height:11mm}footer{margin-top:auto;padding-top:12mm;break-inside:avoid}footer strong{font-size:36px}button{margin:10px}@media print{button{display:none}tr{break-inside:avoid}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}main{max-width:none}}
-</style><body><button onclick="window.print()">인쇄 / PDF 저장</button><main><div class="rule"></div><div class="tag">인테리어의 스탠다드를 제시합니다</div><h1>불편을 드려<br>죄송합니다</h1><p><b>투명견적×시공품질의 동그라미하우스입니다.</b><br>아래 기간 동안 인테리어 공사가 진행될 예정입니다.<br>소음 및 진동이 발생할 수 있으니 양해를 부탁드립니다.<br>신속하고 안전한 시공으로 불편을 최소화하겠습니다.</p><div class="line"><b>공사세대</b><div class="value">${_escape(_unit.text)}</div></div><div class="line"><b>공사일정</b><div class="value">${_escape(_period.text)}</div></div><div class="line"><b>소음공사</b><table><thead><tr><th>날짜</th><th>소음정도</th><th>공사내용</th></tr></thead><tbody>$rows</tbody></table></div><div class="line"><b>공사내용</b><div class="value">${_escape(_work.text)}</div></div><div class="line"><b>공사업체</b><div>동그라미하우스 <b>1670-2267</b></div></div><div class="line"><b>연락처</b><div class="value">${_escape(_phone.text)}</div></div><footer><div class="rule"></div><br><strong>동그라미하우스</strong><br>W W W . O H O U S E . K R</footer></main></body></html>''';
+ 
+main{width:194mm;max-width:194mm;min-height:0;height:279mm;flex-shrink:0}
+main>*{flex-shrink:0}
+main.compact h1{font-size:54px;margin:12mm 0 6mm}
+main.compact p{font-size:16px;margin-bottom:5mm}
+main.compact .line{margin:1.2mm 0}
+main.compact td,main.compact th,main.compact .value{padding:6px;min-height:0;height:auto;font-size:15px}
+main.compact footer{padding-top:7mm}
+main.dense h1{font-size:46px;margin:8mm 0 4mm}
+main.dense p{font-size:14px;line-height:1.4;margin-bottom:3mm}
+main.dense .line{margin:1mm 0;font-size:14px}
+main.dense td,main.dense th,main.dense .value{padding:4px;font-size:13px}
+main.dense footer{padding-top:4mm}
+main.dense footer strong{font-size:28px}
+@media print{main{width:194mm;max-width:194mm}main.overflow{height:auto;min-height:279mm}#fitWarning{display:none}}
+
+</style><body><button onclick="fitNotice();window.print()">인쇄 / PDF 저장</button><span id="fitWarning" hidden>내용이 많아 가독성을 위해 여러 장으로 출력됩니다.</span><main><div class="rule"></div><div class="tag">인테리어의 스탠다드를 제시합니다</div><h1>불편을 드려<br>죄송합니다</h1><p><b>투명견적×시공품질의 동그라미하우스입니다.</b><br>아래 기간 동안 인테리어 공사가 진행될 예정입니다.<br>소음 및 진동이 발생할 수 있으니 양해를 부탁드립니다.<br>신속하고 안전한 시공으로 불편을 최소화하겠습니다.</p><div class="line"><b>공사세대</b><div class="value">${_escape(_unit.text)}</div></div><div class="line"><b>공사일정</b><div class="value">${_escape(_period.text)}</div></div><div class="line"><b>소음공사</b><table><thead><tr><th>날짜</th><th>소음정도</th><th>공사내용</th></tr></thead><tbody>$rows</tbody></table></div><div class="line"><b>공사내용</b><div class="value">${_escape(_work.text)}</div></div><div class="line"><b>공사업체</b><div>동그라미하우스 <b>1670-2267</b></div></div><div class="line"><b>연락처</b><div class="value">${_escape(_phone.text)}</div></div><footer><div class="rule"></div><br><strong>동그라미하우스</strong><br>W W W . O H O U S E . K R</footer></main><script>
+function fitNotice(){
+ const m=document.querySelector('main');
+ m.classList.remove('compact','dense','overflow');
+ const fits=()=>m.scrollHeight<=m.clientHeight+1;
+ if(!fits())m.classList.add('compact');
+ if(!fits())m.classList.add('dense');
+ const overflow=!fits();
+ m.classList.toggle('overflow',overflow);
+ document.getElementById('fitWarning').hidden=!overflow;
+}
+window.addEventListener('load',fitNotice);
+window.addEventListener('beforeprint',fitNotice);
+if(document.fonts)document.fonts.ready.then(fitNotice);
+</script></body></html>''';
     final url = html.Url.createObjectUrlFromBlob(html.Blob([source],'text/html;charset=utf-8'));
     html.window.open(url,'_blank');
     Future<void>.delayed(const Duration(minutes:1),()=>html.Url.revokeObjectUrl(url));
