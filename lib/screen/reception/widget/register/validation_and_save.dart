@@ -238,9 +238,29 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
           return;
         }
       }
+      final selected = map['contractEstimate']?.toString();
+      if (selected != null && selected.isNotEmpty &&
+          (selected != _original['contractEstimate']?.toString() || _original['contractEstimateSnapshot'] == null)) {
+        final estimate = await ErpStore.instance.collection('estimates').doc(selected).get();
+        if (!mounted) return;
+        final data = estimate.data();
+        if (!estimate.exists || data == null || data['isDeleted'] == true) {
+          _updateView(() => _saving = false);
+          _showError('선택한 계약 견적서를 확인할 수 없습니다. 견적서를 다시 선택하세요.');
+          return;
+        }
+        map['contractEstimateSnapshot'] = {
+          'estimateId': selected,
+          'estimateTotal': data['estimateTotal'],
+          'contractTotal': map['payTotalSum'],
+          'capturedAt': DateTime.now().toUtc().toIso8601String(),
+          'capturedBy': Supabase.instance.client.auth.currentUser?.id,
+          'estimate': data,
+        };
+      }
       if (_isEdit) {
         if (widget.contractOnly) {
-          final patch = Map<String, dynamic>.fromEntries(map.entries.where((e) => e.key.startsWith('pay') || ['contractDate', 'contractEstimate', 'siteFinalEstimatePublic', 'sitePhotoPublic', 'autoCalc'].contains(e.key)));
+          final patch = Map<String, dynamic>.fromEntries(map.entries.where((e) => e.key.startsWith('pay') || ['contractDate', 'contractEstimate', 'contractEstimateSnapshot', 'siteFinalEstimatePublic', 'sitePhotoPublic', 'autoCalc'].contains(e.key)));
           await _saveEdit(patch);
           if (mounted) widget.onSubmit?.call(patch);
           if (mounted) widget.onCancel();
@@ -272,6 +292,10 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
     } catch (e) {
       if (!mounted) return;
       _updateView(() => _saving = false);
+      if (e.toString().contains('hoho_contract_no_unique')) {
+        _showError('이미 사용 중인 계약번호입니다. 다른 계약번호를 입력하세요.');
+        return;
+      }
       if (e.toString().contains('RECEPTION_CONFLICT')) {
         _showError('다른 직원이 접수 정보를 수정했거나 삭제했습니다. 저장을 중단했습니다. 현재 입력 내용을 확인한 뒤 수정 화면을 다시 열어 최신 정보를 확인하세요.');
         return;
