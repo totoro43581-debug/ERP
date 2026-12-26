@@ -29,18 +29,25 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
   final List<Map<String, dynamic>> _records = [];
   final List<Map<String, dynamic>> _unresolvedItems = [];
   String? _attachedImageUrl;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _contentController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
     final existingRecords = widget.projectData['consultationRecords'] ?? widget.projectData['consultations'];
     if (existingRecords is List) {
-      _records.addAll(existingRecords.map((e) => Map<String, dynamic>.from(e)));
+      _records.addAll(existingRecords.whereType<Map>().map((e) => Map<String, dynamic>.from(e)));
     }
 
     final existingUnresolved = widget.projectData['unresolvedItems'];
     if (existingUnresolved is List) {
-      _unresolvedItems.addAll(existingUnresolved.map((e) => Map<String, dynamic>.from(e)));
+      _unresolvedItems.addAll(existingUnresolved.whereType<Map>().map((e) => Map<String, dynamic>.from(e)));
     }
   }
 
