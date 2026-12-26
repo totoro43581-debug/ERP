@@ -57,7 +57,8 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
                                 minimumSize: const Size(60, 28),
                                 padding: const EdgeInsets.symmetric(horizontal: 12),
                               ),
-                              onPressed: () {
+                              onPressed: () async {
+                                if (_scheduleBusy) return;
                                 Navigator.pop(ctx);
                                 _updateView(() {
                                   _scheduleList[index] = {
@@ -66,8 +67,9 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
                                     'name': v['name'] ?? '',
                                     'phone': v['phone'] ?? '',
                                   };
-                                  _saveAssignments();
+                                  
                                 });
+                                if (!await _saveAssignments() || !mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(content: Text('$category 공정 담당 업체가 [${v['vendorName']}]로 변경되었습니다.')),
                                 );
@@ -84,12 +86,14 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
         actions: [
           TextButton(
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            onPressed: () {
+            onPressed: () async {
+              if (_scheduleBusy) return;
               Navigator.pop(ctx);
               _updateView(() {
                 _scheduleList.removeAt(index);
-                _saveAssignments();
+                
               });
+              if (!await _saveAssignments() || !mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('일정이 삭제되었습니다.')),
               );
@@ -146,7 +150,8 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
                         runSpacing: 8,
                         children: allCategories.map((cat) {
                           return InkWell(
-                            onTap: () {
+                            onTap: () async {
+                              if (_scheduleBusy) return;
                               Navigator.pop(ctx);
                               _updateView(() {
                                 final startStr = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
@@ -158,8 +163,9 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
                                   'startDate': startStr,
                                   'endDate': startStr,
                                 });
-                                _saveAssignments();
+                                
                               });
+                              if (!await _saveAssignments() || !mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text('${day.month}월 ${day.day}일 $cat 공정이 등록되었습니다.')),
                               );
