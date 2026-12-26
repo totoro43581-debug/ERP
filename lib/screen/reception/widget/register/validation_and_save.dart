@@ -188,6 +188,43 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
       if (_isEdit) 'consultRounds': _rounds.map((r) => r.toMap()).toList(),
     };
 
+    if (widget.contractOnly || ['계약', '시공중', '완료'].contains(_statusLabel)) {
+      final errors = <String>[];
+      const stages = {'Deposit':'계약금','Start':'시작금','Mid1':'중도금1차','Mid2':'중도금2차','Final':'막대금'};
+      for (final entry in {...stages, 'Total':'최초 결제금액'}.entries) {
+        final prefix = 'pay${entry.key}';
+        if (map['${prefix}Supply'] + map['${prefix}Vat'] != map['${prefix}Sum']) {
+          errors.add('${entry.value}: 공급가액과 부가세의 합이 합계와 일치하지 않습니다.');
+        }
+      }
+      for (final suffix in ['Supply','Vat','Sum']) {
+        final total = stages.keys.fold<int>(0, (sum, stage) => sum + (map['pay$stage$suffix'] as int));
+        if (total != map['payTotal$suffix']) {
+          errors.add('최초 결제금액과 분할 납부금액의 합계가 일치하지 않습니다.');
+          break;
+        }
+      }
+      if (_isEdit) {
+        for (final entry in stages.entries) {
+          final prefix = 'pay${entry.key}';
+          if (_original['${prefix}Checked'] == true && map['${prefix}Checked'] == true) {
+            for (final suffix in ['Supply','Vat','Sum']) {
+              final old = num.tryParse((_original['$prefix$suffix'] ?? 0).toString().replaceAll(',', ''));
+              if (old != map['$prefix$suffix']) {
+                errors.add('${entry.value}: 입금 확인된 금액은 확인 해제 후 수정하세요.');
+                break;
+              }
+            }
+          }
+        }
+      }
+      if (errors.isNotEmpty) {
+        _updateView(() => _saving = false);
+        _showError(errors.join('\n'));
+        return;
+      }
+    }
+
     try {
       if (_isEdit) {
         if (widget.contractOnly) {
