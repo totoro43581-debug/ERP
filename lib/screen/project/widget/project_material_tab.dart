@@ -13,14 +13,51 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
   String category = categories.first;
   final rows = <Map<String,String>>[];
 
+  final rooms = <String>['현관','거실·주방','안방','방1','방2','방3','거실 욕실','안방 욕실','베란다'];
+  bool get structured => category == '도배지' || category == '바닥재';
+  Future<void> addRoom() async {
+    String name = '';
+    final result = await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('공간 추가'),content:TextField(autofocus:true,maxLength:30,onChanged:(v)=>name=v.trim()),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),
+      FilledButton(onPressed:()=>Navigator.pop(ctx,name),child:const Text('추가'))]));
+    if(!mounted || result==null || result.isEmpty) return;
+    if(rooms.contains(result)){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('이미 등록된 공간입니다.')));return;}
+    setState(()=>rooms.add(result));
+  }
+  Future<void> assign(Map<String,String> product, [Map<String,String>? old]) async {
+    final parts = category=='도배지'?['벽','천장']:['바닥'];
+    final selected = <String>{if(old!=null) old['공간']!};
+    final surfaces = <String>{old?['부위']??parts.first};
+    final result = await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+      title:Text('${product['품목']} 적용 공간',style:const TextStyle(fontSize:16)),
+      content:SizedBox(width:420,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+        TextButton(onPressed:()=>refresh((){if(selected.length==rooms.length){selected.clear();}else{selected.addAll(rooms);}}),child:const Text('전체 선택 / 해제')),
+        Wrap(children:[for(final room in rooms) SizedBox(width:190,child:CheckboxListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text(room),value:selected.contains(room),onChanged:(v)=>refresh((){if(v==true){selected.add(room);}else{selected.remove(room);}})))]),
+        const Divider(),
+        Wrap(children:[for(final part in parts) SizedBox(width:130,child:CheckboxListTile(dense:true,title:Text(part),value:surfaces.contains(part),onChanged:(v)=>refresh((){if(v==true){surfaces.add(part);}else{surfaces.remove(part);}})))]),
+        const Text('이미 선정된 공간·부위는 확인 후 교체합니다.',style:TextStyle(fontSize:12)),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),FilledButton(onPressed:selected.isEmpty||surfaces.isEmpty?null:()=>Navigator.pop(ctx,true),child:const Text('적용'))]))));
+    if(!mounted || result!=true)return;
+    final conflicts=rows.where((r)=>r!=old&&r['category']==category&&selected.contains(r['공간'])&&surfaces.contains(r['부위'])).toList();
+    if(conflicts.isNotEmpty){
+      final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('기존 제품 교체'),content:Text('${conflicts.length}개 기존 선정 항목을 교체하시겠습니까?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('교체'))]));
+      if(!mounted||ok!=true)return;
+    }
+    setState((){rows.removeWhere((r)=>r==old||conflicts.contains(r));for(final room in selected){for(final part in surfaces){rows.add({...product,'공간':room,'부위':part,'적용 위치':'$room · $part'});}}});
+  }
+
   Future<void> edit([Map<String,String>? old]) async {
     if (old == null) {
       final product = await pickMaterial(context, category);
       if (!mounted || product == null) return;
+      if(structured){await assign(product);return;}
       setState(() => rows.add(product));
       return;
     }
-    final fields = ['적용 위치','시공 특이사항'];
+    final fields = structured ? ['시공 특이사항'] : ['적용 위치','시공 특이사항'];
     final values = {...old};
     final form = GlobalKey<FormState>();
     final result = await showDialog<Map<String,String>>(
@@ -62,6 +99,9 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
         const SizedBox(height:8),
         const Text('임시 작성 화면 · 서버 저장 전 단계입니다. 탭 이동 시 입력 내용이 사라질 수 있습니다.',style:TextStyle(fontSize:13,color:Colors.brown)),
         const SizedBox(height:12),
+        Row(children:[const Expanded(child:Text('공간 구성',style:TextStyle(fontWeight:FontWeight.bold))),TextButton(onPressed:addRoom,child:const Text('+ 공간 추가'))]),
+        Wrap(spacing:6,runSpacing:4,children:[for(final room in rooms) InputChip(label:Text(room),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),onDeleted:rows.any((r)=>r['공간']==room)?null:()=>setState(()=>rooms.remove(room)))]),
+        const SizedBox(height:12),
         Wrap(spacing:6,runSpacing:6,children:[for(final c in categories) OutlinedButton(
           style:OutlinedButton.styleFrom(backgroundColor:c==category?const Color(0xffEAF0EE):Colors.white,foregroundColor:teal,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6))),
           onPressed:()=>setState(()=>category=c),child:Text(c))]),
@@ -78,6 +118,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
               Text(r['품목']??'',style:const TextStyle(fontWeight:FontWeight.bold)),
               for(final f in ['제조사','제품명 / 모델번호','규격','적용 위치','시공 특이사항']) if((r[f]??'').isNotEmpty) Text('$f: ${r[f]}',style:const TextStyle(fontSize:13)),
               Row(mainAxisAlignment:MainAxisAlignment.end,children:[
+                if(structured) TextButton(onPressed:()=>assign(r,r),child:const Text('공간 변경')),
                 TextButton(onPressed:()=>edit(r),child:const Text('수정')),
                 TextButton(onPressed:()=>setState(()=>rows.remove(r)),child:const Text('제외')),
               ]),
