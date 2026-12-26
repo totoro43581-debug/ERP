@@ -15,6 +15,7 @@ class _ConstructionNotice extends StatefulWidget {
 }
 
 class _ConstructionNoticeState extends State<_ConstructionNotice> {
+  DateTimeRange? _range;
   final _unit = TextEditingController();
   final _period = TextEditingController();
   final _work = TextEditingController();
@@ -35,9 +36,35 @@ class _ConstructionNoticeState extends State<_ConstructionNotice> {
       if (name.isNotEmpty) works.add(name);
     }
     dates.sort();
-    if (dates.isNotEmpty) _period.text = '${dates.first} ~ ${dates.last}';
+    if (dates.isNotEmpty) {
+      _range = DateTimeRange(start: DateUtils.dateOnly(DateTime.parse(dates.first)), end: DateUtils.dateOnly(DateTime.parse(dates.last)));
+      _period.text = _rangeLabel(_range!);
+    }
     _work.text = works.join(', ');
     for (var i=0;i<3;i++) { _addRow(); }
+  }
+  String _shortDate(DateTime d) => '${d.month}/${d.day}';
+  String _rangeLabel(DateTimeRange r) => '${r.start.year}. ${_shortDate(r.start)} ~ ${r.end.year}. ${_shortDate(r.end)}';
+  Future<void> _pickPeriod() async {
+    final result = await showDateRangePicker(context: context, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDateRange: _range);
+    if (!mounted || result == null) return;
+    setState(() { _range = result; _period.text = _rangeLabel(result); });
+  }
+  Future<void> _pickNoiseDate(TextEditingController c) async {
+    final result = await showDatePicker(context: context, initialDate: _range?.start ?? DateTime.now(), firstDate: DateTime(1900), lastDate: DateTime(2200));
+    if (!mounted || result == null || !_rows.any((r)=>r.contains(c))) return;
+    final value = _shortDate(result);
+    final dates = c.text.split(', ').where((s)=>s.isNotEmpty).toList();
+    if (!dates.contains(value)) dates.add(value);
+    setState(()=>c.text=dates.join(', '));
+  }
+  void _formatPhone(String value) {
+    var d = value.replaceAll(RegExp(r'[^0-9]'), '');
+    if (d.length > 11) d = d.substring(0,11);
+    final first = d.startsWith('02') ? 2 : 3;
+    final middle = d.length == 10 && first == 3 ? 3 : 4;
+    final text = d.length <= first ? d : d.length <= first+middle ? '${d.substring(0,first)}-${d.substring(first)}' : '${d.substring(0,first)}-${d.substring(first,first+middle)}-${d.substring(first+middle)}';
+    if (text != value) _phone.value = TextEditingValue(text:text,selection:TextSelection.collapsed(offset:text.length));
   }
   void _addRow() {
     _rows.add([TextEditingController(),TextEditingController()]);
@@ -62,7 +89,7 @@ class _ConstructionNoticeState extends State<_ConstructionNotice> {
     html.window.open(url,'_blank');
     Future<void>.delayed(const Duration(minutes:1),()=>html.Url.revokeObjectUrl(url));
   }
-  Widget _field(String label,TextEditingController c) => Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[SizedBox(width:82,child:Text(label,style:const TextStyle(fontWeight:FontWeight.bold))),Expanded(child:TextField(controller:c,decoration:const InputDecoration(isDense:true,border:OutlineInputBorder()),maxLines:label=='공사내용'?3:1))]));
+  Widget _field(String label,TextEditingController c) => Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[SizedBox(width:82,child:Text(label,style:const TextStyle(fontWeight:FontWeight.bold))),Expanded(child:TextField(controller:c,readOnly:label=='공사일정',onTap:label=='공사일정'?_pickPeriod:null,onChanged:label=='연락처'?_formatPhone:null,keyboardType:label=='연락처'?TextInputType.phone:null,decoration:InputDecoration(isDense:true,border:const OutlineInputBorder(),suffixIcon:label=='공사일정'?const Icon(Icons.calendar_today,size:18):null),maxLines:label=='공사내용'?3:1))]));
   @override
   Widget build(BuildContext context) => AlertDialog(
     shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
@@ -76,7 +103,7 @@ class _ConstructionNoticeState extends State<_ConstructionNotice> {
       _field('공사세대',_unit),_field('공사일정',_period),
       const Text('소음공사',style:TextStyle(fontWeight:FontWeight.bold)),
       for(var i=0;i<_rows.length;i++) Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[
-        Expanded(child:TextField(controller:_rows[i][0],decoration:const InputDecoration(hintText:'날짜',isDense:true,border:OutlineInputBorder()))),
+        Expanded(child:TextField(controller:_rows[i][0],readOnly:true,onTap:()=>_pickNoiseDate(_rows[i][0]),decoration:InputDecoration(hintText:'날짜 선택',isDense:true,border:const OutlineInputBorder(),suffixIcon:IconButton(tooltip:'날짜 초기화',onPressed:()=>setState(()=>_rows[i][0].clear()),icon:const Icon(Icons.clear,size:16))))),
         const SizedBox(width:6),
         DropdownButton<String>(value:_levels[i],items:['매우강','강','중','약'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>_levels[i]=v!)),
         const SizedBox(width:6),
