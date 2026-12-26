@@ -3,10 +3,15 @@ part of '../project_consultation_tab.dart';
 extension _RecordActions on _ProjectConsultationTabContentState {
   Future<bool> _saveRecords(VoidCallback change) async {
     if (_saving || !mounted) return false;
+    if (_actorUid == null || _actorName == null || Supabase.instance.client.auth.currentUser?.id != _actorUid) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('로그인 직원 정보를 확인한 후 다시 시도하세요.')));
+      return false;
+    }
     final oldRecords = _records.map((r) => Map<String,dynamic>.from(r)).toList();
     final oldItems = _unresolvedItems.map((r) => Map<String,dynamic>.from(r)).toList();
-    _updateView(() { _saving = true; change(); });
+    _updateView(() { _saving = true; });
     try {
+      change();
       final docId = widget.projectData['id'] ?? widget.projectData['docId'];
       if (docId == null) throw StateError('Missing project ID');
       final records = _records.map((r) => Map<String,dynamic>.from(r)).toList();
@@ -43,7 +48,7 @@ extension _RecordActions on _ProjectConsultationTabContentState {
         reader.readAsDataUrl(file);
         reader.onLoadEnd.listen((e) {
           final imageUrl = reader.result as String?;
-          if (imageUrl != null && mounted) {
+          if (imageUrl != null && mounted && !_saving) {
             _updateView(() {
               _attachedImageUrl = imageUrl;
             });
@@ -63,7 +68,7 @@ extension _RecordActions on _ProjectConsultationTabContentState {
       firstDate: DateTime(2020, 1, 1),
       lastDate: DateTime(2035, 12, 31),
     );
-    if (picked != null) {
+    if (picked != null && mounted && !_saving) {
       _updateView(() => _selectedDate = picked);
     }
   }
@@ -137,7 +142,8 @@ extension _RecordActions on _ProjectConsultationTabContentState {
         'type': _type,
         'date': dateStr,
         'createdAt': nowIso,
-        'author': widget.projectData['siteMainName'] ?? '담당자',
+        'author': _actorName,
+        'authorUid': _actorUid,
         'imageUrl': _attachedImageUrl,
         if (isUnresolved) 'status': 'active',
       };
