@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 
 class ExpenseAccountingStyle {
   static Color background(Map<String,dynamic> row) {
-    if(row['paid']==true) return const Color(0xFFFFE8A3);
+    if(row['paid']==true) return const Color(0xFFF4CA59);
     switch(row['accounting_color']){
-      case 'black': return const Color(0xFFE1E4E3);
-      case 'gray': return const Color(0xFFF0F0F0);
-      case 'blue': return const Color(0xFFE2EDF9);
-      case 'yellow': return const Color(0xFFFFF5D4);
+      case 'black': return const Color(0xFFAEB5B4);
+      case 'gray': return const Color(0xFFD5D8DA);
+      case 'blue': return const Color(0xFFA9C9EF);
+      case 'yellow': return const Color(0xFFFFE38A);
       default: return Colors.white;
     }
   }
