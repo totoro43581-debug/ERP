@@ -121,7 +121,7 @@ extension _ConsultationInput on _ProjectConsultationTabContentState {
                           borderRadius: BorderRadius.circular(6),
                           color: Colors.grey[50],
                         ),
-                        child: Text(widget.projectData['siteMainName'] ?? '담당자 지정', style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w600)),
+                        child: Text(_actorName ?? '작성자 확인 중', style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w600)),
                       ),
                       OutlinedButton.icon(
                         onPressed: _saving ? null : _pickAndUploadImage,
@@ -144,7 +144,7 @@ extension _ConsultationInput on _ProjectConsultationTabContentState {
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         ),
-                        onPressed: _saving ? null : () => _addRecord(isUnresolved: true),
+                        onPressed: _saving || _actorUid == null ? null : () => _addRecord(isUnresolved: true),
                         child: const Text('협의사항', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                       const SizedBox(width: 8),
