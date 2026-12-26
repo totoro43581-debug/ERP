@@ -8,11 +8,11 @@ extension _ScheduleStorage on _ProjectScheduleTabContentState {
         final doc = await ErpStore.instance.collection('receptions').doc(docId.toString()).get();
         if (doc.exists && doc.data()?['scheduleList'] is List) {
           final list = doc.data()?['scheduleList'] as List;
-          if (list.isNotEmpty) {
+          {
             if (!mounted) return;
             _updateView(() {
               _scheduleList.clear();
-              _scheduleList.addAll(list.map((e) => Map<String, dynamic>.from(e)));
+              _scheduleList.addAll(list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)));
               widget.projectData['scheduleList'] = _scheduleList;
               _ProjectScheduleTabContentState._localScheduleCache[docId.toString()] = List.from(_scheduleList.map((e) => Map<String, dynamic>.from(e)));
             });
@@ -52,27 +52,16 @@ extension _ScheduleStorage on _ProjectScheduleTabContentState {
 
       try {
         final docRef = ErpStore.instance.collection('receptions').doc(docId.toString());
-        final currentDoc = await docRef.get();
-        final Map<String, dynamic> currentData = currentDoc.exists && currentDoc.data() != null
-            ? Map<String, dynamic>.from(currentDoc.data()!)
-            : {};
-
-        final Map<String, dynamic> fullData = {
-          ...currentData,
-          ...widget.projectData.map((k, v) => MapEntry(k.toString(), v)),
+        await docRef.update(_sanitizeForJson({
           'scheduleList': _scheduleList,
           'updatedAt': ErpStore.serverTime,
-        };
-
-        final sanitized = _sanitizeForJson(fullData);
-        await docRef.update(sanitized);
+        }));
       } catch (e) {
-        try {
-          final docRef = ErpStore.instance.collection('receptions').doc(docId.toString());
-          await docRef.update({
-            'scheduleList': _scheduleList,
-          });
-        } catch (_) {}
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('일정 저장 실패. 서버 연결을 확인한 후 다시 시도하세요.')),
+          );
+        }
       }
     }
   }
