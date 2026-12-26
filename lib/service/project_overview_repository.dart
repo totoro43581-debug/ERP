@@ -80,7 +80,9 @@ class ProjectOverviewRepository {
     if (patch['payTotalSupply'] + patch['payTotalVat'] != patch['payTotalSum']) {
       throw StateError('기존 결제계획 합계가 일치하지 않습니다. 계약 상세를 확인하세요.');
     }
-    await doc.update(patch);
+    await ErpStore.instance.commit([
+      {...doc.action('update', patch), 'expectedPayload': current},
+    ]);
   }
 
   static const paymentLabels = {
