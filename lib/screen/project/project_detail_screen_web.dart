@@ -30,7 +30,23 @@ class ProjectDetailScreenWeb extends StatefulWidget {
 
 class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
   int _contractFormVersion = 0;
-  int _selectedTab = 0; // 0: 일정, 1: 상담, 2: 고객 페이지, 3: 견적·계약, ...
+  final _selectedTab = ValueNotifier<int>(0);
+  MaterialDraft _materialDraft = MaterialDraft();
+
+  @override
+  void didUpdateWidget(covariant ProjectDetailScreenWeb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((oldWidget.projectData['id'] ?? oldWidget.projectData['docId']) !=
+        (widget.projectData['id'] ?? widget.projectData['docId'])) {
+      _materialDraft = MaterialDraft();
+    }
+  }
+
+  @override
+  void dispose() {
+    _selectedTab.dispose();
+    super.dispose();
+  }
 
   final List<String> _tabs = const [
     '일정',
@@ -181,11 +197,14 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 상단 탭 네비게이션 바
-          ProjectTabBar(
-            tabs: _tabs,
-            selectedIndex: _selectedTab,
-            onTabSelected: (i) => setState(() => _selectedTab = i),
-            onBack: widget.onBack,
+          ValueListenableBuilder<int>(
+            valueListenable: _selectedTab,
+            builder: (context, index, _) => ProjectTabBar(
+              tabs: _tabs,
+              selectedIndex: index,
+              onTabSelected: (i) => _selectedTab.value = i,
+              onBack: widget.onBack,
+            ),
           ),
 
           // 메인 콘텐츠 영역 (스크롤 가능)
@@ -218,7 +237,10 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
                   const SizedBox(height: 16),
 
                   // 5. 탭 선택에 따른 하부 콘텐츠 영역
-                  _buildTabContent(),
+                  ValueListenableBuilder<int>(
+                    valueListenable: _selectedTab,
+                    builder: (context, index, _) => _buildTabContent(index),
+                  ),
                 ],
               ),
             ),
@@ -228,8 +250,8 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
     );
   }
 
-  Widget _buildTabContent() {
-    switch (_selectedTab) {
+  Widget _buildTabContent(int index) {
+    switch (index) {
       case 0:
         return ProjectScheduleTabContent(projectData: widget.projectData);
       case 1:
@@ -250,7 +272,7 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
           onOpenEstimateEdit: widget.onOpenEstimateEdit,
         );
       case 5:
-        return ProjectMaterialTab(key: ValueKey(_s(widget.projectData['id'] ?? widget.projectData['docId'])));
+        return ProjectMaterialTab(key: ValueKey(_s(widget.projectData['id'] ?? widget.projectData['docId'])), draft: _materialDraft);
       case 8:
         return ProjectExpenseTabContent(projectId: _s(widget.projectData['id'] ?? widget.projectData['docId']));
       default:
@@ -262,7 +284,7 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: const Color(0xffDDE5E3)),
           ),
-          child: Text('${_tabs[_selectedTab]} 화면 준비 중입니다.',
+          child: Text('${_tabs[index]} 화면 준비 중입니다.',
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.grey)),
         );
     }
