@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
 import 'material_product_picker.dart';
 
+class MaterialDraft {
+  String category = '중문';
+  final rows = <Map<String,String>>[];
+  final rooms = <String>['현관','거실·주방','안방','방1','방2','방3','거실 욕실','안방 욕실','베란다'];
+}
+
 class ProjectMaterialTab extends StatefulWidget {
-  const ProjectMaterialTab({super.key});
+  final MaterialDraft draft;
+  const ProjectMaterialTab({super.key, required this.draft});
   @override
   State<ProjectMaterialTab> createState() => _ProjectMaterialTabState();
 }
@@ -10,10 +17,10 @@ class ProjectMaterialTab extends StatefulWidget {
 class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
   static const categories = ['중문','바닥재','도배지','필름','가구','주방','타일','거실 욕실','안방 욕실','기타','조명'];
   static const teal = Color(0xff285B51);
-  String category = categories.first;
-  final rows = <Map<String,String>>[];
-
-  final rooms = <String>['현관','거실·주방','안방','방1','방2','방3','거실 욕실','안방 욕실','베란다'];
+  String get category => widget.draft.category;
+  set category(String value) => widget.draft.category = value;
+  List<Map<String,String>> get rows => widget.draft.rows;
+  List<String> get rooms => widget.draft.rooms;
   bool get structured => category == '도배지' || category == '바닥재';
   Future<void> addRoom() async {
     String name = '';
@@ -97,14 +104,14 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
           FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add,size:16),label:const Text('제품 검색 / 추가'),style:FilledButton.styleFrom(backgroundColor:teal)),
         ]),
         const SizedBox(height:8),
-        const Text('임시 작성 화면 · 서버 저장 전 단계입니다. 탭 이동 시 입력 내용이 사라질 수 있습니다.',style:TextStyle(fontSize:13,color:Colors.brown)),
+        const Text('임시 작성 화면 · 서버 저장 전 단계입니다. 프로젝트 상세 화면을 나가면 입력 내용이 사라질 수 있습니다.',style:TextStyle(fontSize:13,color:Colors.brown)),
         const SizedBox(height:12),
         Row(children:[const Expanded(child:Text('공간 구성',style:TextStyle(fontWeight:FontWeight.bold))),TextButton(onPressed:addRoom,child:const Text('+ 공간 추가'))]),
         Wrap(spacing:6,runSpacing:4,children:[for(final room in rooms) InputChip(label:Text(room),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),onDeleted:rows.any((r)=>r['공간']==room)?null:()=>setState(()=>rooms.remove(room)))]),
         const SizedBox(height:12),
         Wrap(spacing:6,runSpacing:6,children:[for(final c in categories) OutlinedButton(
           style:OutlinedButton.styleFrom(backgroundColor:c==category?const Color(0xffEAF0EE):Colors.white,foregroundColor:teal,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6))),
-          onPressed:()=>setState(()=>category=c),child:Text(c))]),
+          onPressed:()=>{if(category!=c) setState(()=>category=c)},child:Text(c))]),
         const Divider(height:24),
         Text('$category · ${visible.length}개',style:const TextStyle(fontWeight:FontWeight.bold)),
         if(visible.isEmpty) const Padding(padding:EdgeInsets.all(32),child:Center(child:Text('등록된 자재가 없습니다. 자재 추가를 눌러 작성하세요.'))),
