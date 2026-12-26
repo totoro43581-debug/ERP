@@ -2,6 +2,7 @@ part of '../project_schedule_tab.dart';
 
 extension _AssignmentDialogs on _ProjectScheduleTabContentState {
   Future<void> _showVendorAssignmentDialog(Map<String, dynamic> item, int index) async {
+    if (_isEditingSchedule || _scheduleBusy) return;
     List<Map<String, dynamic>> allVendors = [];
     try {
       final qs = await ErpStore.instance.collection('receptions').get();
@@ -28,7 +29,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
         ),
         content: SizedBox(
           width: 440,
-          height: 340,
+          height: (matchedVendors.length * 64.0 + 76).clamp(140.0, 340.0).toDouble(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -84,22 +85,6 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
           ),
         ),
         actions: [
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            onPressed: () async {
-              if (_scheduleBusy) return;
-              Navigator.pop(ctx);
-              _updateView(() {
-                _scheduleList.removeAt(index);
-                
-              });
-              if (!await _saveAssignments() || !mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('일정이 삭제되었습니다.')),
-              );
-            },
-            child: const Text('일정 삭제'),
-          ),
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: Colors.grey))),
         ],
       ),
