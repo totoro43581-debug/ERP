@@ -124,7 +124,7 @@ extension _WeekRow on _ProjectScheduleTabContentState {
                         Expanded(
                           flex: c2 - c1 + 1,
                           child: InkWell(
-                            onTap: _scheduleBusy ? null : () => _showVendorAssignmentDialog(item, index),
+                            onTap: _scheduleBusy || _isEditingSchedule ? null : () => _showVendorAssignmentDialog(item, index),
                             child: Container(
                               height: 26,
                               alignment: Alignment.center,
@@ -162,8 +162,10 @@ extension _WeekRow on _ProjectScheduleTabContentState {
                                               if (e.isAfter(s)) {
                                                 final prevEnd = e.subtract(const Duration(days: 1));
                                                 item['endDate'] = '${prevEnd.year}-${prevEnd.month.toString().padLeft(2, '0')}-${prevEnd.day.toString().padLeft(2, '0')}';
-                                                _saveAssignments();
+                                              } else {
+                                                _scheduleList.remove(item);
                                               }
+                                              _saveAssignments();
                                             });
                                           },
                                           child: Icon(Icons.remove_circle_outline, size: 14, color: barColor),
