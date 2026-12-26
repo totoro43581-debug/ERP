@@ -114,10 +114,22 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
       '돔천정', '보일러', '도어락', '자동문', '관리사무소', '기타', '직원', '큐비클', '누수'
     ];
 
-    if (!mounted) return;
+    final groups = <String, List<String>>{
+      '전체': allCategories,
+      '기초': ['철거', '보양', '목공', '방통', '설비', '전기', '경량', '가스', '누수'],
+      '마감': ['도배', '바닥시공', '타일시공', '도장', '필름', '줄눈', '실리콘', '전체청소'],
+      '자재': ['목자재', '도배지', '바닥재', '타일자재', '전기자재', '도기', '철물', '유리'],
+      '설치': ['중문', '문/문틀', '문시공', '가구', '시스템에어컨', '샷시', '샷시시공', '도어락', '자동문', '보일러', '파티션', '돔천정', '큐비클', '잡철'],
+    };
+    groups['기타'] = allCategories.where((c) => !groups.entries.where((e) => e.key != '전체').any((e) => e.value.contains(c))).toList();
+    var selectedGroup = '전체';
+    var query = '';
+    if (!mounted || _scheduleBusy) return;
     await showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(builder: (context, refresh) {
+        final visible = (query.trim().isEmpty ? groups[selectedGroup]! : allCategories).where((c) => c.toLowerCase().contains(query.trim().toLowerCase())).toList();
+        return AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         title: Row(
           children: [
@@ -128,12 +140,35 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
         ),
         content: SizedBox(
           width: 520,
-          height: 400,
+          height: 300,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('배정할 공정(카테고리)을 선택하세요', style: TextStyle(fontSize: 13, color: Colors.black54, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 12),
+              TextField(
+                autofocus: true,
+                onChanged: (value) => refresh(() => query = value),
+                decoration: const InputDecoration(
+                  hintText: '공정명 검색',
+                  prefixIcon: Icon(Icons.search, size: 18),
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: groups.keys.map((group) => TextButton(
+                  onPressed: () => refresh(() => selectedGroup = group),
+                  style: TextButton.styleFrom(
+                    foregroundColor: selectedGroup == group ? const Color(0xFF285B51) : Colors.black54,
+                    backgroundColor: selectedGroup == group ? const Color(0xFFEAF0EE) : Colors.transparent,
+                  ),
+                  child: Text(group),
+                )).toList()),
+              ),
+              const SizedBox(height: 8),
+              Text('${visible.length}개 공정', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+              const SizedBox(height: 6),
               Expanded(
                 child: Container(
                   padding: const EdgeInsets.all(16),
@@ -142,13 +177,13 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: const Color(0xFFDDE5E3)),
                   ),
-                  child: Scrollbar(
-                    thumbVisibility: true,
+                  child: visible.isEmpty ? const Center(child: Text('검색 결과가 없습니다.')) : Scrollbar(
+                    thumbVisibility: false,
                     child: SingleChildScrollView(
                       child: Wrap(
                         spacing: 8,
                         runSpacing: 8,
-                        children: allCategories.map((cat) {
+                        children: visible.map((cat) {
                           return InkWell(
                             onTap: () async {
                               if (_scheduleBusy) return;
@@ -203,7 +238,8 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
             child: const Text('닫기', style: TextStyle(color: Colors.grey)),
           ),
         ],
-      ),
+      );
+      }),
     );
   }
 }
