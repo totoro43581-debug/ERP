@@ -25,6 +25,13 @@ class _ConstructionNoticeState extends State<_ConstructionNotice> {
   @override
   void initState() {
     super.initState();
+    final detail = widget.project['address2']?.toString().trim() ?? '';
+    final dong = RegExp(r'([0-9A-Za-z]+)\s*동').firstMatch(detail);
+    final ho = RegExp(r'([0-9A-Za-z]+)\s*호').firstMatch(detail);
+    _unit.text = [
+      if (dong != null) '${dong.group(1)}동',
+      if (ho != null) '${ho.group(1)}호',
+    ].join(' ');
     final dates = <String>[];
     final works = <String>{};
     for (final row in widget.schedule) {
