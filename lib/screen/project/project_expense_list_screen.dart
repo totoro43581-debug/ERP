@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'widget/expense_accounting_style.dart';
 import 'package:intl/intl.dart';
@@ -9,29 +10,28 @@ class ProjectExpenseListScreen extends StatefulWidget {
   State<ProjectExpenseListScreen> createState() => _ProjectExpenseListScreenState();
 }
 class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
-  late Future<List<Map<String,dynamic>>> _data = ProjectExpenseRepository().load();
+  late Future<Map<String,dynamic>> _data = _query();
+  String _search='',_dateKey='expense_date',_sort='expense_date';
+  bool _ascending=false;
+  Timer? _debounce;
+  Future<Map<String,dynamic>> _query()=>ProjectExpenseRepository().page(filter:_filter,search:_search,dateKey:_dateKey,from:_period?.start,to:_period?.end,sort:_sort,ascending:_ascending,page:_page,size:_size);
+  void _reload({bool reset=false}){
+    if(reset)_page=0;
+    _selected.clear();
+    _data=_query();
+  }
+  @override
+  void dispose(){_debounce?.cancel();super.dispose();}
   bool _changing = false;
   String _filter='결제내역';
   int _page=0,_size=25;
   DateTimeRange? _period;
   final Set<String> _selected={};
   static const _filters=['결제내역','결제지급','일용직','결제완료','전체','누락'];
-  bool _matches(Map<String,dynamic> r){
-    final paid=r['paid']==true;
-    final color=r['accounting_color'];
-    switch(_filter){
-      case '전체':return true;
-      case '누락':return false;
-      case '결제지급':return !paid&&color=='gray';
-      case '일용직':return !paid&&color=='blue';
-      case '결제완료':return paid;
-      default:return !paid&&color!='gray'&&color!='blue';
-    }
-  }
-  void _selectFilter(String value)=>setState((){_filter=value;_page=0;_selected.clear();});
+  void _selectFilter(String value)=>setState((){_filter=value;_reload(reset:true);});
   Future<void> _pickPeriod() async {
     final value=await showDateRangePicker(context:context,firstDate:DateTime(2000),lastDate:DateTime(2100),initialDateRange:_period);
-    if(value!=null&&mounted)setState((){_period=value;_page=0;_selected.clear();});
+    if(value!=null&&mounted)setState((){_period=value;_reload(reset:true);});
   }
   Widget _filterButton(String value)=>Padding(padding:const EdgeInsets.only(right:4),child:InkWell(
     borderRadius:BorderRadius.circular(6),onTap:value=='누락'?null:()=>_selectFilter(value),
@@ -47,7 +47,7 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
     } catch (_) {
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('회계 저장 실패 · 권한 또는 다른 직원의 변경 여부를 확인하세요.')));
     } finally {
-      if(mounted) setState(() { _changing=false; _data=ProjectExpenseRepository().load(); });
+      if(mounted) setState(() { _changing=false; _reload(); });
     }
   }
   Widget _amount(Map<String,dynamic> row) => Column(mainAxisAlignment:MainAxisAlignment.center,children:[
@@ -77,7 +77,7 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
     crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         const Expanded(child: Text('결제내역', style: TextStyle(fontSize: 20,fontWeight: FontWeight.w600))),
-        IconButton(tooltip:'새로고침',onPressed:()=>setState(()=>_data=ProjectExpenseRepository().load()),icon:const Icon(Icons.refresh)),
+        IconButton(tooltip:'새로고침',onPressed:()=>setState(()=>_reload()),icon:const Icon(Icons.refresh)),
       ]),
       const SizedBox(height:8),
       SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
@@ -85,30 +85,40 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
       ])),
       const Divider(height:12,color:Color(0xFFDDE5E3)),
       SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
-        SizedBox(height:30,child:DropdownButton<int>(value:_size,isDense:true,underline:const SizedBox(),items:[for(final n in [25,50,100])DropdownMenuItem(value:n,child:Text('$n건',style:const TextStyle(fontSize:14)))],onChanged:(v)=>setState((){_size=v??25;_page=0;}))),
+        SizedBox(height:30,child:DropdownButton<int>(value:_size,isDense:true,underline:const SizedBox(),items:[for(final n in [25,50,100])DropdownMenuItem(value:n,child:Text('$n건',style:const TextStyle(fontSize:14)))],onChanged:(v)=>setState((){_size=v??25;_reload(reset:true);}))),
         const SizedBox(width:12),
+        DropdownButton<String>(value:_dateKey,isDense:true,items:const [
+          DropdownMenuItem(value:'expense_date',child:Text('매니저 입력일')),
+          DropdownMenuItem(value:'planned_date',child:Text('정리날짜')),
+          DropdownMenuItem(value:'registered_at',child:Text('등록일')),
+        ],onChanged:(v)=>setState((){_dateKey=v!;_reload(reset:true);})),
         TextButton.icon(onPressed:_pickPeriod,icon:const Icon(Icons.date_range_outlined,size:16),label:Text(_period==null?'전체 기간':'${DateFormat('yy/MM/dd').format(_period!.start)} ~ ${DateFormat('yy/MM/dd').format(_period!.end)}')),
-        if(_period!=null)IconButton(tooltip:'기간 초기화',onPressed:()=>setState((){_period=null;_page=0;_selected.clear();}),icon:const Icon(Icons.close,size:16)),
+        if(_period!=null)IconButton(tooltip:'기간 초기화',onPressed:()=>setState((){_period=null;_reload(reset:true);}),icon:const Icon(Icons.close,size:16)),
+        const SizedBox(width:12),
+        DropdownButton<String>(value:_sort,isDense:true,items:const [
+          DropdownMenuItem(value:'expense_date',child:Text('매니저 입력일순')),
+          DropdownMenuItem(value:'planned_date',child:Text('정리날짜순')),
+          DropdownMenuItem(value:'registered_at',child:Text('등록일순')),
+          DropdownMenuItem(value:'supply',child:Text('금액순')),
+        ],onChanged:(v)=>setState((){_sort=v!;_reload(reset:true);})),
+        IconButton(tooltip:_ascending?'오름차순':'내림차순',onPressed:()=>setState((){_ascending=!_ascending;_reload(reset:true);}),icon:Icon(_ascending?Icons.arrow_upward:Icons.arrow_downward,size:16)),
+        SizedBox(width:240,height:34,child:TextField(decoration:const InputDecoration(isDense:true,prefixIcon:Icon(Icons.search,size:18),hintText:'고객번호·프로젝트·업체·공종',border:OutlineInputBorder()),onChanged:(v){_debounce?.cancel();_debounce=Timer(const Duration(milliseconds:350),(){if(mounted)setState((){_search=v.trim();_reload(reset:true);});});})),
       ])),
       const SizedBox(height:8),
-      Expanded(child: FutureBuilder<List<Map<String,dynamic>>>(future:_data,builder:(context,snapshot){
+      Expanded(child: FutureBuilder<Map<String,dynamic>>(future:_data,builder:(context,snapshot){
         if(snapshot.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
         if(snapshot.hasError) return const Center(child:Text('결제내역 조회 실패 · DB 연결 및 권한을 확인하세요.'));
-        final filtered=(snapshot.data??[]).where((r){
-          if(!_matches(r))return false;
-          if(_period==null)return true;
-          final date=DateTime.tryParse(r['expense_date']?.toString()??'');
-          return date!=null&&!date.isBefore(_period!.start)&&!date.isAfter(_period!.end);
-        }).toList();
-        final last=filtered.isEmpty?0:(filtered.length-1)~/_size;
-        final page=_page.clamp(0,last).toInt();
-        final rows=filtered.skip(page*_size).take(_size).toList();
-        final chosen=filtered.where((r)=>_selected.contains(r['id'].toString())).toList();
+        final result=snapshot.data!;
+        final count=(result['count'] as num).toInt();
+        final last=count==0?0:(count-1)~/_size;
+        final page=(result['page'] as num).toInt();
+        final rows=(result['rows'] as List).map((r)=>Map<String,dynamic>.from(r as Map)).toList();
+        final chosen=rows.where((r)=>_selected.contains(r['id'].toString())).toList();
         return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),decoration:BoxDecoration(color:const Color(0xFFF5F8F7),borderRadius:BorderRadius.circular(6)),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
-            Text('전체 ${filtered.length}건 · 별도 ${money(_sum(filtered))}원 · 포함 ${money(_sum(filtered,included:true))}원',style:const TextStyle(fontSize:13)),
+            Text('전체 ${count}건 · 별도 ${money(result['supply'])}원 · 포함 ${money(result['included'])}원',style:const TextStyle(fontSize:13)),
             const SizedBox(width:24),
-            Text('선택 ${chosen.length}건 · 별도 ${money(_sum(chosen))}원 · 포함 ${money(_sum(chosen,included:true))}원',style:const TextStyle(fontSize:13,color:Color(0xFF285B51),fontWeight:FontWeight.w600)),
+            Text('현재 페이지 선택 ${chosen.length}건 · 별도 ${money(_sum(chosen))}원 · 포함 ${money(_sum(chosen,included:true))}원',style:const TextStyle(fontSize:13,color:Color(0xFF285B51),fontWeight:FontWeight.w600)),
           ]))),
           const SizedBox(height:8),
           Expanded(child:rows.isEmpty?const Center(child:Text('해당 결제내역이 없습니다.')):Container(decoration:BoxDecoration(border:Border.all(color:const Color(0xFFDDE5E3)),borderRadius:BorderRadius.circular(6)),clipBehavior:Clip.antiAlias,child:LayoutBuilder(builder:(context, constraints)=>SingleChildScrollView(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:ConstrainedBox(constraints:BoxConstraints(minWidth:constraints.maxWidth),child:DataTable(
@@ -132,9 +142,9 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
           ])],
         ))))))),
         Row(mainAxisAlignment:MainAxisAlignment.end,children:[
-          IconButton(onPressed:page>0?()=>setState(()=>_page=page-1):null,icon:const Icon(Icons.chevron_left,size:18)),
+          IconButton(onPressed:page>0?()=>setState((){_page=page-1;_reload();}):null,icon:const Icon(Icons.chevron_left,size:18)),
           Text('${page+1} / ${last+1}',style:const TextStyle(fontSize:13)),
-          IconButton(onPressed:page<last?()=>setState(()=>_page=page+1):null,icon:const Icon(Icons.chevron_right,size:18)),
+          IconButton(onPressed:page<last?()=>setState((){_page=page+1;_reload();}):null,icon:const Icon(Icons.chevron_right,size:18)),
         ]),
         ]);
       })),
