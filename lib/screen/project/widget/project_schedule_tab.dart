@@ -9,6 +9,7 @@ part 'schedule_tab/calendar_export.dart';
 part 'schedule_tab/assignment_dialogs.dart';
 part 'schedule_tab/calendar_layout.dart';
 part 'schedule_tab/week_row.dart';
+part 'schedule_tab/notice_editor.dart';
 
 class ProjectScheduleTabContent extends StatefulWidget {
   final Map<String, dynamic> projectData;
@@ -172,7 +173,7 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
                   const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF285B51), foregroundColor: Colors.white),
-                    onPressed: () {},
+                    onPressed: _scheduleBusy ? null : _openNoticeEditor,
                     child: const Text('안내문 인쇄'),
                   ),
                 ],
