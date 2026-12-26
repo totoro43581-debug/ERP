@@ -1,18 +1,32 @@
 part of '../project_consultation_tab.dart';
 
 extension _RecordActions on _ProjectConsultationTabContentState {
-  Future<void> _saveRecords() async {
-    widget.projectData['consultationRecords'] = _records;
-    widget.projectData['unresolvedItems'] = _unresolvedItems;
-    final docId = widget.projectData['id'] ?? widget.projectData['docId'];
-    if (docId != null) {
-      try {
-        await ErpStore.instance.collection('receptions').doc(docId.toString()).update({
-          'consultationRecords': _records,
-          'unresolvedItems': _unresolvedItems,
-          'updatedAt': ErpStore.serverTime,
-        });
-      } catch (_) {}
+  Future<bool> _saveRecords(VoidCallback change) async {
+    if (_saving || !mounted) return false;
+    final oldRecords = _records.map((r) => Map<String,dynamic>.from(r)).toList();
+    final oldItems = _unresolvedItems.map((r) => Map<String,dynamic>.from(r)).toList();
+    _updateView(() { _saving = true; change(); });
+    try {
+      final docId = widget.projectData['id'] ?? widget.projectData['docId'];
+      if (docId == null) throw StateError('Missing project ID');
+      final records = _records.map((r) => Map<String,dynamic>.from(r)).toList();
+      final items = _unresolvedItems.map((r) => Map<String,dynamic>.from(r)).toList();
+      await ErpStore.instance.collection('receptions').doc(docId.toString()).update({
+        'consultationRecords': records,
+        'unresolvedItems': items,
+        'updatedAt': ErpStore.serverTime,
+      });
+      widget.projectData['consultationRecords'] = records;
+      widget.projectData['unresolvedItems'] = items;
+      return true;
+    } catch (_) {
+      _records..clear()..addAll(oldRecords);
+      _unresolvedItems..clear()..addAll(oldItems);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('상담 저장 실패. 다시 시도하세요.')));
+      return false;
+    } finally {
+      _saving = false;
+      if (mounted) _updateView(() {});
     }
   }
 
@@ -104,7 +118,8 @@ extension _RecordActions on _ProjectConsultationTabContentState {
     );
   }
 
-  void _addRecord({bool isUnresolved = false}) {
+  Future<void> _addRecord({bool isUnresolved = false}) async {
+    if (_saving) return;
     final text = _contentController.text.trim();
     if (text.isEmpty && _attachedImageUrl == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -116,7 +131,7 @@ extension _RecordActions on _ProjectConsultationTabContentState {
     final nowIso = DateTime.now().toIso8601String();
     final dateStr = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
 
-    _updateView(() {
+    final saved = await _saveRecords(() {
       final item = {
         'content': text,
         'type': _type,
@@ -133,10 +148,9 @@ extension _RecordActions on _ProjectConsultationTabContentState {
         _records.insert(0, item);
       }
 
-      _contentController.clear();
-      _attachedImageUrl = null;
-      _saveRecords();
     });
+    if (!saved || !mounted) return;
+    _updateView(() { _contentController.clear(); _attachedImageUrl = null; });
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(isUnresolved ? '[협의사항]에 등록되었습니다.' : '통화·상담 기록이 등록되었습니다.')),
