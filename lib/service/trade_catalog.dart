@@ -52,7 +52,7 @@ class TradeCatalog {
   static String label(String code) => groups[code]?.$1 ?? code;
   static List<String> get vendorCategories => {
     for(final entry in groups.entries) if(!inactive.contains(entry.key)) ...entry.value.$2.where((name)=>!const {
-      '바닥철거','배관공사','목수','샤시','방문/문틀','주방/현관타일','베란다타일','거실욕실','안방욕실','필름작업','주방가구(현장 미팅 이후 변동될 수 있습니다)','기타시공'
+      '배관공사','목수','샤시','방문/문틀','주방/현관타일','베란다타일','거실욕실','안방욕실','필름작업','주방가구(현장 미팅 이후 변동될 수 있습니다)','기타시공'
     }.contains(name)),
   }.toList();
 }
