@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:html' as html;
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:hoho/service/erp_store.dart';
 
 part 'consultation_tab/record_actions.dart';
@@ -30,6 +31,22 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
   final List<Map<String, dynamic>> _unresolvedItems = [];
   String? _attachedImageUrl;
   bool _saving = false;
+  String? _actorUid;
+  String? _actorName;
+  Future<void> _loadActor() async {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final snap = await ErpStore.instance.collection('users').doc(uid).get();
+      final data = snap.data();
+      if (!mounted || data == null || Supabase.instance.client.auth.currentUser?.id != uid) return;
+      final name = (data['displayName'] ?? data['name'] ?? '').toString().trim();
+      if (name.isEmpty) return;
+      _updateView(() { _actorUid = uid; _actorName = name; });
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('로그인 직원 정보를 확인할 수 없습니다. 상담 탭을 다시 열어주세요.')));
+    }
+  }
 
   @override
   void dispose() {
@@ -40,6 +57,7 @@ class _ProjectConsultationTabContentState extends State<ProjectConsultationTabCo
   @override
   void initState() {
     super.initState();
+    _loadActor();
     final existingRecords = widget.projectData['consultationRecords'] ?? widget.projectData['consultations'];
     if (existingRecords is List) {
       _records.addAll(existingRecords.whereType<Map>().map((e) => Map<String, dynamic>.from(e)));
