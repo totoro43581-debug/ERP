@@ -39,7 +39,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
         Wrap(children:[for(final part in parts) SizedBox(width:130,child:CheckboxListTile(dense:true,title:Text(part),value:surfaces.contains(part),onChanged:(v)=>refresh((){if(v==true){surfaces.add(part);}else{surfaces.remove(part);}})))]),
         const Text('이미 선정된 공간·부위는 확인 후 교체합니다.',style:TextStyle(fontSize:12)),
       ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),FilledButton(onPressed:selected.isEmpty||surfaces.isEmpty?null:()=>Navigator.pop(ctx,true),child:const Text('적용'))]))));
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),FilledButton(onPressed:selected.isEmpty||surfaces.isEmpty?null:()=>Navigator.pop(ctx,true),child:const Text('적용'))])));
     if(!mounted || result!=true)return;
     final conflicts=rows.where((r)=>r!=old&&r['category']==category&&selected.contains(r['공간'])&&surfaces.contains(r['부위'])).toList();
     if(conflicts.isNotEmpty){
