@@ -127,7 +127,16 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
           dataTextStyle:const TextStyle(fontSize:13,color:Color(0xFF202826)),
           headingTextStyle: const TextStyle(color:Color(0xFF202826),fontSize:13,fontWeight:FontWeight.w600),
           dataRowMinHeight:44,dataRowMaxHeight:44,
-          columns:[for(final h in ['번호','선택','고객번호','프로젝트','시공품목','업체/일용직','정리날짜','출금','신고','금액(별도)','금액(포함)','날짜','세부사항','비고']) DataColumn(label:Text(h),columnWidth: const ['프로젝트','세부사항','비고'].contains(h)?const FlexColumnWidth():null)],
+          columns:[for(final h in ['번호','선택','고객번호','프로젝트','시공품목','업체/일용직','정리날짜','출금','신고','금액(별도)','금액(포함)','날짜','세부사항','비고']) DataColumn(label:h=='선택'?Tooltip(message:'현재 페이지 전체 선택 / 해제',child:Row(mainAxisSize:MainAxisSize.min,children:[
+            Checkbox(tristate:true,value:chosen.isEmpty?false:chosen.length==rows.length?true:null,
+              materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,
+              visualDensity:VisualDensity.compact,
+              onChanged:_changing||rows.isEmpty?null:(_)=>setState((){
+                if(chosen.length==rows.length){_selected.clear();}
+                else{_selected.addAll(rows.map((r)=>r['id'].toString()));}
+              })),
+            const Text('선택'),
+          ])):Text(h),columnWidth: const ['프로젝트','세부사항','비고'].contains(h)?const FlexColumnWidth():null)],
           rows:[for(final r in rows) DataRow(color:WidgetStatePropertyAll(ExpenseAccountingStyle.background(r)),cells:[
             DataCell(Text('${page*_size+rows.indexOf(r)+1}')),
             DataCell(Checkbox(value:_selected.contains(r['id'].toString()),onChanged:(v)=>setState((){if(v==true){_selected.add(r['id'].toString());}else{_selected.remove(r['id'].toString());}}))),
