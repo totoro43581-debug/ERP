@@ -111,13 +111,13 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
             Text('선택 ${chosen.length}건 · 별도 ${money(_sum(chosen))}원 · 포함 ${money(_sum(chosen,included:true))}원',style:const TextStyle(fontSize:13,color:Color(0xFF285B51),fontWeight:FontWeight.w600)),
           ]))),
           const SizedBox(height:8),
-          Expanded(child:rows.isEmpty?const Center(child:Text('해당 결제내역이 없습니다.')):Container(decoration:BoxDecoration(border:Border.all(color:const Color(0xFFDDE5E3)),borderRadius:BorderRadius.circular(6)),clipBehavior:Clip.antiAlias,child:SingleChildScrollView(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:DataTable(
+          Expanded(child:rows.isEmpty?const Center(child:Text('해당 결제내역이 없습니다.')):Container(decoration:BoxDecoration(border:Border.all(color:const Color(0xFFDDE5E3)),borderRadius:BorderRadius.circular(6)),clipBehavior:Clip.antiAlias,child:LayoutBuilder(builder:(context, constraints)=>SingleChildScrollView(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:ConstrainedBox(constraints:BoxConstraints(minWidth:constraints.maxWidth),child:DataTable(
           headingRowColor: const WidgetStatePropertyAll(Color(0xFFF5F8F7)),
-          headingRowHeight:34,columnSpacing:18,horizontalMargin:12,dividerThickness:0.6,
+          headingRowHeight:34,columnSpacing:12,horizontalMargin:10,dividerThickness:0.6,
           dataTextStyle:const TextStyle(fontSize:13,color:Color(0xFF202826)),
           headingTextStyle: const TextStyle(color:Color(0xFF202826),fontSize:13,fontWeight:FontWeight.w600),
           dataRowMinHeight:44,dataRowMaxHeight:44,
-          columns:[for(final h in ['번호','선택','고객번호','프로젝트','시공품목','업체/일용직','정리날짜','출금','신고','금액(별도)','금액(포함)','날짜','세부사항','비고']) DataColumn(label:Text(h))],
+          columns:[for(final h in ['번호','선택','고객번호','프로젝트','시공품목','업체/일용직','정리날짜','출금','신고','금액(별도)','금액(포함)','날짜','세부사항','비고']) DataColumn(label:Text(h),columnWidth: const ['프로젝트','세부사항','비고'].contains(h)?const FlexColumnWidth():null)],
           rows:[for(final r in rows) DataRow(color:WidgetStatePropertyAll(ExpenseAccountingStyle.background(r)),cells:[
             DataCell(Text('${page*_size+rows.indexOf(r)+1}')),
             DataCell(Checkbox(value:_selected.contains(r['id'].toString()),onChanged:(v)=>setState((){if(v==true){_selected.add(r['id'].toString());}else{_selected.remove(r['id'].toString());}}))),
@@ -130,7 +130,7 @@ class _ProjectExpenseListScreenState extends State<ProjectExpenseListScreen> {
             DataCell(Text('(매) ${r['expense_date']??''}\n(등) ${DateTime.tryParse(r['registered_at']?.toString()??'')?.toLocal().toIso8601String().split('T').first??''}',style:const TextStyle(fontSize:12))),DataCell(Text('${r['memo']??''}')),
             DataCell(Text(r['accounting_note']?.toString().isNotEmpty==true?r['accounting_note'].toString():'내용'),onTap:_changing?null:()=>_note(r)),
           ])],
-        ))))),
+        ))))))),
         Row(mainAxisAlignment:MainAxisAlignment.end,children:[
           IconButton(onPressed:page>0?()=>setState(()=>_page=page-1):null,icon:const Icon(Icons.chevron_left,size:18)),
           Text('${page+1} / ${last+1}',style:const TextStyle(fontSize:13)),
