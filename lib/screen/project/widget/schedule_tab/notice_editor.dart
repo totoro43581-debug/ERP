@@ -46,7 +46,58 @@ class _ConstructionNoticeState extends State<_ConstructionNotice> {
   String _shortDate(DateTime d) => '${d.month}/${d.day}';
   String _rangeLabel(DateTimeRange r) => '${r.start.year}. ${_shortDate(r.start)} ~ ${r.end.year}. ${_shortDate(r.end)}';
   Future<void> _pickPeriod() async {
-    final result = await showDateRangePicker(context: context, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDateRange: _range);
+    DateTime? start = _range?.start;
+    DateTime? end = _range?.end;
+    var selectingEnd = false;
+    final result = await showDialog<DateTimeRange>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (context, refresh) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          title: const Text('공사기간 선택'),
+          content: SizedBox(width: 320, child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(selectingEnd ? '종료일을 선택하세요' : '시작일을 선택하세요'),
+              const SizedBox(height: 8),
+              Text('${start == null ? "시작일" : _shortDate(start!)} ~ ${end == null ? "종료일" : _shortDate(end!)}',
+                style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF285B51))),
+              CalendarDatePicker(
+                initialDate: start ?? DateTime.now(),
+                firstDate: DateTime(1900),
+                lastDate: DateTime(2200),
+                onDateChanged: (day) => refresh(() {
+                  if (!selectingEnd || start == null) {
+                    start = day;
+                    end = null;
+                    selectingEnd = true;
+                  } else {
+                    if (day.isBefore(start!)) {
+                      end = start;
+                      start = day;
+                    } else {
+                      end = day;
+                    }
+                    selectingEnd = false;
+                  }
+                }),
+              ),
+              if (selectingEnd)
+                TextButton(onPressed: () => refresh(() {
+                  end = start;
+                  selectingEnd = false;
+                }), child: const Text('하루만 선택')),
+            ]),
+          )),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+            TextButton(
+              onPressed: start == null || end == null ? null : () => Navigator.pop(ctx, DateTimeRange(start: start!, end: end!)),
+              child: const Text('확인'),
+            ),
+          ],
+        );
+      }),
+    );
     if (!mounted || result == null) return;
     setState(() { _range = result; _period.text = _rangeLabel(result); });
   }
