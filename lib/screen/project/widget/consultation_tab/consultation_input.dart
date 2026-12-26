@@ -30,6 +30,7 @@ extension _ConsultationInput on _ProjectConsultationTabContentState {
               const SizedBox(height: 12),
               TextField(
                 controller: _contentController,
+                readOnly: _saving,
                 maxLines: 4,
                 style: const TextStyle(fontSize: 13),
                 decoration: InputDecoration(
@@ -53,7 +54,7 @@ extension _ConsultationInput on _ProjectConsultationTabContentState {
                     ),
                     const SizedBox(width: 8),
                     TextButton(
-                      onPressed: () => _updateView(() => _attachedImageUrl = null),
+                      onPressed: _saving ? null : () => _updateView(() => _attachedImageUrl = null),
                       child: const Text('사진 취소', style: TextStyle(color: Colors.red, fontSize: 12)),
                     ),
                   ],
@@ -123,7 +124,7 @@ extension _ConsultationInput on _ProjectConsultationTabContentState {
                         child: Text(widget.projectData['siteMainName'] ?? '담당자 지정', style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w600)),
                       ),
                       OutlinedButton.icon(
-                        onPressed: _pickAndUploadImage,
+                        onPressed: _saving ? null : _pickAndUploadImage,
                         icon: const Icon(Icons.image_outlined, size: 14),
                         label: const Text('사진 업로드', style: TextStyle(fontSize: 12)),
                         style: OutlinedButton.styleFrom(
@@ -143,7 +144,7 @@ extension _ConsultationInput on _ProjectConsultationTabContentState {
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         ),
-                        onPressed: () => _addRecord(isUnresolved: true),
+                        onPressed: _saving ? null : () => _addRecord(isUnresolved: true),
                         child: const Text('협의사항', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                       const SizedBox(width: 8),
