@@ -3,6 +3,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProjectExpenseRepository {
   static int includedAmount(int supply) => supply + (supply + 5) ~/ 10;
+  Future<Map<String,dynamic>> page({required String filter,required String search,required String dateKey,DateTime? from,DateTime? to,required String sort,required bool ascending,required int page,required int size}) async {
+    final result=await Supabase.instance.client.rpc('hoho_expense_page',params:{
+      'filter_key':filter,'search_key':search,'date_key':dateKey,
+      'from_day':from?.toIso8601String().split('T').first,'to_day':to?.toIso8601String().split('T').first,
+      'sort_key':sort,'ascending_order':ascending,'page_no':page,'page_size':size,
+    });
+    return Map<String,dynamic>.from(result as Map);
+  }
   Future<void> accounting(Map<String,dynamic> row,String field,dynamic value) async {
     await Supabase.instance.client.rpc('hoho_expense_accounting',params:{'expense_key':row['id'],'expected':row['accounting_revision'],'field_key':field,'new_value':value});
   }
