@@ -31,7 +31,8 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
                     'content': ctrl.text.trim(),
                     'date': dateStr,
                     'createdAt': nowIso,
-                    'author': widget.projectData['siteMainName'] ?? '담당자',
+                    'author': _actorName,
+                    'authorUid': _actorUid,
                     'status': 'active',
                   });
                 });
@@ -108,6 +109,9 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
               Navigator.pop(ctx);
               final saved = await _saveRecords(() {
                 _unresolvedItems[index]['status'] = newStatus;
+                _unresolvedItems[index]['processedBy'] = _actorName;
+                _unresolvedItems[index]['processedByUid'] = _actorUid;
+                _unresolvedItems[index]['processedAt'] = DateTime.now().toUtc().toIso8601String();
                 final dateStr = '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}';
                 if (newStatus == 'completed') {
                   _unresolvedItems[index]['completionNote'] = ctrl.text.trim();
@@ -206,7 +210,8 @@ extension _RecordDialogs on _ProjectConsultationTabContentState {
                           final dateStr = '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}';
                           setDialogState(() {
                             feedbacks.add({
-                              'author': widget.projectData['siteMainName'] ?? '담당자',
+                              'author': _actorName,
+                    'authorUid': _actorUid,
                               'content': ctrl.text.trim(),
                               'date': dateStr,
                             });
