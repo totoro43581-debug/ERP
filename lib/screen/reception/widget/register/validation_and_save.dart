@@ -226,6 +226,18 @@ extension _ValidationAndSave on _ReceptionRegisterScreenWebState {
     }
 
     try {
+      final contractNo = _contractNoController.text.trim().toLowerCase();
+      if (!widget.contractOnly && contractNo.isNotEmpty &&
+          (!_isEdit || contractNo != (_original['contractNo'] ?? '').toString().trim().toLowerCase())) {
+        final records = await ErpStore.instance.collection('receptions').get();
+        if (!mounted) return;
+        if (records.docs.any((doc) => doc.id != widget.editingDocId &&
+            (doc.data()['contractNo'] ?? '').toString().trim().toLowerCase() == contractNo)) {
+          _updateView(() => _saving = false);
+          _showError('이미 사용 중인 계약번호입니다. 다른 계약번호를 입력하세요.');
+          return;
+        }
+      }
       if (_isEdit) {
         if (widget.contractOnly) {
           final patch = Map<String, dynamic>.fromEntries(map.entries.where((e) => e.key.startsWith('pay') || ['contractDate', 'contractEstimate', 'siteFinalEstimatePublic', 'sitePhotoPublic', 'autoCalc'].contains(e.key)));
