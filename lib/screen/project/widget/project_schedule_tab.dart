@@ -28,6 +28,8 @@ class _ProjectScheduleTabContentState extends State<ProjectScheduleTabContent> {
 
   DateTime _currentMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
   bool _isEditingSchedule = false;
+  bool _scheduleBusy = true;
+  List<Map<String, dynamic>> _savedSchedule = [];
   final List<Map<String, dynamic>> _scheduleList = [];
   final GlobalKey _calendarKey = GlobalKey();
 
