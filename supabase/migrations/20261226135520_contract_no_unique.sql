@@ -1,0 +1,1 @@
+create unique index hoho_contract_no_unique on public.hoho_records (lower(btrim(payload->>'contractNo'))) where category='receptions' and parent_id='' and coalesce(payload->>'isVendor','false') <> 'true' and btrim(coalesce(payload->>'contractNo',''))<>'';
