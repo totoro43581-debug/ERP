@@ -128,3 +128,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - `lib/screen/project/widget/project_material_tab.dart`: 마감재 분류 및 임시 자재 입력·수정·제외 화면. 서버 저장, 이미지, 권한, 출력 미구현. 탭 이탈 시 임시 입력 소멸. 컴파일 미검증.
 
 - `lib/screen/setting/material_management_screen.dart`: 관리자 자재관리 샘플 조회 화면. 기존 material_product_picker.dart 샘플 재사용, 분류/검색. home sidebar/content_router 연결. 실제 등록·수정·Storage·DB 권한 미구현, 컴파일 미검증.
+
+- 자재관리: `material_management_screen.dart` 등록/수정, `material_editor.dart` 입력폼, `lib/service/material_repository.dart` 공통 DB 접근, `material_product_picker.dart` 등록 제품 조회. `hoho_material_products` RLS 적용. 이미지 업로드, 서버 페이지네이션, 동시 수정 검증 및 Flutter 실행 검증 미완료.
