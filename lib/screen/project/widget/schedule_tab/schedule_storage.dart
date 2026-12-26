@@ -19,8 +19,13 @@ extension _ScheduleStorage on _ProjectScheduleTabContentState {
             return;
           }
         }
-      } catch (_) {}
-    }
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('일정 조회 실패. 탭을 다시 열어주세요.')));
+        return;
+      } finally {
+        if (mounted) _updateView(() { _savedSchedule = _scheduleList.map((e) => Map<String, dynamic>.from(e)).toList(); _scheduleBusy = false; });
+      }
+    } else if (mounted) { _updateView(() => _scheduleBusy = false); }
   }
 
   Map<String, dynamic> _sanitizeForJson(Map<String, dynamic> data) {
@@ -43,26 +48,30 @@ extension _ScheduleStorage on _ProjectScheduleTabContentState {
     return result;
   }
 
-  Future<void> _saveAssignments() async {
-    widget.projectData['scheduleList'] = _scheduleList;
+  Future<bool> _saveAssignments() async {
+    if (_scheduleBusy) return false;
+    _scheduleBusy = true;
     final docId = widget.projectData['id'] ?? widget.projectData['docId'] ?? widget.projectData['receptionId'] ?? widget.projectData['documentId'];
-    if (docId != null) {
-      // Save to local static cache immediately
-      _ProjectScheduleTabContentState._localScheduleCache[docId.toString()] = List.from(_scheduleList.map((e) => Map<String, dynamic>.from(e)));
-
-      try {
-        final docRef = ErpStore.instance.collection('receptions').doc(docId.toString());
-        await docRef.update(_sanitizeForJson({
-          'scheduleList': _scheduleList,
-          'updatedAt': ErpStore.serverTime,
-        }));
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('일정 저장 실패. 서버 연결을 확인한 후 다시 시도하세요.')),
-          );
-        }
-      }
+    final snapshot = _scheduleList.map((e) => Map<String, dynamic>.from(e)).toList();
+    try {
+      if (docId == null) throw StateError('Missing project ID');
+      await ErpStore.instance.collection('receptions').doc(docId.toString()).update(_sanitizeForJson({
+        'scheduleList': snapshot,
+        'updatedAt': ErpStore.serverTime,
+      }));
+      _savedSchedule = snapshot;
+      widget.projectData['scheduleList'] = snapshot;
+      _ProjectScheduleTabContentState._localScheduleCache[docId.toString()] = snapshot;
+      return true;
+    } catch (_) {
+      _scheduleList.clear();
+      _scheduleList.addAll(_savedSchedule.map((e) => Map<String, dynamic>.from(e)));
+      widget.projectData['scheduleList'] = _savedSchedule;
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('일정 저장 실패. 이전 일정으로 복구했습니다.')));
+      return false;
+    } finally {
+      _scheduleBusy = false;
+      if (mounted) _updateView(() {});
     }
   }
 }
