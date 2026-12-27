@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'widget/project_expense_tab.dart';
+import 'widget/project_site_tab.dart';
 import 'widget/project_material_tab.dart';
 import 'package:hoho/screen/reception/reception_register_screen_web.dart';
 import 'package:hoho/service/erp_store.dart';
@@ -273,6 +274,10 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
         );
       case 5:
         return ProjectMaterialTab(key: ValueKey(_s(widget.projectData['id'] ?? widget.projectData['docId'])), draft: _materialDraft);
+      case 7:
+        final siteId = _s(widget.projectData['id'] ?? widget.projectData['docId']);
+        if (siteId.isEmpty) return const Text('프로젝트 식별 정보가 없습니다.');
+        return ProjectSiteTab(key: ValueKey(siteId), projectId: siteId);
       case 8:
         return ProjectExpenseTabContent(projectId: _s(widget.projectData['id'] ?? widget.projectData['docId']));
       default:
