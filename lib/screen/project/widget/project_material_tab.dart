@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'material_product_picker.dart';
+import '../../../service/material_repository.dart';
 
 class MaterialDraft {
   String category = '중문';
@@ -15,7 +16,13 @@ class ProjectMaterialTab extends StatefulWidget {
 }
 
 class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
-  static const categories = ['중문','바닥재','도배지','필름','가구','주방','타일','거실 욕실','안방 욕실','기타','조명'];
+  final categories = ['중문','바닥재','도배지','필름','가구','주방','타일','거실 욕실','안방 욕실','기타','조명'];
+  @override
+  void initState(){super.initState();loadCategories();}
+  Future<void> loadCategories() async {
+    try{final names=await MaterialRepository().categories();if(mounted)setState((){for(final n in names){if(!categories.contains(n)&&n!='욕실')categories.add(n);}});}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('추가 카테고리를 불러오지 못했습니다.')));}
+  }
   static const teal = Color(0xff285B51);
   String get category => widget.draft.category;
   set category(String value) => widget.draft.category = value;
