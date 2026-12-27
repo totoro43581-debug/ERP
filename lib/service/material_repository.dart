@@ -20,6 +20,26 @@ class MaterialRepository {
   Future<void> addCategory(String name) async {
     await _db.from('hoho_material_categories').insert({'name':name.trim()}).select('name').single();
   }
+  Future<List<Map<String,String>>> page({required String category,String manufacturer='전체',String search='',String sort='제조사순',bool includeInactive=false,int offset=0,int size=48,bool picker=false}) async {
+    var q=_db.from('hoho_material_products').select('id,category,manufacturer,product_name,model_no,specification,note,image_path,active').eq('deleted',false);
+    if(!includeInactive)q=q.eq('active',true);
+    if(category!='전체'){
+      final names=category=='욕실'?['욕실','거실 욕실','안방 욕실']:picker&&category.endsWith('욕실')?[category,'욕실']:[category];
+      q=q.inFilter('category',names);
+    }
+    if(manufacturer!='전체')q=q.eq('manufacturer',manufacturer);
+    final term=search.trim().replaceAll(RegExp(r'[,()"\\%_*]'),' ');
+    if(term.isNotEmpty){
+      final pattern='*'+term+'*';
+      q=q.or('manufacturer.ilike.$pattern,product_name.ilike.$pattern,model_no.ilike.$pattern,category.ilike.$pattern,specification.ilike.$pattern,note.ilike.$pattern'+(term.toLowerCase()=='lg'?',manufacturer.eq.LX Z:IN':''));
+    }
+    final rows=await q.order('category').order(sort=='제품명순'?'product_name':'manufacturer').order('product_name').order('id').range(offset,offset+size-1);
+    return rows.map((r)=><String,String>{
+      'imagePath':r['image_path']?.toString()??'', 'active':r['active'].toString(),'id':r['id'].toString(),'category':r['category'].toString(),
+      '제조사':r['manufacturer'].toString(),'품목':r['product_name'].toString(),
+      '제품명 / 모델번호':r['model_no'].toString(),'규격':r['specification'].toString(),'비고':r['note'].toString(),
+    }).toList();
+  }
   Future<List<Map<String,String>>> load({bool includeInactive=false}) async {
     final query = _db.from('hoho_material_products').select().eq('deleted',false);
     final rows = await (includeInactive ? query : query.eq('active',true)).order('product_name').order('id').limit(1000);
