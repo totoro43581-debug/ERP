@@ -47,7 +47,7 @@ class MaterialRepository {
     if(p['id']==null) {
       await _db.from('hoho_material_products').insert(data).select('id').single();
     } else {
-      await _db.from('hoho_material_products').update(data).eq('id',p['id']!).select('id').single();
+      await _db.from('hoho_material_products').update(data).eq('id',p['id']!).eq('deleted',false).select('id').single();
     }
   }
 }
