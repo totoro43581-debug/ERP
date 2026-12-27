@@ -85,8 +85,8 @@ class _StoredMaterialImage extends StatefulWidget {
 }
 class _StoredMaterialImageState extends State<_StoredMaterialImage>{
  late Future<String> url;
- @override void initState(){super.initState();url=MaterialRepository().imageUrl(widget.path);}
- @override void didUpdateWidget(covariant _StoredMaterialImage oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.path!=widget.path)url=MaterialRepository().imageUrl(widget.path);}
+ @override void initState(){super.initState();url=MaterialRepository().imageUrl(widget.path,thumbnail:widget.height<=120);}
+ @override void didUpdateWidget(covariant _StoredMaterialImage oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.path!=widget.path||(oldWidget.height<=120)!=(widget.height<=120))url=MaterialRepository().imageUrl(widget.path,thumbnail:widget.height<=120);}
  @override Widget build(BuildContext context)=>SizedBox(height:widget.height,width:double.infinity,child:FutureBuilder<String>(future:url,builder:(context,snapshot){
  if(snapshot.hasError)return const Center(child:Text('이미지 조회 실패'));
  if(!snapshot.hasData)return const Center(child:Text('이미지 불러오는 중'));
