@@ -1,0 +1,28 @@
+import 'dart:typed_data';
+import 'dart:math';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class SitePhotoRepository {
+  final _db=Supabase.instance.client;
+  Future<List<Map<String,dynamic>>> load(String project,String trade,int offset) async {
+    final q=_db.from('hoho_site_photos').select().eq('project_id',project);
+    final rows=await (trade=='전체'?q:q.eq('trade',trade)).order('created_at',ascending:false).order('id').range(offset,offset+47);
+    return List<Map<String,dynamic>>.from(rows);
+  }
+  Future<String> url(String path)=>_db.storage.from('site-photos').createSignedUrl(path,900);
+  Future<void> upload(String project,String trade,Uint8List bytes,String mime) async {
+    if(bytes.length>10*1024*1024)throw FormatException('사진당 최대 10MB');
+    final uid=_db.auth.currentUser!.id;
+    final ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[mime];
+    if(ext==null)throw FormatException('JPG, PNG, WEBP 사진만 등록 가능합니다.');
+    final path='$project/$uid/${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1<<30)}.$ext';
+    final storage=_db.storage.from('site-photos');
+    await storage.uploadBinary(path,bytes,fileOptions:FileOptions(contentType:mime));
+    try {
+      await _db.from('hoho_site_photos').insert({'project_id':project,'trade':trade,'path':path,'created_by':uid});
+    } catch (_) {
+      try {await storage.remove([path]);} catch (_) {}
+      rethrow;
+    }
+  }
+}
