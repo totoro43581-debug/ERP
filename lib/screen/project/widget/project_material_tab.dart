@@ -53,7 +53,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('기존 제품 교체'),content:Text('${conflicts.length}개 기존 선정 항목을 교체하시겠습니까?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('교체'))]));
       if(!mounted||ok!=true)return;
     }
-    setState((){rows.removeWhere((r)=>r==old||conflicts.contains(r));for(final room in selected){for(final part in surfaces){rows.add({...product,'공간':room,'부위':part,'적용 위치':'$room · $part'});}}});
+    setState((){rows.removeWhere((r)=>r==old||conflicts.contains(r));for(final room in selected){for(final part in surfaces){rows.add({...product,'category':category,'공간':room,'부위':part,'적용 위치':'$room · $part'});}}});
   }
 
   Future<void> edit([Map<String,String>? old]) async {
@@ -61,7 +61,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       final product = await pickMaterial(context, category);
       if (!mounted || product == null) return;
       if(structured){await assign(product);return;}
-      setState(() => rows.add(product));
+      setState(() => rows.add({...product,'category':category}));
       return;
     }
     final fields = structured ? ['시공 특이사항'] : ['적용 위치','시공 특이사항'];
@@ -92,6 +92,28 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
     setState(() { if(old == null) {rows.add(result);} else {rows[rows.indexOf(old)]=result;} });
   }
 
+  void preview() {
+    showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+      title:const Text('동그라미하우스 · 마감재 제안 초안'),
+      content:SizedBox(width:720,height:520,child:ListView(children:[
+        const Text('검토용 초안 · 미저장 자료 및 테스트 제품이 포함될 수 있습니다.'),
+        for(final c in categories)
+          if(rows.any((r)=>r['category']==c)) ...[
+            const Divider(),
+            Text(c,style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
+            for(final r in rows.where((r)=>r['category']==c))
+              ListTile(
+                leading:SizedBox(width:80,height:48,child:ClipRect(child:MaterialSamplePreview(product:r))),
+                title:Text(r['품목']??''),
+                subtitle:Text([r['제조사'],r['제품명 / 모델번호'],r['적용 위치'],if(r['id']==null)'테스트 제품'].whereType<String>().where((v)=>v.isNotEmpty).join(' · ')),
+              ),
+          ],
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기'))],
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final visible = rows.where((r)=>r['category']==category).toList();
@@ -101,6 +123,8 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[
           const Expanded(child:Text('마감재 관리',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold))),
+          OutlinedButton(onPressed:rows.isEmpty?null:preview,child:const Text('제안서 미리보기')),
+          const SizedBox(width:8),
           FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add,size:16),label:const Text('제품 검색 / 추가'),style:FilledButton.styleFrom(backgroundColor:teal)),
         ]),
         const SizedBox(height:8),
@@ -113,6 +137,8 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
           style:OutlinedButton.styleFrom(backgroundColor:c==category?const Color(0xffEAF0EE):Colors.white,foregroundColor:teal,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6))),
           onPressed:()=>{if(category!=c) setState(()=>category=c)},child:Text(c))]),
         const Divider(height:24),
+        Text('전체 선정: ${rows.length}개 · 도배 벽: ${rooms.where((room)=>rows.any((r)=>r['category']=='도배지'&&r['공간']==room&&r['부위']=='벽')).length}/${rooms.length} 공간 · 바닥: ${rooms.where((room)=>rows.any((r)=>r['category']=='바닥재'&&r['공간']==room&&r['부위']=='바닥')).length}/${rooms.length} 공간',style:const TextStyle(fontSize:13)),
+        const SizedBox(height:8),
         Text('$category · ${visible.length}개',style:const TextStyle(fontWeight:FontWeight.bold)),
         if(visible.isEmpty) const Padding(padding:EdgeInsets.all(32),child:Center(child:Text('등록된 자재가 없습니다. 자재 추가를 눌러 작성하세요.'))),
         LayoutBuilder(builder:(context,box)=>Wrap(spacing:12,runSpacing:12,children:[
