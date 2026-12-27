@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../service/material_repository.dart';
 
@@ -51,30 +52,48 @@ class _SampleTexture extends CustomPainter {
  @override bool shouldRepaint(covariant _SampleTexture oldDelegate)=>oldDelegate.index!=index||oldDelegate.wood!=wood;
 }
 
-Future<Map<String,String>?> pickMaterial(BuildContext context,String category) async {
- List<Map<String,String>> saved;
- try {saved=await MaterialRepository().load();} catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('자재 조회 실패: $e')));return null;}
- if(!context.mounted)return null;
- String query='';
- return showDialog<Map<String,String>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update){
-   final items=saved.where((p)=>p['category']==category||(category.endsWith('욕실')&&p['category']=='욕실')).where((p)=>p.values.join(' ').toLowerCase().contains(query.toLowerCase()) || (query.toLowerCase().contains('lg')&&p['제조사']=='LX Z:IN')).toList();
-   return AlertDialog(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
-     title:Text('$category 제품 선택',style:const TextStyle(fontSize:16)),
-     content:SizedBox(width:720,height:420,child:Column(children:[
-       TextField(onChanged:(v)=>update(()=>query=v.trim()),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'제조사, 제품명, 모델번호 검색',isDense:true,border:OutlineInputBorder())),
-       const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('등록 제품',style:TextStyle(fontSize:12,color:Colors.brown))),
-       Expanded(child:items.isEmpty?const Center(child:Text('검색 결과가 없습니다.')):GridView.builder(
-         gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:240,mainAxisExtent:176,crossAxisSpacing:8,mainAxisSpacing:8),
-         itemCount:items.length,itemBuilder:(context,i){final p=items[i];return Card(
-           shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6),side:const BorderSide(color:Color(0xffDDE5E3))),
-           clipBehavior:Clip.antiAlias,child:InkWell(onTap:()=>Navigator.pop(ctx,p),child:Column(children:[
-             MaterialSamplePreview(product:p),
-             Text(p['제조사']!,style:const TextStyle(fontSize:12)),
-             Text(p['품목']!,style:const TextStyle(fontWeight:FontWeight.bold)),
-             Text(p['제품명 / 모델번호']!,style:const TextStyle(fontSize:12)),
-           ])));})),
-     ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기'))]);
- }));
+Future<Map<String,String>?> pickMaterial(BuildContext context,String category) =>
+ showDialog<Map<String,String>>(context:context,builder:(_)=>_MaterialPicker(category:category));
+
+class _MaterialPicker extends StatefulWidget {
+ final String category;
+ const _MaterialPicker({required this.category});
+ @override State<_MaterialPicker> createState()=>_MaterialPickerState();
+}
+class _MaterialPickerState extends State<_MaterialPicker>{
+ final repo=MaterialRepository();
+ List<Map<String,String>> items=[];
+ String query='',error='';
+ int page=0,request=0;
+ bool loading=true,more=false;
+ Timer? timer;
+ @override void initState(){super.initState();fetch();}
+ @override void dispose(){timer?.cancel();super.dispose();}
+ Future<void> fetch() async {
+   final token=++request;
+   setState(()=>loading=true);
+   try{
+     final rows=await repo.page(category:widget.category,search:query,offset:page*48,size:49,picker:true);
+     if(mounted&&token==request)setState((){items=rows.take(48).toList();more=rows.length>48;loading=false;error='';});
+   }catch(e){if(mounted&&token==request)setState((){loading=false;error='조회 실패: $e';});}
+ }
+ @override Widget build(BuildContext context)=>AlertDialog(
+ shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+ title:Text('${widget.category} 제품 선택',style:const TextStyle(fontSize:16)),
+ content:SizedBox(width:720,height:420,child:Column(children:[
+ TextField(onChanged:(v){query=v.trim();page=0;request++;timer?.cancel();setState(()=>loading=true);timer=Timer(const Duration(milliseconds:350),fetch);},decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'제조사, 제품명, 모델번호 검색',isDense:true,border:OutlineInputBorder())),
+ const SizedBox(height:8),
+ Expanded(child:loading?const Center(child:CircularProgressIndicator()):error.isNotEmpty?Center(child:Text(error)):items.isEmpty?const Center(child:Text('검색 결과가 없습니다.')):GridView.builder(
+ gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:240,mainAxisExtent:176,crossAxisSpacing:8,mainAxisSpacing:8),
+ itemCount:items.length,itemBuilder:(context,i){final p=items[i];return Card(
+ shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6),side:const BorderSide(color:Color(0xffDDE5E3))),
+ clipBehavior:Clip.antiAlias,child:InkWell(onTap:()=>Navigator.pop(context,p),child:Column(children:[
+ MaterialSamplePreview(product:p),Text(p['제조사']!,style:const TextStyle(fontSize:12)),
+ Text(p['품목']!,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),
+ Text(p['제품명 / 모델번호']!,style:const TextStyle(fontSize:12)),
+ ])));})),
+ Row(mainAxisAlignment:MainAxisAlignment.end,children:[IconButton(onPressed:loading||page==0?null:(){page--;fetch();},icon:const Icon(Icons.chevron_left)),Text('${page+1}'),IconButton(onPressed:loading||!more?null:(){page++;fetch();},icon:const Icon(Icons.chevron_right))]),
+ ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('닫기'))]);
 }
 
 class _StoredMaterialImage extends StatefulWidget {
