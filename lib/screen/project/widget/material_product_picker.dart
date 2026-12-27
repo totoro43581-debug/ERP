@@ -22,8 +22,8 @@ class MaterialSamplePreview extends StatelessWidget {
  @override
  Widget build(BuildContext context) {
    if((product['imagePath']??'').isNotEmpty)return _StoredMaterialImage(path:product['imagePath']!,height:height);
-   if(product['id']!=null) return Container(height:height,color:const Color(0xffF5F8F7),alignment:Alignment.center,child:const Text('이미지 미등록'));
-   final i=int.tryParse(product['sampleIndex']??'0')??0;
+   if(product['id']!=null && !(product['제품명 / 모델번호']??'').startsWith('TEST-')) return Container(height:height,color:const Color(0xffF5F8F7),alignment:Alignment.center,child:const Text('이미지 미등록'));
+   final i=int.tryParse(product['sampleIndex']??'${(int.tryParse((product['제품명 / 모델번호']??'').replaceFirst('TEST-',''))??1)-1}')??0;
    const colors=[Color(0xffeeeae0),Color(0xffd8c8ae),Color(0xffb8b7b2),Color(0xffe4d7c3),Color(0xfff5f5f0),Color(0xffc9b99f)];
    final category=product['category'];
    final texture=['도배지','바닥재','필름','가구','타일'].contains(category);
@@ -57,15 +57,12 @@ Future<Map<String,String>?> pickMaterial(BuildContext context,String category) a
  if(!context.mounted)return null;
  String query='';
  return showDialog<Map<String,String>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update){
-   final items=[...saved.where((p)=>p['category']==category||(category.endsWith('욕실')&&p['category']=='욕실')), ...(sampleMaterials[category]??const <String>[]).asMap().entries.map((e){
-     final parts=e.value.split('|');
-     return <String,String>{'category':category,'품목':parts[1],'제조사':parts[0],'제품명 / 모델번호':'TEST-${e.key+1}','sampleIndex':'${e.key}'};
-   })].where((p)=>p.values.join(' ').toLowerCase().contains(query.toLowerCase()) || (query.toLowerCase().contains('lg')&&p['제조사']=='LX Z:IN')).toList();
+   final items=saved.where((p)=>p['category']==category||(category.endsWith('욕실')&&p['category']=='욕실')).where((p)=>p.values.join(' ').toLowerCase().contains(query.toLowerCase()) || (query.toLowerCase().contains('lg')&&p['제조사']=='LX Z:IN')).toList();
    return AlertDialog(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
      title:Text('$category 제품 선택',style:const TextStyle(fontSize:16)),
      content:SizedBox(width:720,height:420,child:Column(children:[
        TextField(onChanged:(v)=>update(()=>query=v.trim()),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'제조사, 제품명, 모델번호 검색',isDense:true,border:OutlineInputBorder())),
-       const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('등록 제품 및 테스트용 샘플',style:TextStyle(fontSize:12,color:Colors.brown))),
+       const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('등록 제품',style:TextStyle(fontSize:12,color:Colors.brown))),
        Expanded(child:items.isEmpty?const Center(child:Text('검색 결과가 없습니다.')):GridView.builder(
          gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:240,mainAxisExtent:176,crossAxisSpacing:8,mainAxisSpacing:8),
          itemCount:items.length,itemBuilder:(context,i){final p=items[i];return Card(
