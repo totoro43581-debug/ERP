@@ -95,14 +95,7 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
   }
   @override
   Widget build(BuildContext context) {
-    final catalog = <Map<String,String>>[
-      ...saved.where((p)=>showInactive || p['active']!='false'),
-      for (final group in sampleMaterials.entries)
-        for (final item in group.value.asMap().entries)
-          {'category':group.key,'제조사':item.value.split('|').first,
-           '품목':item.value.split('|').last,'제품명 / 모델번호':'TEST-${item.key+1}',
-           'sampleIndex':'${item.key}'},
-    ];
+    final catalog = saved.where((p)=>showInactive || p['active']!='false').toList();
     final brands = catalog.where((p)=>matchesCategory(p['category'])).map((p)=>p['제조사']!).toSet().toList()..sort();
     final rows = catalog.where((p)=>matchesCategory(p['category']) && (manufacturer=='전체'||p['제조사']==manufacturer) &&
       (p.values.join(' ').toLowerCase().contains(query.toLowerCase()) ||
@@ -119,7 +112,7 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
       child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('자재관리',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
         const SizedBox(height:8),
-        const Text('등록 제품 및 테스트용 샘플',style:TextStyle(fontSize:13)),
+        const Text('등록 제품',style:TextStyle(fontSize:13)),
         if(loadError.isNotEmpty) Text(loadError,style:const TextStyle(color:Colors.red)),
         Row(children:[Checkbox(value:showInactive,onChanged:(v)=>setState((){showInactive=v??false;manufacturer='전체';})),const Text('사용 중지 포함')]),
         const SizedBox(height:12),
