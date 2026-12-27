@@ -1,0 +1,4 @@
+alter table public.hoho_material_products add column if not exists deleted boolean not null default false, add column if not exists image_path text not null default '';
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values ('material-images','material-images',false,5242880,array['image/jpeg','image/png','image/webp']) on conflict(id) do nothing;
+create policy material_image_read on storage.objects for select to authenticated using (bucket_id='material-images' and (select public.hoho_access()));
+create policy material_image_insert on storage.objects for insert to authenticated with check (bucket_id='material-images' and (select public.hoho_material_can_manage()));
