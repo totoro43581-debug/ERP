@@ -38,15 +38,17 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
       shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
       backgroundColor:Colors.white,surfaceTintColor:Colors.transparent,
       title:const Text('자재 상세정보',style:TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
-      content:SizedBox(width:480,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
-        MaterialSamplePreview(product:p),
-        const SizedBox(height:12),
+      content:SizedBox(width:640,child:SingleChildScrollView(child:LayoutBuilder(builder:(context,constraints){
+        final preview=ClipRRect(borderRadius:BorderRadius.circular(6),child:MaterialSamplePreview(product:p,height:220));
+        final info=Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
         Text(p['품목']??'',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600)),
         const Divider(),
         for(final f in ['category','제조사','제품명 / 모델번호','규격','비고']) Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[SizedBox(width:100,child:Text(f=='category'?'카테고리':f=='제품명 / 모델번호'?'모델번호':f)),Expanded(child:Text((p[f]??'').isEmpty?'-':p[f]!))])),
         Text(p['id']==null?'테스트 제품':p['active']=='false'?'사용 중지':'사용 중'),
-      ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기')),if(canAdd&&p['id']==null)FilledButton(onPressed:()=>Navigator.pop(ctx,'edit'),child:const Text('실제 자재로 등록')),if(canAdd&&p['id']!=null)...[TextButton(onPressed:()=>Navigator.pop(ctx,'delete'),child:const Text('삭제',style:TextStyle(color:Colors.red))),TextButton(onPressed:()=>Navigator.pop(ctx,'active'),child:Text(p['active']=='false'?'재활성화':'사용 중지')),FilledButton(onPressed:()=>Navigator.pop(ctx,'edit'),child:const Text('수정'))]]));
+      ]);
+      return constraints.maxWidth<500?Column(children:[preview,const SizedBox(height:16),info]):Row(crossAxisAlignment:CrossAxisAlignment.start,children:[SizedBox(width:220,child:preview),const SizedBox(width:20),Expanded(child:info)]);
+      }))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기')),if(canAdd&&p['id']==null)FilledButton(onPressed:()=>Navigator.pop(ctx,'edit'),child:const Text('수정')),if(canAdd&&p['id']!=null)...[TextButton(onPressed:()=>Navigator.pop(ctx,'delete'),child:const Text('삭제',style:TextStyle(color:Colors.red))),TextButton(onPressed:()=>Navigator.pop(ctx,'active'),child:Text(p['active']=='false'?'재활성화':'사용 중지')),FilledButton(onPressed:()=>Navigator.pop(ctx,'edit'),child:const Text('수정'))]]));
     if(!mounted||modify==null)return;
     if(modify=='edit'){await edit(p);return;}
     if(deleting)return;
