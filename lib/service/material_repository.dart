@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'dart:math';
+import 'dart:html' as html;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class MaterialRepository {
@@ -44,14 +45,44 @@ class MaterialRepository {
   Future<void> deleteProduct(String id) async {
     await _db.from('hoho_material_products').update({'deleted':true,'active':false}).eq('id',id).eq('deleted',false).select('id').single();
   }
+  Future<Uint8List> _resizeImage(Uint8List bytes,String mime,int maxSide) async {
+    final url=html.Url.createObjectUrlFromBlob(html.Blob([bytes],mime));
+    try {
+      final image=html.ImageElement();
+      final loaded=image.onLoad.first;
+      image.src=url;
+      await Future.any([loaded,image.onError.first.then((_)=>throw FormatException('이미지 읽기 실패'))]).timeout(const Duration(seconds:20));
+      final w=image.naturalWidth,h=image.naturalHeight;
+      if(w<=0||h<=0||w*h>40000000)throw FormatException('이미지 해상도 제한 초과');
+      final scale=min(1.0,maxSide/max(w,h));
+      final canvas=html.CanvasElement(width:max(1,(w*scale).round()),height:max(1,(h*scale).round()));
+      canvas.context2D..fillStyle='#ffffff'..fillRect(0,0,canvas.width!,canvas.height!)..drawImageScaled(image,0,0,canvas.width!,canvas.height!);
+      final blob=await canvas.toBlob('image/jpeg',0.85);
+      final reader=html.FileReader();
+      final done=reader.onLoadEnd.first;
+      reader.readAsArrayBuffer(blob);
+      await done;
+      final result=reader.result;
+      return result is ByteBuffer?result.asUint8List():result as Uint8List;
+    } finally {html.Url.revokeObjectUrl(url);}
+  }
   Future<String> uploadImage(Uint8List bytes,String mime) async {
     final uid=_db.auth.currentUser!.id;
-    final ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[mime]!;
-    final path='$uid/${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1<<30)}.$ext';
-    await _db.storage.from('material-images').uploadBinary(path,bytes,fileOptions:FileOptions(contentType:mime));
+    final detail=await _resizeImage(bytes,mime,1600);
+    final thumb=await _resizeImage(bytes,mime,320);
+    const ext='jpg';
+    final path='$uid/${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1<<30)}.v2.$ext';
+    final storage=_db.storage.from('material-images');
+    await storage.uploadBinary(path,detail,fileOptions:const FileOptions(contentType:'image/jpeg'));
+    try {
+      await storage.uploadBinary('$path.thumb.jpg',thumb,fileOptions:const FileOptions(contentType:'image/jpeg'));
+    } catch (_) {
+      try {await storage.remove([path]);} catch (_) {}
+      rethrow;
+    }
     return path;
   }
-  Future<String> imageUrl(String path)=>_db.storage.from('material-images').createSignedUrl(path,3600);
+  Future<String> imageUrl(String path,{bool thumbnail=false})=>_db.storage.from('material-images').createSignedUrl(thumbnail&&path.endsWith('.v2.jpg')?'$path.thumb.jpg':path,3600);
   Future<void> save(Map<String,String> p,{Map<String,String>? expected}) async {
     final data = {'category':p['category'],'manufacturer':p['제조사'],'product_name':p['품목'],'model_no':p['제품명 / 모델번호'],'specification':p['규격'],'note':p['비고'],'image_path':p['imagePath']??'', 'active':p['active']!='false'};
     if(p['id']==null) {
