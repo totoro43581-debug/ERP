@@ -14,7 +14,41 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
   String manufacturer = '전체';
   String sort = '제조사순';
   final categories = ['전체','도배지','바닥재','필름','타일','중문','가구','주방','욕실','조명','기타'];
+  static const protectedCategories = ['전체','도배지','바닥재','필름','타일','중문','가구','주방','욕실','조명','기타','거실 욕실','안방 욕실'];
   bool canAdd=false;
+  bool deleting=false;
+  Future<void> deleteCategory(String name) async {
+    if(!canAdd||deleting||protectedCategories.contains(name))return;
+    deleting=true;
+    try {
+      final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+        title:const Text('카테고리 삭제',style:TextStyle(fontSize:16)),
+        content:Text('$name 카테고리를 삭제하시겠습니까? 등록 제품이 있으면 삭제할 수 없습니다.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('삭제'))]));
+      if(!mounted||ok!=true)return;
+      await MaterialRepository().deleteCategory(name);
+      if(mounted)await reload();
+    } catch(e) {
+      if(mounted)await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('삭제 실패'),content:const Text('등록 제품이 있거나 삭제 권한이 없습니다. 목록을 확인해 주세요.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
+    } finally {deleting=false;}
+  }
+  Future<void> detail(Map<String,String> p) async {
+    final modify=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+      backgroundColor:Colors.white,surfaceTintColor:Colors.transparent,
+      title:const Text('자재 상세정보',style:TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
+      content:SizedBox(width:480,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+        MaterialSamplePreview(product:p),
+        const SizedBox(height:12),
+        Text(p['품목']??'',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600)),
+        const Divider(),
+        for(final f in ['category','제조사','제품명 / 모델번호','규격','비고']) Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[SizedBox(width:100,child:Text(f=='category'?'카테고리':f=='제품명 / 모델번호'?'모델번호':f)),Expanded(child:Text((p[f]??'').isEmpty?'-':p[f]!))])),
+        Text(p['id']==null?'테스트 제품':p['active']=='false'?'사용 중지':'사용 중'),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('닫기')),if(canAdd&&p['id']!=null)FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('수정'))]));
+    if(mounted&&modify==true)await edit(p);
+  }
   Future<void> addCategory() async {
     String name='',error='';
     bool busy=false;
@@ -39,7 +73,7 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
   @override
   void initState(){super.initState();reload();}
   Future<void> reload() async {
-    try{final repo=MaterialRepository();final data=await repo.load(includeInactive:true);final names=await repo.categories();final allowed=await repo.canAddCategory();if(mounted)setState((){saved=data;canAdd=allowed;for(final n in names){if(!categories.contains(n)&&n!='거실 욕실'&&n!='안방 욕실')categories.add(n);}loadError='';manufacturer='전체';});}
+    try{final repo=MaterialRepository();final data=await repo.load(includeInactive:true);final names=await repo.categories();final allowed=await repo.canAddCategory();if(mounted)setState((){saved=data;canAdd=allowed;categories..clear()..addAll(protectedCategories.where((n)=>n!='거실 욕실'&&n!='안방 욕실'))..addAll(names.where((n)=>!protectedCategories.contains(n)));if(!categories.contains(category))category='전체';loadError='';manufacturer='전체';});}
     catch(e){if(mounted)setState(()=>loadError='조회 실패: $e');}
   }
   Future<void> edit([Map<String,String>? old]) async {
@@ -88,12 +122,12 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
           Flexible(child:TextField(onChanged:(v)=>setState(()=>query=v.trim()),
             decoration:const InputDecoration(prefixIcon:Icon(Icons.search,size:18),hintText:'제품명 / 제조사 검색',isDense:true,border:OutlineInputBorder()))),
           const SizedBox(width:8),
-          FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add,size:16),label:const Text('자재 등록')),
+          FilledButton.icon(onPressed:canAdd?()=>edit():null,icon:const Icon(Icons.add,size:16),label:const Text('자재 등록')),
         ]),
         const SizedBox(height:12),
         Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
           SizedBox(width:144,child:ListView(children:[
-            for(final c in categories) Padding(padding:const EdgeInsets.only(bottom:2),child:ListTile(dense:true,visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),selected:c==category,selectedTileColor:const Color(0xffEAF0EE),title:Text(c,style:const TextStyle(fontSize:14)),onTap:(){if(c!=category)setState((){category=c;manufacturer='전체';});})),
+            for(final c in categories) Padding(padding:const EdgeInsets.only(bottom:2),child:ListTile(dense:true,visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),selected:c==category,selectedTileColor:const Color(0xffEAF0EE),title:Text(c,style:const TextStyle(fontSize:14)),trailing:canAdd&&!protectedCategories.contains(c)?IconButton(tooltip:'카테고리 삭제',icon:const Icon(Icons.close,size:16),onPressed:()=>deleteCategory(c)):null,onTap:(){if(c!=category)setState((){category=c;manufacturer='전체';});})),
             if(canAdd) TextButton.icon(onPressed:addCategory,icon:const Icon(Icons.add,size:16),label:const Text('카테고리 추가',style:TextStyle(fontSize:13))),
           ])),
           const VerticalDivider(width:20,color:Color(0xffDDE5E3)),
@@ -102,7 +136,7 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
           itemCount:rows.length,itemBuilder:(context,i){
             final p=rows[i];
             return Card(elevation:0,margin:EdgeInsets.zero,clipBehavior:Clip.antiAlias,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6),side:const BorderSide(color:Color(0xffDDE5E3))),
-              child:InkWell(onTap:p['id']==null?null:()=>edit(p),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              child:InkWell(onTap:()=>detail(p),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                 RepaintBoundary(child:MaterialSamplePreview(product:p)),
                 Padding(padding:const EdgeInsets.all(8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                   Text('${p['category']} · ${p['제조사']}',style:const TextStyle(fontSize:12)),
