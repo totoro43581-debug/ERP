@@ -17,16 +17,17 @@ const sampleMaterials = <String,List<String>>{
 
 class MaterialSamplePreview extends StatelessWidget {
  final Map<String,String> product;
- const MaterialSamplePreview({super.key,required this.product});
+ final double height;
+ const MaterialSamplePreview({super.key,required this.product,this.height=100});
  @override
  Widget build(BuildContext context) {
-   if((product['imagePath']??'').isNotEmpty)return _StoredMaterialImage(path:product['imagePath']!);
-   if(product['id']!=null) return Container(height:100,color:const Color(0xffF5F8F7),alignment:Alignment.center,child:const Text('이미지 미등록'));
+   if((product['imagePath']??'').isNotEmpty)return _StoredMaterialImage(path:product['imagePath']!,height:height);
+   if(product['id']!=null) return Container(height:height,color:const Color(0xffF5F8F7),alignment:Alignment.center,child:const Text('이미지 미등록'));
    final i=int.tryParse(product['sampleIndex']??'0')??0;
    const colors=[Color(0xffeeeae0),Color(0xffd8c8ae),Color(0xffb8b7b2),Color(0xffe4d7c3),Color(0xfff5f5f0),Color(0xffc9b99f)];
    final category=product['category'];
    final texture=['도배지','바닥재','필름','가구','타일'].contains(category);
-   return Container(height:100,width:double.infinity,color:colors[i%colors.length],child:CustomPaint(
+   return Container(height:height,width:double.infinity,color:colors[i%colors.length],child:CustomPaint(
      painter:texture?_SampleTexture(i,category=='바닥재'||category=='필름'):null,
      child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
        if(!texture) Icon(category=='중문'?Icons.door_sliding_outlined:category=='조명'?Icons.lightbulb_outline:Icons.widgets_outlined,size:34,color:Colors.black54),
@@ -81,14 +82,15 @@ Future<Map<String,String>?> pickMaterial(BuildContext context,String category) a
 
 class _StoredMaterialImage extends StatefulWidget {
  final String path;
- const _StoredMaterialImage({required this.path});
+ final double height;
+ const _StoredMaterialImage({required this.path,required this.height});
  @override State<_StoredMaterialImage> createState()=>_StoredMaterialImageState();
 }
 class _StoredMaterialImageState extends State<_StoredMaterialImage>{
  late Future<String> url;
  @override void initState(){super.initState();url=MaterialRepository().imageUrl(widget.path);}
  @override void didUpdateWidget(covariant _StoredMaterialImage oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.path!=widget.path)url=MaterialRepository().imageUrl(widget.path);}
- @override Widget build(BuildContext context)=>SizedBox(height:100,width:double.infinity,child:FutureBuilder<String>(future:url,builder:(context,snapshot){
+ @override Widget build(BuildContext context)=>SizedBox(height:widget.height,width:double.infinity,child:FutureBuilder<String>(future:url,builder:(context,snapshot){
  if(snapshot.hasError)return const Center(child:Text('이미지 조회 실패'));
  if(!snapshot.hasData)return const Center(child:Text('이미지 불러오는 중'));
  return Image.network(snapshot.data!,fit:BoxFit.contain,errorBuilder:(context,error,stack)=>const Center(child:Text('이미지 표시 실패')));
