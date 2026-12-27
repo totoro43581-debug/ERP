@@ -1,6 +1,7 @@
 import 'dart:html' as html;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../../service/material_excel.dart';
 import '../../service/material_repository.dart';
 
@@ -47,7 +48,7 @@ Future<void> importMaterials(BuildContext context) async {
         Text('신규 ${existing.where((e)=>e==null).length}건 / 수정 ${existing.where((e)=>e!=null).length}건 / 이미지 ${rows.where((r)=>r.image!=null).length}건'),
         if(busy||done>0)...[LinearProgressIndicator(value:done/rows.length),Text('$done / ${rows.length} 처리, 실패 ${failures.length}건')],
         Expanded(child:ListView.builder(itemCount:rows.length,itemBuilder:(context,i)=>ListTile(dense:true,
-          leading:rows[i].image==null?const Icon(Icons.image_not_supported_outlined):Image.memory(rows[i].image!,width:40,height:40,fit:BoxFit.contain),
+          leading:rows[i].image==null?const Icon(Icons.image_not_supported_outlined):Image.memory(rows[i].image!,width:40,height:40,cacheWidth:120,fit:BoxFit.contain,errorBuilder:(context,error,stack)=>const Icon(Icons.broken_image_outlined)),
           title:Text('${rows[i].number}행 · ${rows[i].values['품목']}'),
           subtitle:Text('${rows[i].values['제조사']} · ${rows[i].values['제품명 / 모델번호']}'),
           trailing:Text(existing[i]==null?'신규':'수정')))),
@@ -60,10 +61,10 @@ Future<void> importMaterials(BuildContext context) async {
             final row=rows[i];
             try{
               final current=await repo.findImportProduct(row.values);
-              if(current?['id']!=existing[i]?['id'])throw StateError('제품 변경됨: 다시 조회하세요.');
+              if(!mapEquals(current,existing[i]))throw StateError('제품 변경됨: 다시 조회하세요.');
               final p=<String,String>{...?current,...row.values};
               if(row.image!=null)p['imagePath']=await repo.uploadImage(row.image!,row.mime!);
-              await repo.save(p);
+              await repo.save(p,expected:current);
             }catch(e){failures.add('${row.number}행: $e');}
             if(ctx.mounted)refresh(()=>done++);
           }
