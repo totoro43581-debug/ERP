@@ -11,6 +11,9 @@ class MaterialRepository {
     if(uid==null)return false;
     return await _db.rpc('hoho_material_can_manage') == true;
   }
+  Future<void> deleteCategory(String name) async {
+    await _db.from('hoho_material_categories').delete().eq('name',name).select('name').single();
+  }
   Future<void> addCategory(String name) async {
     await _db.from('hoho_material_categories').insert({'name':name.trim()}).select('name').single();
   }
