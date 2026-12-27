@@ -13,6 +13,18 @@ class MaterialExcelRow {
 
 class MaterialExcel {
   static const headers=['이미지','카테고리','제조사','제품명','모델번호','규격','비고'];
+  static Uint8List template(){
+    final files=<String,String>{
+      '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+      '_rels/.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+      'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="자재등록" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+      'xl/worksheets/sheet1.xml':'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="7" width="24" customWidth="1"/></cols><sheetData><row r="1">${List.generate(headers.length,(i)=>'<c r="${String.fromCharCode(65+i)}1" t="inlineStr"><is><t>${headers[i]}</t></is></c>').join()}</row></sheetData></worksheet>',
+    };
+    final zip=Archive();
+    for(final e in files.entries){final bytes=utf8.encode(e.value);zip.addFile(ArchiveFile(e.key,bytes.length,bytes));}
+    return Uint8List.fromList(ZipEncoder().encode(zip)!);
+  }
   static Iterable<XmlElement> nodes(XmlNode n,String name)=>n.descendants.whereType<XmlElement>().where((e)=>e.name.local==name);
   static String attr(XmlElement e,String name)=>e.attributes.where((a)=>a.name.local==name).map((a)=>a.value).firstOrNull??'';
   static String resolve(String base,String target){
