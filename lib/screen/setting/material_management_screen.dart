@@ -16,12 +16,13 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
   static const categories = ['전체','도배지','바닥재','필름','타일','중문','가구','주방','욕실','조명','기타'];
   bool matchesCategory(String? value) => category=='전체' || value==category || (category=='욕실' && (value=='거실 욕실'||value=='안방 욕실'));
   String query = '';
+  bool showInactive=false;
   List<Map<String,String>> saved = [];
   String loadError = '';
   @override
   void initState(){super.initState();reload();}
   Future<void> reload() async {
-    try{final data=await MaterialRepository().load();if(mounted)setState((){saved=data;loadError='';manufacturer='전체';});}
+    try{final data=await MaterialRepository().load(includeInactive:true);if(mounted)setState((){saved=data;loadError='';manufacturer='전체';});}
     catch(e){if(mounted)setState(()=>loadError='조회 실패: $e');}
   }
   Future<void> edit([Map<String,String>? old]) async {
@@ -31,7 +32,7 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
   @override
   Widget build(BuildContext context) {
     final catalog = <Map<String,String>>[
-      ...saved,
+      ...saved.where((p)=>showInactive || p['active']!='false'),
       for (final group in sampleMaterials.entries)
         for (final item in group.value.asMap().entries)
           {'category':group.key,'제조사':item.value.split('|').first,
@@ -56,6 +57,7 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
         const SizedBox(height:8),
         const Text('등록 제품 및 테스트용 샘플',style:TextStyle(fontSize:13)),
         if(loadError.isNotEmpty) Text(loadError,style:const TextStyle(color:Colors.red)),
+        Row(children:[Checkbox(value:showInactive,onChanged:(v)=>setState((){showInactive=v??false;manufacturer='전체';})),const Text('사용 중지 포함')]),
         const SizedBox(height:12),
         Row(children:[
           DropdownButton<String>(value:manufacturer,items:[
@@ -86,7 +88,7 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
                 RepaintBoundary(child:MaterialSamplePreview(product:p)),
                 Padding(padding:const EdgeInsets.all(8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                   Text('${p['category']} · ${p['제조사']}',style:const TextStyle(fontSize:12)),
-                  Text(p['품목']!,style:const TextStyle(fontWeight:FontWeight.w600)),
+                  Text(p['active']=='false'?'[사용 중지] ${p['품목']}':p['품목']!,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w600)),
                   Text(p['제품명 / 모델번호']!,style:const TextStyle(fontSize:12)),
                 ])),
               ])));
