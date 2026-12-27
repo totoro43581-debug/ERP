@@ -4,6 +4,12 @@ import 'package:flutter/material.dart';
 import '../../service/material_excel.dart';
 import '../../service/material_repository.dart';
 
+void downloadMaterialTemplate(){
+  final url=html.Url.createObjectUrlFromBlob(html.Blob([MaterialExcel.template()],'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
+  html.AnchorElement(href:url)..download='HOHO_자재등록.xlsx'..click();
+  Future<void>.delayed(const Duration(seconds:10),()=>html.Url.revokeObjectUrl(url));
+}
+
 Future<void> importMaterials(BuildContext context) async {
   final input=html.FileUploadInputElement()..accept='.xlsx';
   input.click();
