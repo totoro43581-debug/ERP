@@ -28,6 +28,16 @@ class MaterialRepository {
       '제품명 / 모델번호':r['model_no'].toString(),'규격':r['specification'].toString(),'비고':r['note'].toString(),
     }).toList();
   }
+  Future<Map<String,String>?> findImportProduct(Map<String,String> p) async {
+    final rows=await _db.from('hoho_material_products').select('id,category,manufacturer,product_name,model_no,specification,note,image_path,active,deleted').eq('category',p['category']!).ilike('manufacturer',p['제조사']!.replaceAll('%',r'\%').replaceAll('_',r'\_')).limit(1000);
+    final matches=rows.where((r)=>r['manufacturer'].toString().trim().toLowerCase()==p['제조사']!.trim().toLowerCase() && r['model_no'].toString().trim().toLowerCase()==p['제품명 / 모델번호']!.trim().toLowerCase()).toList();
+    if(rows.length>=1000)throw StateError('제조사 조회 한도 초과');
+    if(matches.length>1)throw StateError('동일 모델번호가 여러 개 있습니다.');
+    if(matches.isEmpty)return null;
+    final r=matches.single;
+    if(r['deleted']==true)throw StateError('삭제된 제품입니다.');
+    return {'id':r['id'].toString(),'imagePath':r['image_path'].toString(),'active':r['active'].toString(),'규격':r['specification'].toString(),'비고':r['note'].toString()};
+  }
   Future<void> setActive(String id,bool active) async {
     await _db.from('hoho_material_products').update({'active':active}).eq('id',id).eq('deleted',false).select('id').single();
   }
