@@ -132,3 +132,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - 자재관리: `material_management_screen.dart` 등록/수정, `material_editor.dart` 입력폼, `lib/service/material_repository.dart` 공통 DB 접근, `material_product_picker.dart` 등록 제품 조회. `hoho_material_products` RLS 적용. 이미지 업로드, 서버 페이지네이션, 동시 수정 검증 및 Flutter 실행 검증 미완료.
 
 - 자재관리 상세 팝업: 수정·사용 중지·재활성화·논리 삭제, 샘플 등록. material_editor.dart 이미지 선택 및 업로드, material_repository.dart 비공개 material-images 버킷 및 서명 URL, material_product_picker.dart 이미지 표시. 자동 썸네일, 페이지네이션, 미참조 이미지 정리 및 실제 Flutter 검증 미완료.
+
+- 자재 이미지 경량화: material_repository.dart 신규 업로드 JPEG 최대 1600px 및 320px 썸네일 별도 저장, material_product_picker.dart 목록 썸네일 조회. 기존 경로 유지. 브라우저 실행 및 Storage 권한 검증 미완료.
