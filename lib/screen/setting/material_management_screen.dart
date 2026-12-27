@@ -13,7 +13,24 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
   String category = '도배지';
   String manufacturer = '전체';
   String sort = '제조사순';
-  static const categories = ['전체','도배지','바닥재','필름','타일','중문','가구','주방','욕실','조명','기타'];
+  final categories = ['전체','도배지','바닥재','필름','타일','중문','가구','주방','욕실','조명','기타'];
+  bool canAdd=false;
+  Future<void> addCategory() async {
+    String name='',error='';
+    bool busy=false;
+    final result=await showDialog<bool>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>PopScope(canPop:!busy,child:AlertDialog(
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
+      title:const Text('카테고리 추가',style:TextStyle(fontSize:16)),
+      content:SizedBox(width:300,child:TextField(autofocus:true,enabled:!busy,maxLength:40,onChanged:(v)=>name=v.trim(),decoration:InputDecoration(labelText:'카테고리명',errorText:error.isEmpty?null:error,border:const OutlineInputBorder()))),
+      actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(ctx),child:const Text('취소')),FilledButton(onPressed:busy?null:()async{
+        if(name.isEmpty||categories.any((c)=>c.toLowerCase()==name.toLowerCase())){refresh(()=>error='이름을 입력하거나 중복을 확인하세요.');return;}
+        refresh(()=>busy=true);
+        try{await MaterialRepository().addCategory(name);if(ctx.mounted){refresh(()=>busy=false);Navigator.pop(ctx,true);}}
+        catch(e){if(ctx.mounted)refresh((){busy=false;error='저장 실패: 중복 또는 권한을 확인하세요.';});}
+      },child:const Text('추가'))],
+    ))));
+    if(mounted&&result==true){await reload();if(mounted&&categories.contains(name))setState(()=>category=name);}
+  }
   bool matchesCategory(String? value) => category=='전체' || value==category || (category=='욕실' && (value=='거실 욕실'||value=='안방 욕실'));
   String query = '';
   bool showInactive=false;
@@ -22,11 +39,11 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
   @override
   void initState(){super.initState();reload();}
   Future<void> reload() async {
-    try{final data=await MaterialRepository().load(includeInactive:true);if(mounted)setState((){saved=data;loadError='';manufacturer='전체';});}
+    try{final repo=MaterialRepository();final data=await repo.load(includeInactive:true);final names=await repo.categories();final allowed=await repo.canAddCategory();if(mounted)setState((){saved=data;canAdd=allowed;for(final n in names){if(!categories.contains(n)&&n!='거실 욕실'&&n!='안방 욕실')categories.add(n);}loadError='';manufacturer='전체';});}
     catch(e){if(mounted)setState(()=>loadError='조회 실패: $e');}
   }
   Future<void> edit([Map<String,String>? old]) async {
-    final ok=await editMaterial(context,category=='전체'?'도배지':category,old);
+    final ok=await editMaterial(context,category=='전체'?'도배지':category,old,categories.where((c)=>c!='전체').toList());
     if(mounted&&ok==true)await reload();
   }
   @override
@@ -77,13 +94,14 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
         Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
           SizedBox(width:144,child:ListView(children:[
             for(final c in categories) Padding(padding:const EdgeInsets.only(bottom:2),child:ListTile(dense:true,visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),selected:c==category,selectedTileColor:const Color(0xffEAF0EE),title:Text(c,style:const TextStyle(fontSize:14)),onTap:(){if(c!=category)setState((){category=c;manufacturer='전체';});})),
+            if(canAdd) TextButton.icon(onPressed:addCategory,icon:const Icon(Icons.add,size:16),label:const Text('카테고리 추가',style:TextStyle(fontSize:13))),
           ])),
           const VerticalDivider(width:20,color:Color(0xffDDE5E3)),
           Expanded(child:rows.isEmpty?const Center(child:Text('검색 결과가 없습니다.')):GridView.builder(
           gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:240,mainAxisExtent:190,crossAxisSpacing:10,mainAxisSpacing:10),
           itemCount:rows.length,itemBuilder:(context,i){
             final p=rows[i];
-            return Card(clipBehavior:Clip.antiAlias,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6),side:const BorderSide(color:Color(0xffDDE5E3))),
+            return Card(elevation:0,margin:EdgeInsets.zero,clipBehavior:Clip.antiAlias,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6),side:const BorderSide(color:Color(0xffDDE5E3))),
               child:InkWell(onTap:p['id']==null?null:()=>edit(p),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                 RepaintBoundary(child:MaterialSamplePreview(product:p)),
                 Padding(padding:const EdgeInsets.all(8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
