@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../service/material_repository.dart';
 import 'material_editor.dart';
@@ -84,10 +85,23 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
   bool showInactive=false;
   List<Map<String,String>> saved = [];
   String loadError = '';
+  int pageIndex=0, request=0;
+  bool more=false, loading=false;
+  Timer? debounce;
+  List<String> brands=[];
+  @override void dispose(){debounce?.cancel();super.dispose();}
+  void filter(){debounce?.cancel();pageIndex=0;fetchPage();}
+  Future<void> fetchPage() async {
+    final token=++request;
+    setState(()=>loading=true);
+    try{final data=await MaterialRepository().page(category:category,manufacturer:manufacturer,search:query,sort:sort,includeInactive:showInactive,offset:pageIndex*48,size:49);
+    if(mounted&&token==request)setState((){saved=data.take(48).toList();more=data.length>48;loading=false;loadError='';});}
+    catch(e){if(mounted&&token==request)setState((){loading=false;loadError='조회 실패: $e';});}
+  }
   @override
   void initState(){super.initState();reload();}
   Future<void> reload() async {
-    try{final repo=MaterialRepository();final data=await repo.load(includeInactive:true);final names=await repo.categories();final allowed=await repo.canAddCategory();if(mounted)setState((){saved=data;canAdd=allowed;categories..clear()..addAll(protectedCategories.where((n)=>n!='거실 욕실'&&n!='안방 욕실'))..addAll(names.where((n)=>!protectedCategories.contains(n)));if(!categories.contains(category))category='전체';loadError='';manufacturer='전체';});}
+    try{final repo=MaterialRepository();final names=await repo.categories();final allowed=await repo.canAddCategory();if(mounted)setState((){canAdd=allowed;categories..clear()..addAll(protectedCategories.where((n)=>n!='거실 욕실'&&n!='안방 욕실'))..addAll(names.where((n)=>!protectedCategories.contains(n)));if(!categories.contains(category))category='전체';loadError='';});if(mounted)await fetchPage();}
     catch(e){if(mounted)setState(()=>loadError='조회 실패: $e');}
   }
   Future<void> edit([Map<String,String>? old]) async {
@@ -96,18 +110,8 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
   }
   @override
   Widget build(BuildContext context) {
-    final catalog = saved.where((p)=>showInactive || p['active']!='false').toList();
-    final brands = catalog.where((p)=>matchesCategory(p['category'])).map((p)=>p['제조사']!).toSet().toList()..sort();
-    final rows = catalog.where((p)=>matchesCategory(p['category']) && (manufacturer=='전체'||p['제조사']==manufacturer) &&
-      (p.values.join(' ').toLowerCase().contains(query.toLowerCase()) ||
-       (query.toLowerCase()=='lg' && p['제조사']=='LX Z:IN'))).toList();
-    rows.sort((a,b){
-      final c = categories.indexOf(a['category']!.endsWith('욕실')?'욕실':a['category']!).compareTo(categories.indexOf(b['category']!.endsWith('욕실')?'욕실':b['category']!));
-      if(c!=0)return c;
-      final field=sort=='제품명순'?'품목':'제조사';
-      final order=a[field]!.compareTo(b[field]!);
-      return order!=0?order:a['품목']!.compareTo(b['품목']!);
-    });
+    final rows=saved;
+    final visibleBrands={...brands,...rows.map((p)=>p['제조사']!),if(manufacturer!='전체')manufacturer}.toList()..sort();
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -115,18 +119,18 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
         const SizedBox(height:8),
         const Text('등록 제품',style:TextStyle(fontSize:13)),
         if(loadError.isNotEmpty) Text(loadError,style:const TextStyle(color:Colors.red)),
-        Row(children:[Checkbox(value:showInactive,onChanged:(v)=>setState((){showInactive=v??false;manufacturer='전체';})),const Text('사용 중지 포함')]),
+        Row(children:[Checkbox(value:showInactive,onChanged:(v){setState((){showInactive=v??false;manufacturer='전체';});filter();}),const Text('사용 중지 포함')]),
         const SizedBox(height:12),
         Row(children:[
           DropdownButton<String>(value:manufacturer,items:[
-            for(final c in ['전체',...brands]) DropdownMenuItem(value:c,child:Text(c=='전체'?'전체 제조사':c)),
-          ],onChanged:(v){if(v!=null && v!=manufacturer)setState(()=>manufacturer=v);}),
+            for(final c in ['전체',...visibleBrands]) DropdownMenuItem(value:c,child:Text(c=='전체'?'전체 제조사':c)),
+          ],onChanged:(v){if(v!=null && v!=manufacturer){setState(()=>manufacturer=v);filter();}}),
           const SizedBox(width:12),
-          DropdownButton<String>(value:sort,items:[for(final c in ['제조사순','제품명순']) DropdownMenuItem(value:c,child:Text(c))],onChanged:(v){if(v!=null&&v!=sort)setState(()=>sort=v);}),
+          DropdownButton<String>(value:sort,items:[for(final c in ['제조사순','제품명순']) DropdownMenuItem(value:c,child:Text(c))],onChanged:(v){if(v!=null&&v!=sort){setState(()=>sort=v);filter();}}),
           const SizedBox(width:12),
-          Text('${rows.length}개'),
+          Text('${pageIndex+1} 페이지'),
           const Spacer(),
-          Flexible(child:TextField(onChanged:(v)=>setState(()=>query=v.trim()),
+          Flexible(child:TextField(onChanged:(v){query=v.trim();debounce?.cancel();request++;debounce=Timer(const Duration(milliseconds:350),filter);},
             decoration:const InputDecoration(prefixIcon:Icon(Icons.search,size:18),hintText:'제품명 / 제조사 검색',isDense:true,border:OutlineInputBorder()))),
           const SizedBox(width:8),
           if(canAdd) IconButton(tooltip:'엑셀 양식 다운로드',onPressed:downloadMaterialTemplate,icon:const Icon(Icons.download,size:18)),
@@ -137,11 +141,11 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
         const SizedBox(height:12),
         Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
           SizedBox(width:144,child:ListView(children:[
-            for(final c in categories) Padding(padding:const EdgeInsets.only(bottom:2),child:ListTile(dense:true,visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),selected:c==category,selectedTileColor:const Color(0xffEAF0EE),title:Text(c,style:const TextStyle(fontSize:14)),trailing:canAdd&&!protectedCategories.contains(c)?IconButton(tooltip:'카테고리 삭제',icon:const Icon(Icons.close,size:16),onPressed:()=>deleteCategory(c)):null,onTap:(){if(c!=category)setState((){category=c;manufacturer='전체';});})),
+            for(final c in categories) Padding(padding:const EdgeInsets.only(bottom:2),child:ListTile(dense:true,visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),selected:c==category,selectedTileColor:const Color(0xffEAF0EE),title:Text(c,style:const TextStyle(fontSize:14)),trailing:canAdd&&!protectedCategories.contains(c)?IconButton(tooltip:'카테고리 삭제',icon:const Icon(Icons.close,size:16),onPressed:()=>deleteCategory(c)):null,onTap:(){if(c!=category){setState((){category=c;manufacturer='전체';brands=[];});filter();}})),
             if(canAdd) TextButton.icon(onPressed:addCategory,icon:const Icon(Icons.add,size:16),label:const Text('카테고리 추가',style:TextStyle(fontSize:13))),
           ])),
           const VerticalDivider(width:20,color:Color(0xffDDE5E3)),
-          Expanded(child:rows.isEmpty?const Center(child:Text('검색 결과가 없습니다.')):GridView.builder(
+          Expanded(child:loading?const Center(child:CircularProgressIndicator()):rows.isEmpty?const Center(child:Text('검색 결과가 없습니다.')):GridView.builder(
           gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:240,mainAxisExtent:190,crossAxisSpacing:10,mainAxisSpacing:10),
           itemCount:rows.length,itemBuilder:(context,i){
             final p=rows[i];
@@ -156,6 +160,7 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
               ])));
           })),
         ])),
+        Row(mainAxisAlignment:MainAxisAlignment.end,children:[IconButton(onPressed:loading||pageIndex==0?null:(){pageIndex--;fetchPage();},icon:const Icon(Icons.chevron_left)),Text('${pageIndex+1}'),IconButton(onPressed:loading||!more?null:(){pageIndex++;fetchPage();},icon:const Icon(Icons.chevron_right))]),
       ]),
     );
   }
