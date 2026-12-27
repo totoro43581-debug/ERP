@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../service/material_repository.dart';
 import 'material_editor.dart';
+import 'material_excel_import.dart';
 import '../project/widget/material_product_picker.dart';
 
 class MaterialManagementScreen extends StatefulWidget {
@@ -127,6 +128,8 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
           const Spacer(),
           Flexible(child:TextField(onChanged:(v)=>setState(()=>query=v.trim()),
             decoration:const InputDecoration(prefixIcon:Icon(Icons.search,size:18),hintText:'제품명 / 제조사 검색',isDense:true,border:OutlineInputBorder()))),
+          const SizedBox(width:8),
+          if(canAdd) OutlinedButton.icon(onPressed:()async{await importMaterials(context);if(mounted)await reload();},icon:const Icon(Icons.upload_file,size:16),label:const Text('엑셀 등록')),
           const SizedBox(width:8),
           FilledButton.icon(onPressed:canAdd?()=>edit():null,icon:const Icon(Icons.add,size:16),label:const Text('자재 등록')),
         ]),
