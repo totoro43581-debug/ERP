@@ -34,7 +34,7 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
     } finally {deleting=false;}
   }
   Future<void> detail(Map<String,String> p) async {
-    final modify=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final modify=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
       shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
       backgroundColor:Colors.white,surfaceTintColor:Colors.transparent,
       title:const Text('자재 상세정보',style:TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
@@ -46,8 +46,19 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
         for(final f in ['category','제조사','제품명 / 모델번호','규격','비고']) Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[SizedBox(width:100,child:Text(f=='category'?'카테고리':f=='제품명 / 모델번호'?'모델번호':f)),Expanded(child:Text((p[f]??'').isEmpty?'-':p[f]!))])),
         Text(p['id']==null?'테스트 제품':p['active']=='false'?'사용 중지':'사용 중'),
       ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('닫기')),if(canAdd&&p['id']!=null)FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('수정'))]));
-    if(mounted&&modify==true)await edit(p);
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기')),if(canAdd&&p['id']==null)FilledButton(onPressed:()=>Navigator.pop(ctx,'edit'),child:const Text('실제 자재로 등록')),if(canAdd&&p['id']!=null)...[TextButton(onPressed:()=>Navigator.pop(ctx,'delete'),child:const Text('삭제',style:TextStyle(color:Colors.red))),TextButton(onPressed:()=>Navigator.pop(ctx,'active'),child:Text(p['active']=='false'?'재활성화':'사용 중지')),FilledButton(onPressed:()=>Navigator.pop(ctx,'edit'),child:const Text('수정'))]]));
+    if(!mounted||modify==null)return;
+    if(modify=='edit'){await edit(p);return;}
+    if(deleting)return;
+    deleting=true;
+    try{
+      final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(modify=='delete'?'제품 삭제':'사용 상태 변경'),content:Text(modify=='delete'?'목록에서 삭제합니다. 기존 자료는 보존됩니다.':'제품의 사용 상태를 변경하시겠습니까?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('확인'))]));
+      if(!mounted||ok!=true)return;
+      final repo=MaterialRepository();
+      if(modify=='delete'){await repo.deleteProduct(p['id']!);}else{await repo.setActive(p['id']!,p['active']=='false');}
+      if(mounted)await reload();
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('처리 실패: $e')));}
+    finally{deleting=false;}
   }
   Future<void> addCategory() async {
     String name='',error='';
