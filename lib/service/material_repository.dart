@@ -9,8 +9,7 @@ class MaterialRepository {
   Future<bool> canAddCategory() async {
     final uid=_db.auth.currentUser?.id;
     if(uid==null)return false;
-    final row=await _db.from('hoho_staff').select('id').eq('id',uid).eq('active',true).eq('staff_role','최고관리자').maybeSingle();
-    return row!=null;
+    return await _db.rpc('hoho_material_can_manage') == true;
   }
   Future<void> addCategory(String name) async {
     await _db.from('hoho_material_categories').insert({'name':name.trim()}).select('name').single();
