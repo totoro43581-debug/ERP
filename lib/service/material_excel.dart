@@ -1,0 +1,89 @@
+import 'dart:typed_data';
+import 'dart:convert';
+import 'package:archive/archive.dart';
+import 'package:xml/xml.dart';
+
+class MaterialExcelRow {
+  final int number;
+  final Map<String,String> values;
+  final Uint8List? image;
+  final String? mime;
+  MaterialExcelRow(this.number,this.values,this.image,this.mime);
+}
+
+class MaterialExcel {
+  static const headers=['이미지','카테고리','제조사','제품명','모델번호','규격','비고'];
+  static Iterable<XmlElement> nodes(XmlNode n,String name)=>n.descendants.whereType<XmlElement>().where((e)=>e.name.local==name);
+  static String attr(XmlElement e,String name)=>e.attributes.where((a)=>a.name.local==name).map((a)=>a.value).firstOrNull??'';
+  static String resolve(String base,String target){
+    final parts=<String>[];
+    for(final p in (target.startsWith('/')?target.substring(1):base+target).split('/')){
+      if(p=='..'){if(parts.isEmpty)throw FormatException('잘못된 경로');parts.removeLast();}
+      else if(p.isNotEmpty&&p!='.')parts.add(p);
+    }
+    return parts.join('/');
+  }
+  static List<MaterialExcelRow> parse(Uint8List bytes){
+    if(bytes.length>30*1024*1024)throw FormatException('엑셀 최대 30MB');
+    final zip=ZipDecoder().decodeBytes(bytes);
+    if(zip.files.fold<int>(0,(n,f)=>n+f.size)>100*1024*1024)throw FormatException('압축 해제 용량 초과');
+    Uint8List read(String path){
+      final f=zip.findFile(path);
+      if(f==null)throw FormatException('파일 구성 누락: $path');
+      return Uint8List.fromList(f.content as List<int>);
+    }
+    XmlDocument doc(String path)=>XmlDocument.parse(utf8.decode(read(path)));
+    Map<String,String> rel(String path)=>{for(final e in nodes(doc(path),'Relationship')) attr(e,'Id'):attr(e,'Target')};
+    final book=doc('xl/workbook.xml');
+    final sheet=nodes(book,'sheet').first;
+    final sheetPath=resolve('xl/',rel('xl/_rels/workbook.xml.rels')[attr(sheet,'id')]!);
+    final worksheet=doc(sheetPath);
+    final strings=zip.findFile('xl/sharedStrings.xml')==null?<String>[]:nodes(doc('xl/sharedStrings.xml'),'si').map((e)=>nodes(e,'t').map((t)=>t.innerText).join()).toList();
+    final images=<int,Uint8List>{};
+    final mimes=<int,String>{};
+    String relationships(String path){final i=path.lastIndexOf('/');return '${path.substring(0,i+1)}_rels/${path.substring(i+1)}.rels';}
+    String folder(String path)=>path.substring(0,path.lastIndexOf('/')+1);
+    for(final drawing in nodes(worksheet,'drawing')){
+      final dp=resolve(folder(sheetPath),rel(relationships(sheetPath))[attr(drawing,'id')]!);
+      final links=rel(relationships(dp));
+      for(final anchor in doc(dp).rootElement.childElements){
+        final from=nodes(anchor,'from').firstOrNull;
+        final blip=nodes(anchor,'blip').firstOrNull;
+        if(blip==null)continue;
+        if(from==null)throw FormatException('셀에 고정되지 않은 이미지');
+        final row=int.parse(nodes(from,'row').first.innerText)+1;
+        final col=int.parse(nodes(from,'col').first.innerText);
+        if(col!=0||row<2||images.containsKey(row))throw FormatException('$row행: A열에 이미지 한 장만 삽입하세요.');
+        final path=resolve(folder(dp),links[attr(blip,'embed')]!);
+        final ext=path.split('.').last.toLowerCase();
+        final mime={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp'}[ext];
+        final data=read(path);
+        if(mime==null||data.length>5242880)throw FormatException('$row행: 지원 이미지 형식 또는 5MB 제한 확인');
+        images[row]=data;mimes[row]=mime;
+      }
+    }
+    if(zip.files.any((f)=>f.name.contains('richData/')))throw FormatException('셀 안에 배치된 그림 대신 셀 위에 배치된 그림을 사용하세요.');
+    final result=<MaterialExcelRow>[];
+    bool header=false;
+    for(final row in nodes(worksheet,'row')){
+      final n=int.parse(attr(row,'r'));
+      final cells=<String,String>{};
+      for(final c in nodes(row,'c')){
+        final col=attr(c,'r').replaceAll(RegExp(r'[0-9]'),'');
+        if(nodes(c,'f').isNotEmpty)throw FormatException('$n행: 수식 대신 값을 입력하세요.');
+        var v=nodes(c,'v').firstOrNull?.innerText??'';
+        if(attr(c,'t')=='s')v=strings[int.parse(v)];
+        if(attr(c,'t')=='inlineStr')v=nodes(c,'t').map((t)=>t.innerText).join();
+        cells[col]=v.trim();
+      }
+      if(n==1){for(var i=1;i<headers.length;i++){if(cells[String.fromCharCode(65+i)]!=headers[i])throw FormatException('엑셀 양식의 열 제목을 확인하세요.');}header=true;continue;}
+      if(cells.values.every((v)=>v.isEmpty)&&!images.containsKey(n))continue;
+      final p={'category':cells['B']??'','제조사':cells['C']??'','품목':cells['D']??'','제품명 / 모델번호':cells['E']??'','규격':cells['F']??'','비고':cells['G']??''};
+      if(p.values.take(4).any((v)=>v.isEmpty))throw FormatException('$n행: 카테고리, 제조사, 제품명, 모델번호 필수');
+      result.add(MaterialExcelRow(n,p,images[n],mimes[n]));
+    }
+    if(!header||result.isEmpty||result.length>500)throw FormatException('양식 및 등록 건수(1~500)를 확인하세요.');
+    if(images.keys.any((n)=>!result.any((r)=>r.number==n)))throw FormatException('제품 행 없는 이미지');
+    return result;
+  }
+}
