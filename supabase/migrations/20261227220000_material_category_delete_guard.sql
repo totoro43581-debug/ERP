@@ -1,0 +1,3 @@
+alter table public.hoho_material_products add constraint material_category_fk foreign key(category) references public.hoho_material_categories(name) on delete restrict;
+grant delete on public.hoho_material_categories to authenticated;
+create policy category_delete on public.hoho_material_categories for delete to authenticated using ((select public.hoho_material_can_manage()) and name not in ('도배지','바닥재','필름','타일','중문','가구','주방','욕실','조명','기타','거실 욕실','안방 욕실'));
