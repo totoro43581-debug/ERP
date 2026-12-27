@@ -36,7 +36,7 @@ class MaterialRepository {
     if(matches.isEmpty)return null;
     final r=matches.single;
     if(r['deleted']==true)throw StateError('삭제된 제품입니다.');
-    return {'id':r['id'].toString(),'imagePath':r['image_path'].toString(),'active':r['active'].toString(),'규격':r['specification'].toString(),'비고':r['note'].toString()};
+    return {'category':r['category'].toString(),'제조사':r['manufacturer'].toString(),'품목':r['product_name'].toString(),'제품명 / 모델번호':r['model_no'].toString(),'id':r['id'].toString(),'imagePath':r['image_path'].toString(),'active':r['active'].toString(),'규격':r['specification'].toString(),'비고':r['note'].toString()};
   }
   Future<void> setActive(String id,bool active) async {
     await _db.from('hoho_material_products').update({'active':active}).eq('id',id).eq('deleted',false).select('id').single();
@@ -52,12 +52,19 @@ class MaterialRepository {
     return path;
   }
   Future<String> imageUrl(String path)=>_db.storage.from('material-images').createSignedUrl(path,3600);
-  Future<void> save(Map<String,String> p) async {
+  Future<void> save(Map<String,String> p,{Map<String,String>? expected}) async {
     final data = {'category':p['category'],'manufacturer':p['제조사'],'product_name':p['품목'],'model_no':p['제품명 / 모델번호'],'specification':p['규격'],'note':p['비고'],'image_path':p['imagePath']??'', 'active':p['active']!='false'};
     if(p['id']==null) {
       await _db.from('hoho_material_products').insert(data).select('id').single();
     } else {
-      await _db.from('hoho_material_products').update(data).eq('id',p['id']!).eq('deleted',false).select('id').single();
+      var update=_db.from('hoho_material_products').update(data).eq('id',p['id']!).eq('deleted',false);
+      if(expected!=null){
+        for(final e in {'category':'category','manufacturer':'제조사','product_name':'품목','model_no':'제품명 / 모델번호','specification':'규격','note':'비고','image_path':'imagePath'}.entries){
+          update=update.eq(e.key,expected[e.value]!);
+        }
+        update=update.eq('active',expected['active']=='true');
+      }
+      await update.select('id').single();
     }
   }
 }
