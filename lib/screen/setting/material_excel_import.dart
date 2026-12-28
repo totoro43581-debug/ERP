@@ -5,10 +5,14 @@ import 'package:flutter/foundation.dart';
 import '../../service/material_excel.dart';
 import '../../service/material_repository.dart';
 
-void downloadMaterialTemplate(){
-  final url=html.Url.createObjectUrlFromBlob(html.Blob([MaterialExcel.template()],'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
+Future<void> downloadMaterialTemplate(BuildContext context) async {
+  try {
+  final headers=await MaterialRepository().templateHeaders();
+  if(!context.mounted)return;
+  final url=html.Url.createObjectUrlFromBlob(html.Blob([MaterialExcel.template(headers:headers)],'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
   html.AnchorElement(href:url)..download='HOHO_자재등록.xlsx'..click();
   Future<void>.delayed(const Duration(seconds:10),()=>html.Url.revokeObjectUrl(url));
+  } catch(e){if(context.mounted)await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('양식 다운로드 실패'),content:Text('$e'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));}
 }
 
 Future<void> importMaterials(BuildContext context) async {
