@@ -21,7 +21,7 @@ class UiButton extends StatelessWidget {
     required this.text,
     required this.onTap,
     this.style = UiButtonStyle.primary,
-    this.height = 40,
+    this.height = 36,
     this.padding = const EdgeInsets.symmetric(horizontal: 14),
   });
 
@@ -30,7 +30,7 @@ class UiButton extends StatelessWidget {
     final bool enabled = onTap != null;
 
     Color bg() {
-      if (!enabled) return const Color(0xFFDCEEFF);
+      if (!enabled) return UiTokens.selected;
       switch (style) {
         case UiButtonStyle.primary:
           return UiTokens.primary;
@@ -64,13 +64,13 @@ class UiButton extends StatelessWidget {
       height: height,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(6),
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
             color: bg(),
             border: border(),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(6),
           ),
           alignment: Alignment.center,
           child: Text(
