@@ -30,6 +30,7 @@ Future<void> importMaterials(BuildContext context) async {
     final loaded=reader.onLoadEnd.first;
     reader.readAsArrayBuffer(file);
     await loaded;
+    if(reader.error!=null)throw FormatException('엑셀 파일 읽기 실패');
     final raw=reader.result;
     final bytes=raw is ByteBuffer?raw.asUint8List():raw as Uint8List;
     final rows=MaterialExcel.parse(bytes);
@@ -52,7 +53,7 @@ Future<void> importMaterials(BuildContext context) async {
       title:const Text('엑셀 일괄 등록',style:TextStyle(fontSize:16)),
       content:SizedBox(width:600,height:360,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('신규 ${existing.where((e)=>e==null).length}건 / 수정 ${existing.where((e)=>e!=null).length}건 / 이미지 ${rows.where((r)=>r.image!=null).length}건'),
-        if(busy||done>0)...[LinearProgressIndicator(value:done/rows.length),Text('$done / ${rows.length} 처리, 실패 ${failures.length}건')],
+        if(busy||done>0)...[LinearProgressIndicator(value:done/rows.length),Text('$done / ${rows.length} 처리 · 성공 ${done-failures.length}건 · 실패 ${failures.length}건')],
         Expanded(child:ListView.builder(itemCount:rows.length,itemBuilder:(context,i)=>ListTile(dense:true,
           leading:rows[i].image==null?const Icon(Icons.image_not_supported_outlined):Image.memory(rows[i].image!,width:40,height:40,cacheWidth:120,fit:BoxFit.contain,errorBuilder:(context,error,stack)=>const Icon(Icons.broken_image_outlined)),
           title:Text('${rows[i].number}행 · ${rows[i].values['품목']}'),
