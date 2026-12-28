@@ -110,6 +110,23 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
   }
   @override
   Widget build(BuildContext context) {
+    final toolbarOutline=OutlinedButton.styleFrom(
+      foregroundColor:const Color(0xff285B51),backgroundColor:Colors.white,
+      side:const BorderSide(color:Color(0xff829994)),
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(5)),
+      padding:const EdgeInsets.symmetric(horizontal:12),
+      minimumSize:const Size(0,36),visualDensity:VisualDensity.standard,
+      tapTargetSize:MaterialTapTargetSize.shrinkWrap,
+      textStyle:const TextStyle(fontSize:13,fontWeight:FontWeight.w500),
+    );
+    final toolbarFilled=FilledButton.styleFrom(
+      backgroundColor:const Color(0xff285B51),foregroundColor:Colors.white,
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(5)),
+      padding:const EdgeInsets.symmetric(horizontal:12),
+      minimumSize:const Size(0,36),visualDensity:VisualDensity.standard,
+      tapTargetSize:MaterialTapTargetSize.shrinkWrap,
+      textStyle:const TextStyle(fontSize:13,fontWeight:FontWeight.w500),
+    );
     final rows=saved;
     final visibleBrands={...brands,...rows.map((p)=>p['제조사']!),if(manufacturer!='전체')manufacturer}.toList()..sort();
     return Padding(
@@ -130,13 +147,18 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
           const SizedBox(width:12),
           Text('${pageIndex+1} 페이지'),
           const Spacer(),
-          Flexible(child:TextField(onChanged:(v){query=v.trim();debounce?.cancel();request++;debounce=Timer(const Duration(milliseconds:350),filter);},
-            decoration:const InputDecoration(prefixIcon:Icon(Icons.search,size:18),hintText:'제품명 / 제조사 검색',isDense:true,border:OutlineInputBorder()))),
+          Flexible(child:SizedBox(height:36,child:TextField(onChanged:(v){query=v.trim();debounce?.cancel();request++;debounce=Timer(const Duration(milliseconds:350),filter);},
+            textAlignVertical:TextAlignVertical.center,
+            style:const TextStyle(fontSize:13),
+            decoration:const InputDecoration(prefixIcon:Icon(Icons.search,size:18),prefixIconConstraints:BoxConstraints(minWidth:36,minHeight:36),hintText:'제품명 / 제조사 검색',isDense:true,contentPadding:EdgeInsets.symmetric(horizontal:12,vertical:0),border:OutlineInputBorder(borderRadius:BorderRadius.all(Radius.circular(5)),borderSide:BorderSide(color:Color(0xffDDE5E3))),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.all(Radius.circular(5)),borderSide:BorderSide(color:Color(0xffDDE5E3))))))),
           const SizedBox(width:8),
-          if(canAdd) OutlinedButton.icon(onPressed:()=>downloadMaterialTemplate(context),icon:const Icon(Icons.download,size:16),label:const Text('양식 다운로드')),
-          if(canAdd) OutlinedButton.icon(onPressed:()async{await importMaterials(context);if(mounted)await reload();},icon:const Icon(Icons.upload_file,size:16),label:const Text('엑셀 등록')),
-          const SizedBox(width:8),
-          FilledButton.icon(onPressed:canAdd?()=>edit():null,icon:const Icon(Icons.add,size:16),label:const Text('자재 등록')),
+          if(canAdd) ...[
+            SizedBox(height:36,child:OutlinedButton.icon(style:toolbarOutline,onPressed:()=>downloadMaterialTemplate(context),icon:const Icon(Icons.download,size:16),label:const Text('양식 다운로드'))),
+            const SizedBox(width:8),
+            SizedBox(height:36,child:OutlinedButton.icon(style:toolbarOutline,onPressed:()async{await importMaterials(context);if(mounted)await reload();},icon:const Icon(Icons.upload_file,size:16),label:const Text('엑셀 등록'))),
+            const SizedBox(width:8),
+          ],
+          SizedBox(height:36,child:FilledButton.icon(style:toolbarFilled,onPressed:canAdd?()=>edit():null,icon:const Icon(Icons.add,size:16),label:const Text('자재 등록'))),
         ]),
         const SizedBox(height:12),
         Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
