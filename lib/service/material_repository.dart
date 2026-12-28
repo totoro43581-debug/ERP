@@ -5,6 +5,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class MaterialRepository {
   final _db = Supabase.instance.client;
+  Future<List<String>> templateHeaders() async {
+    final row=await _db.from('hoho_material_templates').select('headers').eq('version',1).single();
+    return List<String>.from(row['headers'] as List);
+  }
   Future<List<String>> categories() async {
     final rows=await _db.from('hoho_material_categories').select('name').order('name');
     return rows.map((r)=>r['name'].toString()).toList();
