@@ -58,18 +58,18 @@ class MyApp extends StatelessWidget {
       title: 'Hoho ERP',
       theme: ThemeData(
         useMaterial3: true,
-        scaffoldBackgroundColor: Colors.white,
-        elevatedButtonTheme: ElevatedButtonThemeData(style:ElevatedButton.styleFrom(foregroundColor:Colors.white,backgroundColor:Colors.black)),
+        scaffoldBackgroundColor: const Color(0xFFF6F8F8),
+        elevatedButtonTheme: ElevatedButtonThemeData(style:ElevatedButton.styleFrom(foregroundColor:Colors.white,backgroundColor:const Color(0xFF527F7B))),
         fontFamily: 'Pretendard',
 
         // ============================================================
         // 수정1차(누적): 팝업/다이얼로그 배경을 항상 White로 고정(에러 없는 안전 버전)
         // ============================================================
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFDCEEFF),
+          seedColor: const Color(0xFF527F7B),
           brightness: Brightness.light,
         ).copyWith(
-          secondary: Colors.black, error: Colors.black, onError: Colors.white, surfaceContainerHighest: const Color(0xFFDCEEFF), surfaceContainerLow:Colors.white, surfaceContainer:Colors.white, surface: Colors.white, surfaceTint: Colors.transparent, primary: Colors.black, onPrimary: Colors.white, primaryContainer: const Color(0xFFDCEEFF), onPrimaryContainer: Colors.black, onSurface: Colors.black,
+          secondary: const Color(0xFF3E6663), error: const Color(0xFFB34A4A), onError: Colors.white, surfaceContainerHighest: const Color(0xFFE8F0EF), surfaceContainerLow:Colors.white, surfaceContainer:Colors.white, surface: Colors.white, surfaceTint: Colors.transparent, primary: const Color(0xFF527F7B), onPrimary: Colors.white, primaryContainer: const Color(0xFFE8F0EF), onPrimaryContainer: Colors.black, onSurface: const Color(0xFF263332),
         ),
 
         dialogTheme: const DialogThemeData(
