@@ -24,6 +24,18 @@ class MaterialRepository {
   Future<void> addCategory(String name) async {
     await _db.from('hoho_material_categories').insert({'name':name.trim()}).select('name').single();
   }
+  Future<List<String>> manufacturers({required String category,bool includeInactive=false}) async {
+    final names=<String>{};
+    for(var offset=0;;offset+=500){
+      var q=_db.from('hoho_material_products').select('manufacturer,id').eq('deleted',false);
+      if(!includeInactive)q=q.eq('active',true);
+      if(category!='전체')q=q.inFilter('category',category=='욕실'?['욕실','거실 욕실','안방 욕실']:[category]);
+      final rows=await q.order('manufacturer').order('id').range(offset,offset+499);
+      names.addAll(rows.map((r)=>r['manufacturer'].toString()).where((v)=>v.isNotEmpty&&v!='전체'));
+      if(rows.length<500)break;
+    }
+    return names.toList()..sort();
+  }
   Future<List<Map<String,String>>> page({required String category,String manufacturer='전체',String search='',String sort='제조사순',bool includeInactive=false,int offset=0,int size=48,bool picker=false}) async {
     var q=_db.from('hoho_material_products').select('id,category,manufacturer,product_name,model_no,specification,note,image_path,active').eq('deleted',false);
     if(!includeInactive)q=q.eq('active',true);
