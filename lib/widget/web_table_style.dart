@@ -15,7 +15,7 @@ class WebTableStyle {
   // 헤더 배경색
   // ---------------------------------------------------------------
   static WidgetStateProperty<Color?> headingRowColor() {
-    return WidgetStateProperty.all(const Color(0xFFDCEEFF));
+    return WidgetStateProperty.all(const Color(0xFFE8F0EF));
   }
 
   // ---------------------------------------------------------------
@@ -25,7 +25,7 @@ class WebTableStyle {
     return const TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w700,
-      color: Color(0xFF000000),
+      color: Color(0xFF263332),
     );
   }
 
@@ -36,7 +36,7 @@ class WebTableStyle {
     return const TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w400,
-      color: Color(0xFF000000),
+      color: Color(0xFF263332),
     );
   }
 }
