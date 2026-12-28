@@ -7,9 +7,11 @@ import '../../service/material_repository.dart';
 
 Future<void> downloadMaterialTemplate(BuildContext context) async {
   try {
-  final headers=await MaterialRepository().templateHeaders();
+  final repo=MaterialRepository();
+  final headers=await repo.templateHeaders();
+  final categories=await repo.categories();
   if(!context.mounted)return;
-  final url=html.Url.createObjectUrlFromBlob(html.Blob([MaterialExcel.template(headers:headers)],'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
+  final url=html.Url.createObjectUrlFromBlob(html.Blob([MaterialExcel.template(headers:headers,categories:categories)],'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
   html.AnchorElement(href:url)..download='HOHO_자재등록.xlsx'..click();
   Future<void>.delayed(const Duration(seconds:10),()=>html.Url.revokeObjectUrl(url));
   } catch(e){if(context.mounted)await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('양식 다운로드 실패'),content:Text('$e'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));}
@@ -37,7 +39,7 @@ Future<void> importMaterials(BuildContext context) async {
     final existing=<Map<String,String>?>[];
     for(final row in rows){
       final p=row.values;
-      if(!categories.contains(p['category']))throw FormatException('${row.number}행: 등록되지 않은 카테고리');
+      if(!categories.contains(p['category']))throw FormatException('${row.number}행: 등록되지 않은 카테고리: ${p['category']}\n허용 목록: ${categories.join(', ')}');
       final key=[p['category'],p['제조사'],p['제품명 / 모델번호']].map((v)=>v!.toLowerCase()).join('\u0000');
       if(!keys.add(key))throw FormatException('${row.number}행: 엑셀 내 중복 모델');
       existing.add(await repo.findImportProduct(p));
@@ -76,6 +78,6 @@ Future<void> importMaterials(BuildContext context) async {
         },child:const Text('등록 실행'))],
     ))));
   }catch(e){
-    if(context.mounted)await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('엑셀 확인'),content:Text('$e'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
+    if(context.mounted)await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),title:const Text('엑셀 확인',style:TextStyle(fontSize:16)),content:SizedBox(width:420,child:SingleChildScrollView(child:Text(e is FormatException?e.message:'$e'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
   }
 }
