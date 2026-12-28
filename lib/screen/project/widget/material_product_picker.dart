@@ -22,6 +22,15 @@ class MaterialSamplePreview extends StatelessWidget {
  const MaterialSamplePreview({super.key,required this.product,this.height=100});
  @override
  Widget build(BuildContext context) {
+   final image=_buildImage();
+   if(product['active']!='false')return image;
+   return SizedBox(height:height,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
+     image,
+     const Positioned.fill(child:IgnorePointer(child:ColoredBox(color:Color(0x55000000)))),
+     Center(child:Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:6),decoration:BoxDecoration(color:const Color(0xE6334140),borderRadius:BorderRadius.circular(5)),child:Text('사용 중지',style:TextStyle(color:Colors.white,fontSize:height>120?16:13,fontWeight:FontWeight.w600)))),
+   ]));
+ }
+ Widget _buildImage() {
    if((product['imagePath']??'').isNotEmpty)return _StoredMaterialImage(path:product['imagePath']!,height:height);
    if(product['id']!=null && !(product['제품명 / 모델번호']??'').startsWith('TEST-')) return Container(height:height,color:const Color(0xffF5F8F7),alignment:Alignment.center,child:const Text('이미지 미등록'));
    final i=int.tryParse(product['sampleIndex']??'${(int.tryParse((product['제품명 / 모델번호']??'').replaceFirst('TEST-',''))??1)-1}')??0;
