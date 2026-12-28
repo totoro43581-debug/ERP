@@ -2,36 +2,47 @@ import 'package:flutter/material.dart';
 import '../../../service/erp_store.dart';
 import '../../../service/estimate_material_analyzer.dart';
 
-Future<void> showEstimateMaterialAnalysis(BuildContext context,String projectId,List<String> rooms) async {
+Future<List<Map<String,String>>?> showEstimateMaterialAnalysis(BuildContext context,String projectId,List<String> rooms) async {
   try {
     final project=(await ErpStore.instance.collection('receptions').doc(projectId).get()).data();
-    if(!context.mounted)return;
+    if(!context.mounted)return null;
     final id=(project?['contractEstimate']??'').toString();
     final snapshot=project?['contractEstimateSnapshot'];
-    if(id.isEmpty || snapshot is! Map || snapshot['estimateId']?.toString()!=id || snapshot['estimate'] is! Map) {
-      throw StateError('확정 계약 견적서 스냅샷이 없습니다. 계약 정보를 확인하세요.');
+    Map? estimate;
+    var testMode=false;
+    if(projectId=='008f9d92-a801-4e73-9687-5ea9d6a6e2a1'){
+      final test=(await ErpStore.instance.collection('estimates').doc('729e2e8c-3f37-4d67-9125-43012f4d6e98').get()).data();
+      if(test!=null && test['isTestEstimate']==true && test['isDeleted']!=true && test['receptionId']==projectId){
+        estimate=test;
+        testMode=true;
+      }
     }
-    final estimate=snapshot['estimate'] as Map;
+    if(estimate==null && id.isNotEmpty && snapshot is Map && snapshot['estimateId']?.toString()==id && snapshot['estimate'] is Map){
+      estimate=snapshot['estimate'] as Map;
+    }
+    if(estimate==null)throw StateError('확정 계약 견적서 스냅샷이 없습니다. 계약 정보를 확인하세요.');
     final raw=estimate['estimateLines'];
     if(raw is! List || raw.any((v)=>v is! Map)) {
       throw StateError('계약 견적 항목을 확인할 수 없습니다.');
     }
     final scopes=EstimateMaterialAnalyzer.analyze(raw.map((v)=>Map<String,dynamic>.from(v as Map)));
-    if(!context.mounted)return;
-    await showDialog<void>(context:context,builder:(_)=>_ScopeDialog(scopes:scopes,rooms:rooms));
+    if(!context.mounted)return null;
+    return await showDialog<List<Map<String,String>>>(context:context,builder:(_)=>_ScopeDialog(scopes:scopes,rooms:rooms,testMode:testMode));
   } catch(e) {
     if(context.mounted) await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('견적 공간 분석'),
       content:Text(e is StateError?e.message.toString():'계약 견적서를 불러오지 못했습니다.'),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기'))],
     ));
+    return null;
   }
 }
 
 class _ScopeDialog extends StatefulWidget {
   final List<MaterialScope> scopes;
   final List<String> rooms;
-  const _ScopeDialog({required this.scopes,required this.rooms});
+  final bool testMode;
+  const _ScopeDialog({required this.scopes,required this.rooms,required this.testMode});
   @override
   State<_ScopeDialog> createState()=>_ScopeDialogState();
 }
@@ -42,10 +53,10 @@ class _ScopeDialogState extends State<_ScopeDialog> {
   final confirmed=<int>{};
   @override
   Widget build(BuildContext context)=>AlertDialog(
-    title:const Text('견적 공간 분석 · 검토'),
+    title:Text(widget.testMode?'견적 공간 분석 · 9차 더미':'견적 공간 분석 · 검토'),
     content:SizedBox(width:680,height:480,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('분석 대상 ${scopes.length}개 · 제외 ${widget.scopes.length-scopes.length}개'),
-      const Text('현재는 검토용입니다. 공간 선택은 저장되지 않습니다.',style:TextStyle(fontSize:13)),
+      const Text('공간을 지정한 항목만 화면에 적용합니다. 미지정 항목은 추후 확인하세요.',style:TextStyle(fontSize:13)),
       const Divider(),
       Expanded(child:ListView.builder(itemCount:scopes.length,itemBuilder:(context,i){
         final s=scopes[i];
@@ -60,6 +71,6 @@ class _ScopeDialogState extends State<_ScopeDialog> {
         ]));
       })),
     ])),
-    actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('닫기'))],
+    actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(context,[for(var i=0;i<scopes.length;i++) if(confirmed.contains(i)||scopes[i].status==MaterialScopeStatus.suggested) for(final room in selected[i]) {'공간':room,'category':scopes[i].category,'부위':scopes[i].part}]),child:const Text('선택 항목 적용'))],
   );
 }
