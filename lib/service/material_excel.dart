@@ -91,10 +91,14 @@ class MaterialExcel {
         if(attr(c,'t')=='inlineStr')v=nodes(c,'t').map((t)=>t.innerText).join();
         cells[col]=v.trim();
       }
-      if(n==1){for(var i=1;i<headers.length;i++){if(cells[String.fromCharCode(65+i)]!=headers[i])throw FormatException('엑셀 양식의 열 제목을 확인하세요.');}header=true;continue;}
+      if(n==1){for(var i=0;i<headers.length;i++){if(cells[String.fromCharCode(65+i)]!=headers[i])throw FormatException('엑셀 양식의 열 제목을 확인하세요.');}header=true;continue;}
       if(cells.values.every((v)=>v.isEmpty)&&!images.containsKey(n))continue;
       final p={'category':cells['B']??'','제조사':cells['C']??'','품목':cells['D']??'','제품명 / 모델번호':cells['E']??'','규격':cells['F']??'','비고':cells['G']??''};
       if(p.values.take(4).any((v)=>v.isEmpty))throw FormatException('$n행: 카테고리, 제조사, 제품명, 모델번호 필수');
+      for(final e in p.entries){
+        final limit=e.key=='규격'||e.key=='비고'?500:e.key=='category'?40:120;
+        if(e.value.length>limit)throw FormatException('$n행: ${e.key} 최대 $limit자');
+      }
       result.add(MaterialExcelRow(n,p,images[n],mimes[n]));
     }
     if(!header||result.isEmpty||result.length>500)throw FormatException('양식 및 등록 건수(1~500)를 확인하세요.');
