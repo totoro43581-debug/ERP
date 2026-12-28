@@ -133,7 +133,7 @@ class _MaterialManagementScreenState extends State<MaterialManagementScreen> {
           Flexible(child:TextField(onChanged:(v){query=v.trim();debounce?.cancel();request++;debounce=Timer(const Duration(milliseconds:350),filter);},
             decoration:const InputDecoration(prefixIcon:Icon(Icons.search,size:18),hintText:'제품명 / 제조사 검색',isDense:true,border:OutlineInputBorder()))),
           const SizedBox(width:8),
-          if(canAdd) IconButton(tooltip:'엑셀 양식 다운로드',onPressed:downloadMaterialTemplate,icon:const Icon(Icons.download,size:18)),
+          if(canAdd) OutlinedButton.icon(onPressed:()=>downloadMaterialTemplate(context),icon:const Icon(Icons.download,size:16),label:const Text('양식 다운로드')),
           if(canAdd) OutlinedButton.icon(onPressed:()async{await importMaterials(context);if(mounted)await reload();},icon:const Icon(Icons.upload_file,size:16),label:const Text('엑셀 등록')),
           const SizedBox(width:8),
           FilledButton.icon(onPressed:canAdd?()=>edit():null,icon:const Icon(Icons.add,size:16),label:const Text('자재 등록')),
