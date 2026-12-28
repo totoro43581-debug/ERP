@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'material_product_picker.dart';
+import '../../../service/project_material_repository.dart';
+import 'dart:convert';
 import '../../../service/material_repository.dart';
 
 class MaterialDraft {
+  int revision = 0;
+  bool loaded = false;
+  String savedSnapshot = '';
   String category = '중문';
   final rows = <Map<String,String>>[];
   final rooms = <String>['현관','거실·주방','안방','방1','방2','방3','거실 욕실','안방 욕실','베란다'];
@@ -10,7 +15,8 @@ class MaterialDraft {
 
 class ProjectMaterialTab extends StatefulWidget {
   final MaterialDraft draft;
-  const ProjectMaterialTab({super.key, required this.draft});
+  final String projectId;
+  const ProjectMaterialTab({super.key, required this.draft, this.projectId = ''});
   @override
   State<ProjectMaterialTab> createState() => _ProjectMaterialTabState();
 }
@@ -18,7 +24,48 @@ class ProjectMaterialTab extends StatefulWidget {
 class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
   final categories = ['중문','바닥재','도배지','필름','가구','주방','타일','거실 욕실','안방 욕실','기타','조명'];
   @override
-  void initState(){super.initState();loadCategories();}
+  void initState(){super.initState();loadCategories();if(!widget.draft.loaded) loadSaved();}
+  final _repository = ProjectMaterialRepository();
+  bool busy = false;
+  String? loadError;
+  String get snapshot => jsonEncode([rows,rooms]);
+  bool get dirty => widget.draft.loaded && snapshot != widget.draft.savedSnapshot;
+  Future<void> loadSaved() async {
+    setState((){busy=true;loadError=null;});
+    try {
+      final data=await _repository.load(widget.projectId);
+      final revision=(data['revision'] as num).toInt();
+      final loadedRows=(data['rows'] as List).map((r)=>Map<String,String>.from(r as Map)).toList();
+      final loadedRooms=List<String>.from(data['rooms'] as List);
+      if(!mounted)return;
+      setState((){
+        rows..clear()..addAll(loadedRows);
+        if(revision>0){rooms..clear()..addAll(loadedRooms);}
+        widget.draft.revision=revision;
+        widget.draft.loaded=true;
+        widget.draft.savedSnapshot=snapshot;
+      });
+    } catch(e){if(mounted)setState(()=>loadError='저장 내역을 불러오지 못했습니다.');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> save() async {
+    if(busy||!dirty)return;
+    if(rows.any((r)=>(r['id']??'').isEmpty)){
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('테스트 제품은 저장할 수 없습니다.')));
+      return;
+    }
+    final draft=widget.draft;
+    final captured=snapshot;
+    setState(()=>busy=true);
+    try{
+      final revision=await _repository.save(widget.projectId,draft.revision,rows.map((r)=>Map<String,String>.from(r)).toList(),List<String>.from(rooms));
+      draft.revision=revision;
+      draft.savedSnapshot=captured;
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('마감재 저장 완료')));
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString().contains('revision conflict')?'다른 직원이 수정했습니다. 입력 내용을 확인한 후 프로젝트를 다시 열어주세요.':'저장 실패 · 입력 내용은 유지됩니다.')));
+    }finally{if(mounted)setState(()=>busy=false);}
+  }
   Future<void> loadCategories() async {
     try{final names=await MaterialRepository().categories();if(mounted)setState((){for(final n in names){if(!categories.contains(n)&&n!='욕실')categories.add(n);}});}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('추가 카테고리를 불러오지 못했습니다.')));}
@@ -123,6 +170,8 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
 
   @override
   Widget build(BuildContext context) {
+    if(busy)return const Center(child:CircularProgressIndicator());
+    if(loadError!=null)return Column(children:[Text(loadError!),TextButton(onPressed:loadSaved,child:const Text('다시 시도'))]);
     final visible = rows.where((r)=>r['category']==category).toList();
     return Container(
       padding:const EdgeInsets.all(16),
@@ -130,12 +179,14 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[
           const Expanded(child:Text('마감재 관리',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold))),
+          FilledButton(onPressed:dirty?save:null,child:const Text('저장')),
+          const SizedBox(width:8),
           OutlinedButton(onPressed:rows.isEmpty?null:preview,child:const Text('제안서 미리보기')),
           const SizedBox(width:8),
           FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add,size:16),label:const Text('제품 검색 / 추가'),style:FilledButton.styleFrom(backgroundColor:teal)),
         ]),
         const SizedBox(height:8),
-        const Text('임시 작성 화면 · 서버 저장 전 단계입니다. 프로젝트 상세 화면을 나가면 입력 내용이 사라질 수 있습니다.',style:TextStyle(fontSize:13,color:Colors.brown)),
+        Text(dirty?'미저장 변경 사항이 있습니다. 저장 후 화면을 이동하세요.':'저장된 마감재 내역',style:TextStyle(fontSize:13,color:dirty?Colors.brown:teal)),
         const SizedBox(height:12),
         Row(children:[const Expanded(child:Text('공간 구성',style:TextStyle(fontWeight:FontWeight.bold))),TextButton(onPressed:addRoom,child:const Text('+ 공간 추가'))]),
         Wrap(spacing:6,runSpacing:4,children:[for(final room in rooms) InputChip(label:Text(room),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),onDeleted:rows.any((r)=>r['공간']==room)?null:()=>setState(()=>rooms.remove(room)))]),
