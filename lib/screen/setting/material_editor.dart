@@ -52,7 +52,7 @@ Future<bool?> editMaterial(BuildContext context,String category,[Map<String,Stri
       actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(ctx,false),child:const Text('취소')),FilledButton(onPressed:busy?null:()async{
         if(!form.currentState!.validate())return;
         refresh((){busy=true;error='';});
-        try{final repo=MaterialRepository();if(image!=null){values['imagePath']=await repo.uploadImage(image!,mime);image=null;}await repo.save(values,expected:old == null || old['id'] == null ? null : old);if(ctx.mounted){refresh(()=>busy=false);Navigator.pop(ctx,true);}}
+        try{final repo=MaterialRepository();final duplicate=await repo.findImportProduct(values);if(duplicate!=null&&duplicate['id']!=values['id'])throw StateError('동일 카테고리·제조사·모델번호 제품이 이미 등록되어 있습니다.');if(image!=null){values['imagePath']=await repo.uploadImage(image!,mime);image=null;}await repo.save(values,expected:old == null || old['id'] == null ? null : old);if(ctx.mounted){refresh(()=>busy=false);Navigator.pop(ctx,true);}}
         catch(e){if(ctx.mounted)refresh((){busy=false;error='저장 실패: $e';});}
       },child:Text(busy?'저장 중':'저장'))],
     ),
