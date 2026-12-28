@@ -273,7 +273,7 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
           onOpenEstimateEdit: widget.onOpenEstimateEdit,
         );
       case 5:
-        return ProjectMaterialTab(key: ValueKey(_s(widget.projectData['id'] ?? widget.projectData['docId'])), draft: _materialDraft);
+        return ProjectMaterialTab(key: ValueKey(_s(widget.projectData['id'] ?? widget.projectData['docId'])), draft: _materialDraft, projectId: _s(widget.projectData['id'] ?? widget.projectData['docId']));
       case 7:
         final siteId = _s(widget.projectData['id'] ?? widget.projectData['docId']);
         if (siteId.isEmpty) return const Text('프로젝트 식별 정보가 없습니다.');
