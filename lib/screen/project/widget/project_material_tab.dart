@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'material_product_picker.dart';
+import 'estimate_material_analysis_dialog.dart';
 import '../../../service/project_material_repository.dart';
 import 'dart:convert';
 import '../../../service/material_repository.dart';
@@ -182,6 +183,8 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[
           const Expanded(child:Text('마감재 관리',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold))),
+          OutlinedButton(onPressed:widget.projectId.isEmpty?null:()=>showEstimateMaterialAnalysis(context,widget.projectId,List<String>.from(rooms)),child:const Text('견적 공간 분석')),
+          const SizedBox(width:8),
           FilledButton(onPressed:dirty?save:null,child:const Text('저장')),
           const SizedBox(width:8),
           OutlinedButton(onPressed:rows.isEmpty?null:preview,child:const Text('제안서 미리보기')),
