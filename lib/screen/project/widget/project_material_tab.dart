@@ -10,6 +10,7 @@ class MaterialDraft {
   bool loaded = false;
   String savedSnapshot = '';
   String category = '중문';
+  final scopes=<Map<String,String>>[];
   final rows = <Map<String,String>>[];
   final rooms = <String>['현관','거실·주방','안방','방1','방2','방3','거실 욕실','안방 욕실','베란다'];
 }
@@ -70,6 +71,54 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
   Future<void> loadCategories() async {
     try{final names=await MaterialRepository().categories();if(mounted)setState((){for(final n in names){if(!categories.contains(n)&&n!='욕실')categories.add(n);}});}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('추가 카테고리를 불러오지 못했습니다.')));}
+  }
+  bool spaceMode=true;
+  String selectedRoom='현관';
+  List<Map<String,String>> get scopes=>widget.draft.scopes;
+  Future<void> analyze() async {
+    final result=await showEstimateMaterialAnalysis(context,widget.projectId,List<String>.from(rooms));
+    if(!mounted||result==null)return;
+    setState((){
+      scopes.clear();
+      final seen=<String>{};
+      for(final item in result){
+        final parts=item['부위']=='벽·천장'?['벽','천장']:[item['부위']??''];
+        for(final part in parts){
+          final slot={...item,'부위':part};
+          if(seen.add(jsonEncode(slot)))scopes.add(slot);
+        }
+      }
+      if(scopes.isNotEmpty)selectedRoom=scopes.first['공간']!;
+      spaceMode=true;
+    });
+  }
+  Future<void> selectSlot(Map<String,String> slot) async {
+    final product=await pickMaterial(context,slot['category']!);
+    if(!mounted||product==null)return;
+    setState((){
+      rows.removeWhere((r)=>r['공간']==slot['공간']&&r['category']==slot['category']&&r['부위']==slot['부위']);
+      rows.add({...product,...slot,'적용 위치':"${slot['공간']} · ${slot['부위']}"});
+      if(!rooms.contains(slot['공간']))rooms.add(slot['공간']!);
+    });
+  }
+  Widget spaceView(){
+    final names=<String>{...scopes.map((s)=>s['공간']!),...rows.map((r)=>r['공간']??'미지정')}.toList();
+    final room=names.contains(selectedRoom)?selectedRoom:(names.isEmpty?'':names.first);
+    final slots=scopes.where((s)=>s['공간']==room).toList();
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      const Text('공간 구성',style:TextStyle(fontWeight:FontWeight.bold)),
+      if(names.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('견적 공간 분석을 실행하여 필요한 공간과 선정 항목을 구성하세요.')),
+      Wrap(spacing:6,runSpacing:6,children:[for(final n in names) OutlinedButton(style:OutlinedButton.styleFrom(backgroundColor:n==room?const Color(0xffEAF0EE):Colors.white),onPressed:()=>setState(()=>selectedRoom=n),child:Text(n))]),
+      const Divider(height:24),
+      if(room.isNotEmpty)Text(room,style:const TextStyle(fontWeight:FontWeight.bold)),
+      for(final slot in slots) Builder(builder:(context){
+        final matches=rows.where((r)=>r['공간']==slot['공간']&&r['category']==slot['category']&&r['부위']==slot['부위']);
+        return ListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text("${slot['category']} · ${slot['부위']}"),subtitle:Text(matches.isEmpty?'미선정':matches.first['품목']??'선정 완료'),trailing:OutlinedButton(onPressed:()=>selectSlot(slot),child:Text(matches.isEmpty?'제품 선택':'변경')));
+      }),
+      for(final r in rows.where((r)=>(r['공간']??'미지정')==room && !slots.any((s)=>s['category']==r['category']&&s['부위']==r['부위'])))
+        ListTile(dense:true,title:Text(r['품목']??''),subtitle:Text(r['category']??'')),
+      if(scopes.isNotEmpty)const Text('분석 항목은 현재 세션에만 유지됩니다. 선정 제품은 저장 버튼으로 저장할 수 있습니다.',style:TextStyle(fontSize:12)),
+    ]);
   }
   static const teal = Color(0xff285B51);
   String get category => widget.draft.category;
@@ -183,17 +232,20 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[
           const Expanded(child:Text('마감재 관리',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold))),
-          OutlinedButton(onPressed:widget.projectId.isEmpty?null:()=>showEstimateMaterialAnalysis(context,widget.projectId,List<String>.from(rooms)),child:const Text('견적 공간 분석')),
+          OutlinedButton(onPressed:widget.projectId.isEmpty?null:analyze,child:const Text('견적 공간 분석')),
           const SizedBox(width:8),
           FilledButton(onPressed:dirty?save:null,child:const Text('저장')),
           const SizedBox(width:8),
           OutlinedButton(onPressed:rows.isEmpty?null:preview,child:const Text('제안서 미리보기')),
           const SizedBox(width:8),
-          FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add,size:16),label:const Text('제품 검색 / 추가'),style:FilledButton.styleFrom(backgroundColor:teal)),
+          if(!spaceMode) FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add,size:16),label:const Text('제품 검색 / 추가'),style:FilledButton.styleFrom(backgroundColor:teal)),
         ]),
         const SizedBox(height:8),
         Text(dirty?'미저장 변경 사항이 있습니다. 저장 후 화면을 이동하세요.':'저장된 마감재 내역',style:TextStyle(fontSize:13,color:dirty?Colors.brown:teal)),
         const SizedBox(height:12),
+        Wrap(spacing:8,children:[OutlinedButton(onPressed:()=>setState(()=>spaceMode=true),child:const Text('공간별 보기')),OutlinedButton(onPressed:()=>setState(()=>spaceMode=false),child:const Text('자재별 보기'))]),
+        const SizedBox(height:12),
+        if(spaceMode) spaceView() else ...[
         Wrap(spacing:6,runSpacing:6,children:[for(final c in categories) OutlinedButton(
           style:OutlinedButton.styleFrom(backgroundColor:c==category?const Color(0xffEAF0EE):Colors.white,foregroundColor:teal,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6))),
           onPressed:()=>{if(category!=c) setState(()=>category=c)},child:Text(c))]),
@@ -229,6 +281,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
             ]),
           )),
         ])),
+        ],
       ]),
     );
   }
