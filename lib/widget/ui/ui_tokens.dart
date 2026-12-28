@@ -8,20 +8,21 @@ import 'package:flutter/material.dart';
 
 class UiTokens {
   // Color
-  static const Color bg = Color(0xFFFFFFFF);
+  static const Color bg = Color(0xFFF6F8F8);
   static const Color surface = Colors.white;
-  static const Color line = Color(0xFFDCEEFF);
-  static const Color text = Color(0xFF000000);
-  static const Color subText = Color(0xFF000000);
-  static const Color disabled = Color(0xFF000000);
+  static const Color line = Color(0xFFDCE5E3);
+  static const Color text = Color(0xFF263332);
+  static const Color subText = Color(0xFF536865);
+  static const Color disabled = Color(0xFF71817F);
 
   // Accent (필요시 프로젝트 컬러로 변경)
-  static const Color primary = Color(0xFF000000); // indigo-ish
-  static const Color danger = Color(0xFF000000);
+  static const Color primary = Color(0xFF527F7B);
+  static const Color selected = Color(0xFFE8F0EF);
+  static const Color danger = Color(0xFFB34A4A);
 
   // Radius
-  static const double r12 = 12.0;
-  static const double r16 = 16.0;
+  static const double r12 = 6.0;
+  static const double r16 = 6.0;
 
   // Spacing
   static const double p8 = 8.0;
@@ -36,10 +37,10 @@ class UiTokens {
   // Shadow (웹 화이트 카드 톤)
   static List<BoxShadow> shadowSoft() => [
     const BoxShadow(
-      blurRadius: 16,
+      blurRadius: 4,
       spreadRadius: 0,
-      offset: Offset(0, 6),
-      color: Color(0x14000000),
+      offset: Offset(0, 1),
+      color: Color(0x08000000),
     ),
   ];
 
