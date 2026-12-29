@@ -52,6 +52,7 @@ class _ScopeDialogState extends State<_ScopeDialog> {
   late final List<Set<String>> selected=scopes.map((s)=>s.spaces.toSet()).toList();
   late final List<String> rooms=<String>{'현관','거실','주방','안방','방1','방2','방3','복도','거실 욕실','안방 욕실','베란다',...widget.rooms.where((r)=>r!='거실·주방'),...scopes.expand((s)=>s.spaces)}.toList();
   final confirmed=<int>{};
+  final touched=<int>{};
   bool showAutomatic=false;
   List<String> allowed(MaterialScope s) {
     if(s.spaces.isNotEmpty && s.status==MaterialScopeStatus.suggested)return s.spaces;
@@ -64,22 +65,22 @@ class _ScopeDialogState extends State<_ScopeDialog> {
     content:SizedBox(width:680,height:480,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('통합 선정 항목 ${scopes.length}개 · 자동 지정 ${scopes.where((s)=>s.status==MaterialScopeStatus.suggested).length}개 · 확인 필요 ${scopes.where((s)=>s.status==MaterialScopeStatus.review).length}개'),
       CheckboxListTile(dense:true,contentPadding:EdgeInsets.zero,title:const Text('자동 지정 항목도 표시'),value:showAutomatic,onChanged:(v)=>setState(()=>showAutomatic=v??false)),
-      const Text('공간을 지정한 항목만 화면에 적용합니다. 미지정 항목은 추후 확인하세요.',style:TextStyle(fontSize:13)),
+      const Text('공간을 선택하면 바로 적용 대상에 포함됩니다. 미지정 항목은 추후 확인하세요.',style:TextStyle(fontSize:13)),
       const Divider(),
       Expanded(child:ListView.builder(itemCount:scopes.length,itemBuilder:(context,i){
         final s=scopes[i];
         if(!showAutomatic&&s.status==MaterialScopeStatus.suggested)return const SizedBox.shrink();
         return Padding(padding:const EdgeInsets.only(bottom:12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text('${s.category} · ${s.part} (관련 품목 ${groups[i].length}개)',style:const TextStyle(fontWeight:FontWeight.bold)),
-          Text('${s.category} / ${s.part} · ${confirmed.contains(i)?'확인 완료':s.status==MaterialScopeStatus.suggested?'자동 제안':'확인 필요'}'),
+          Text('${s.category} / ${s.part} · ${(confirmed.contains(i)||(touched.contains(i)&&selected[i].isNotEmpty))?'선택 완료':s.status==MaterialScopeStatus.suggested?'자동 제안':'확인 필요'}'),
           Wrap(spacing:6,runSpacing:4,children:[
-            for(final room in allowed(s)) FilterChip(label:Text(room),selected:selected[i].contains(room),onSelected:(v)=>setState((){if(v){selected[i].add(room);}else{selected[i].remove(room);}confirmed.remove(i);})),
+            for(final room in allowed(s)) FilterChip(label:Text(room),selected:selected[i].contains(room),onSelected:(v)=>setState((){if(v){selected[i].add(room);}else{selected[i].remove(room);}touched.add(i);confirmed.remove(i);})),
           ]),
           TextButton(onPressed:selected[i].isEmpty?null:()=>setState(()=>confirmed.add(i)),child:const Text('공간 확인')),
           const Divider(),
         ]));
       })),
     ])),
-    actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(context,[for(var i=0;i<scopes.length;i++) if(confirmed.contains(i)||scopes[i].status==MaterialScopeStatus.suggested) for(final room in selected[i]) {'공간':room,'category':scopes[i].category,'부위':scopes[i].part}]),child:const Text('선택 항목 적용'))],
+    actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(context,[for(var i=0;i<scopes.length;i++) if(confirmed.contains(i)||touched.contains(i)||scopes[i].status==MaterialScopeStatus.suggested) for(final room in selected[i]) {'공간':room,'category':scopes[i].category,'부위':scopes[i].part}]),child:const Text('선택 항목 적용'))],
   );
 }
