@@ -15,6 +15,9 @@ class FakeMaterials implements ProjectMaterialRepository {
     'material_scopes': [],
     'excluded_slots': [],
   };
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
   bool fail = false;
   int saves = 0;
 

@@ -1,0 +1,32 @@
+name: ERP development checks
+on:
+  push:
+    branches: [refactor/erp-widget-parts]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: erp-dev-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Material persistence regression
+        run: flutter test --platform chrome test/project_material_persistence_test.dart test/estimate_material_analyzer_test.dart
+      - name: Analyze
+        if: ${{ !cancelled() }}
+        run: dart analyze lib
+      - name: Full browser tests
+        if: ${{ !cancelled() }}
+        run: flutter test --platform chrome
+      - name: Build web (no deployment)
+        if: ${{ !cancelled() }}
+        run: flutter build web --no-wasm-dry-run
