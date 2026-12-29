@@ -12,7 +12,8 @@ class MaterialDraft {
   String category = '중문';
   final scopes=<Map<String,String>>[];
   final rows = <Map<String,String>>[];
-  final rooms = <String>['현관','거실·주방','안방','방1','방2','방3','거실 욕실','안방 욕실','베란다'];
+  static const defaultRooms=['현관','거실','주방','안방','방1','방2','방3','복도','거실 욕실','안방 욕실','베란다'];
+  final rooms = <String>[...defaultRooms];
 }
 
 class ProjectMaterialTab extends StatefulWidget {
@@ -42,7 +43,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       if(!mounted)return;
       setState((){
         rows..clear()..addAll(loadedRows);
-        if(revision>0){rooms..clear()..addAll(loadedRooms);}
+        if(revision>0){rooms..clear()..addAll(loadedRooms.expand((r)=>r=='거실·주방'?['거실','주방']:[r]).toSet());}
         widget.draft.revision=revision;
         widget.draft.loaded=true;
         widget.draft.savedSnapshot=snapshot;
@@ -88,7 +89,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
           if(seen.add(jsonEncode(slot)))scopes.add(slot);
         }
       }
-      if(scopes.isNotEmpty)selectedRoom=scopes.first['공간']!;
+      if(!rooms.contains(selectedRoom)&&rooms.isNotEmpty)selectedRoom=rooms.first;
       spaceMode=true;
     });
   }
@@ -102,12 +103,12 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
     });
   }
   Widget spaceView(){
-    final names=<String>{...scopes.map((s)=>s['공간']!),...rows.map((r)=>r['공간']??'미지정')}.toList();
+    final names=<String>{...rooms,if(rows.any((r)=>!rooms.contains(r['공간'])))'미지정'}.toList();
     final room=names.contains(selectedRoom)?selectedRoom:(names.isEmpty?'':names.first);
     final slots=scopes.where((s)=>s['공간']==room).toList();
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      const Text('공간 구성',style:TextStyle(fontWeight:FontWeight.bold)),
-      if(names.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('견적 공간 분석을 실행하여 필요한 공간과 선정 항목을 구성하세요.')),
+      Row(children:[const Expanded(child:Text('공간 구성',style:TextStyle(fontWeight:FontWeight.bold))),TextButton(onPressed:addRoom,child:const Text('+ 공간 추가')),TextButton(onPressed:manageRooms,child:const Text('공간 편집'))]),
+      if(rooms.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('견적 공간 분석을 실행하여 필요한 공간과 선정 항목을 구성하세요.')),
       Wrap(spacing:6,runSpacing:6,children:[for(final n in names) OutlinedButton(style:OutlinedButton.styleFrom(backgroundColor:n==room?const Color(0xffEAF0EE):Colors.white),onPressed:()=>setState(()=>selectedRoom=n),child:Text(n))]),
       const Divider(height:24),
       if(room.isNotEmpty)Text(room,style:const TextStyle(fontWeight:FontWeight.bold)),
@@ -115,7 +116,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
         final matches=rows.where((r)=>r['공간']==slot['공간']&&r['category']==slot['category']&&r['부위']==slot['부위']);
         return ListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text("${slot['category']} · ${slot['부위']}"),subtitle:Text(matches.isEmpty?'미선정':matches.first['품목']??'선정 완료'),trailing:OutlinedButton(onPressed:()=>selectSlot(slot),child:Text(matches.isEmpty?'제품 선택':'변경')));
       }),
-      for(final r in rows.where((r)=>(r['공간']??'미지정')==room && !slots.any((s)=>s['category']==r['category']&&s['부위']==r['부위'])))
+      for(final r in rows.where((r)=>(rooms.contains(r['공간'])?r['공간']:'미지정')==room && !slots.any((s)=>s['category']==r['category']&&s['부위']==r['부위'])))
         ListTile(dense:true,title:Text(r['품목']??''),subtitle:Text(r['category']??'')),
       if(scopes.isNotEmpty)const Text('분석 항목은 현재 세션에만 유지됩니다. 선정 제품은 저장 버튼으로 저장할 수 있습니다.',style:TextStyle(fontSize:12)),
     ]);
@@ -128,6 +129,20 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
   bool get structured => category == '도배지' || category == '바닥재' || category == '타일';
   static const tileRooms = ['욕실','베란다','현관','주방벽'];
   List<String> get applicableRooms => category=='타일'?tileRooms:rooms;
+  Future<void> manageRooms() async {
+    final choices=<String>{...MaterialDraft.defaultRooms,...rooms,...scopes.map((s)=>s['공간']!),...rows.map((r)=>r['공간']).whereType<String>()};
+    final active=rooms.toSet();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
+      title:const Text('공간 포함 / 제외'),
+      content:SizedBox(width:420,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        const Text('선정 제품이 있는 공간은 제품 보호를 위해 제외할 수 없습니다.'),
+        for(final room in choices) CheckboxListTile(title:Text(room),value:active.contains(room),onChanged:rows.any((r)=>r['공간']==room)?null:(v)=>refresh((){if(v==true){active.add(room);}else{active.remove(room);}})),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('적용'))],
+    )));
+    if(!mounted||ok!=true)return;
+    setState((){rooms..clear()..addAll(choices.where(active.contains));scopes.removeWhere((s)=>!rooms.contains(s['공간']));});
+  }
   Future<void> addRoom() async {
     String name = '';
     final result = await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
