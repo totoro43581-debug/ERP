@@ -93,6 +93,12 @@
 - **시작점**: `lib/main.dart`
 - **인증 및 백엔드**: 인증은 Supabase Auth, 업무 데이터는 `lib/service/erp_store.dart`와 `supabase/migrations`의 SQL 함수로 관리 (비밀 키와 기기별 SDK 경로는 저장소에 기록 금지)
 - **기기 병행 작업**: 집 PC와 노트북을 병행하므로 작업 전 `git status -sb`와 원격 브랜치를 확인하고 로컬 변경을 보존
+- **사용자 로컬 실행 환경 및 고정 단축키 (2026-12-29 사용자 지정)**: Flutter Web을 Chrome에서 실행하며, 다음 IDE 단축키를 기본 작업 절차로 사용합니다.
+  - `Ctrl + Num1`: Git Pull (현재 작업 브랜치의 원격 변경 사항 내려받기).
+  - `Ctrl + Num2`: Flutter Hot Restart (실행 중인 Chrome 앱에 최신 코드 반영).
+  - 에이전트가 원격 개발 브랜치에 커밋한 뒤 사용자에게 로컬 반영을 안내할 때는 **Ctrl + Num1 → Pull 성공 확인 → Ctrl + Num2** 순서로 안내합니다.
+  - 정상 상황에서는 매번 터미널 명령 입력, Flutter 종료·재실행 또는 Windows 데스크톱 실행을 요구하지 않습니다. Pull 충돌, 브랜치 불일치, Hot Restart 실패 등 예외 상황에서만 원인에 맞는 추가 명령을 안내합니다. 로컬 실행 및 반영 여부를 직접 확인하지 못한 경우 완료로 단정하지 않습니다.
+  - 이 규칙은 새 채팅방 및 다른 에이전트에도 동일하게 적용합니다. 작업 시작 시 최신 개발 브랜치의 AGENTS.md를 읽고 기존 규칙과 함께 준수합니다.
 - **코드 검증**:
   - `flutter pub get`
   - `dart analyze lib`
