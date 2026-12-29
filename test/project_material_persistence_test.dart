@@ -46,7 +46,7 @@ void main() {
   Future<void> open(WidgetTester tester, FakeMaterials repo, MaterialDraft draft) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: ProjectMaterialTab(key: ObjectKey(draft), draft: draft,
-        projectId:'test-project', repository:repo, categoryLoader:() async => [],
+        projectId:'test-project', projectName:'검증 프로젝트', repository:repo, categoryLoader:() async => [],
         analysisLoader:(context,id,rooms) async => [
           {'공간':'현관','category':'필름','부위':'창틀'},
         ]),
@@ -133,6 +133,43 @@ void main() {
     await open(tester,repo,reopened);
     expect(reopened.rows.singleWhere((r)=>r['공간']=='거실')['특이사항'],'거실 메모');
     expect(saveButton(tester).onPressed,isNull);
+  });
+
+  testWidgets('proposal shows stored room selection, pending slots and work notes', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo=FakeMaterials();
+    repo.data['excluded_slots']=[jsonEncode(['현관','타일','바닥'])];
+    repo.data['material_scopes']=[{'공간':'현관','category':'특수 마감','부위':'손잡이'}];
+    final row=(repo.data['rows'] as List).single as Map;
+    row['규격']='900 x 2100';
+    row['제품명 / 모델번호']='MODEL-01';
+    final draft=MaterialDraft();
+    await open(tester,repo,draft);
+    await tester.tap(find.text('제안서 미리보기'));
+    await tester.pumpAndSettle();
+    final dialog=find.byType(AlertDialog);
+    Finder inDialog(String value)=>find.descendant(of:dialog,matching:find.text(value));
+    expect(inDialog('검증 프로젝트'),findsOneWidget);
+    expect(inDialog('저장본 v1 · 검토용 초안'),findsOneWidget);
+    expect(inDialog('선정 1 / 4 · 미선정 3 · 구성 외 0'),findsOneWidget);
+    expect(inDialog('작업내용: 문틀 전체'),findsOneWidget);
+    expect(inDialog('특이사항: 보존 메모'),findsOneWidget);
+    expect(inDialog('규격: 900 x 2100'),findsOneWidget);
+    expect(inDialog('타일 · 바닥'),findsNothing);
+    expect(inDialog('특수 마감 · 손잡이'),findsOneWidget);
+    expect(repo.saves,0);
+    await tester.tap(inDialog('닫기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('견적 공간 분석'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('제안서 미리보기'));
+    await tester.pumpAndSettle();
+    expect(inDialog('미저장 변경 포함 · 검토용 초안'),findsOneWidget);
+    expect(inDialog('선정 1 / 5 · 미선정 4 · 구성 외 0'),findsOneWidget);
+    expect(repo.saves,0);
   });
 
   testWidgets('failed save retains analysis and permits retry', (tester) async {

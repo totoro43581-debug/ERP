@@ -136,3 +136,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - 자재 이미지 경량화: material_repository.dart 신규 업로드 JPEG 최대 1600px 및 320px 썸네일 별도 저장, material_product_picker.dart 목록 썸네일 조회. 기존 경로 유지. 브라우저 실행 및 Storage 권한 검증 미완료.
 
 - 2026-12-29 마감재 영속성: `project_material_tab.dart`의 MaterialDraft(선정 제품, 공간, 분석 적용 항목, 제외 슬롯, revision)와 `lib/service/project_material_repository.dart`의 저장/조회 RPC 연동. `test/project_material_persistence_test.dart`에서 신규 draft 재진입과 저장 실패 후 재시도 검증. DB 왕복/롤백 테스트 통과, Flutter 실행 결과는 CI 확인 필요.
+
+- 마감재 제안서: `material_proposal_dialog.dart` 기존 미리보기 팝업 분리, 프로젝트명/저장 revision/미저장 표시, 공간별 선정·미선정 및 구성 외 항목, 제품 이미지·규격·작업 메모. 기존 마감재 선정 스냅샷을 읽기 전용으로 사용하며 PDF 출력은 미구현.

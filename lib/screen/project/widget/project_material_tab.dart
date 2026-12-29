@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'material_product_picker.dart';
+import 'material_proposal_dialog.dart';
 import 'estimate_material_analysis_dialog.dart';
 import '../../../service/project_material_repository.dart';
 import 'dart:convert';
@@ -20,12 +21,13 @@ class MaterialDraft {
 class ProjectMaterialTab extends StatefulWidget {
   final MaterialDraft draft;
   final String projectId;
+  final String projectName;
   final ProjectMaterialRepository? repository;
   final Future<List<String>> Function()? categoryLoader;
   final Future<List<Map<String,String>>?> Function(
       BuildContext, String, List<String>)? analysisLoader;
   const ProjectMaterialTab({super.key, required this.draft, this.projectId = '',
-    this.repository, this.categoryLoader, this.analysisLoader});
+    this.projectName = '', this.repository, this.categoryLoader, this.analysisLoader});
   @override
   State<ProjectMaterialTab> createState() => _ProjectMaterialTabState();
 }
@@ -311,24 +313,14 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
   }
 
   void preview() {
-    showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
-      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(6)),
-      title:const Text('동그라미하우스 · 마감재 제안 초안'),
-      content:SizedBox(width:720,height:520,child:ListView(children:[
-        const Text('검토용 초안 · 미저장 자료 및 테스트 제품이 포함될 수 있습니다.'),
-        for(final c in categories)
-          if(rows.any((r)=>r['category']==c)) ...[
-            const Divider(),
-            Text(c,style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
-            for(final r in rows.where((r)=>r['category']==c))
-              ListTile(
-                leading:SizedBox(width:80,height:48,child:ClipRect(child:MaterialSamplePreview(product:r))),
-                title:Text(r['품목']??''),
-                subtitle:Text([r['제조사'],r['제품명 / 모델번호'],r['적용 위치'],if(r['id']==null)'테스트 제품'].whereType<String>().where((v)=>v.isNotEmpty).join(' · ')),
-              ),
-          ],
-      ])),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기'))],
+    final requiredSlots = rooms.expand(activeSlots).toList();
+    showDialog<void>(context:context,builder:(_)=>MaterialProposalDialog(
+      projectName: widget.projectName,
+      revision: widget.draft.revision,
+      dirty: dirty,
+      rooms: List<String>.from(rooms),
+      slots: requiredSlots.map((s)=>Map<String,String>.from(s)).toList(),
+      rows: rows.map((r)=>Map<String,String>.from(r)).toList(),
     ));
   }
 
@@ -347,7 +339,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
           const SizedBox(width:8),
           FilledButton(onPressed:dirty?save:null,child:const Text('저장')),
           const SizedBox(width:8),
-          OutlinedButton(onPressed:rows.isEmpty?null:preview,child:const Text('제안서 미리보기')),
+          OutlinedButton(onPressed:rows.isEmpty&&rooms.expand(activeSlots).isEmpty?null:preview,child:const Text('제안서 미리보기')),
           const SizedBox(width:8),
           if(!spaceMode) FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add,size:16),label:const Text('제품 검색 / 추가'),style:FilledButton.styleFrom(backgroundColor:teal)),
         ]),
