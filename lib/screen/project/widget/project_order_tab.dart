@@ -38,7 +38,10 @@ class _ProjectOrderTabState extends State<ProjectOrderTab> {
     if(oldWidget.projectId!=widget.projectId) _source=_load();
   }
 
-  void _refresh()=>setState(()=>_source=_load());
+  void _refresh(){
+    final next=_load();
+    setState((){_source=next;});
+  }
 
   String _field(Map<String,String> row,String key,[String fallback='-']){
     final text=(row[key]??'').trim();
