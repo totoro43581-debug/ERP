@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoho/screen/project/widget/project_material_tab.dart';
+import 'package:hoho/screen/project/widget/project_order_tab.dart';
 import 'package:hoho/screen/project/widget/material_proposal_dialog.dart';
 import 'package:hoho/service/project_material_repository.dart';
 
@@ -44,6 +45,39 @@ class FakeMaterials implements ProjectMaterialRepository {
 }
 
 void main() {
+  testWidgets('procurement reads saved material candidates without creating orders', (tester) async {
+    final repo=FakeMaterials();
+    repo.data['rows']=[
+      {'id':'a','공간':'현관','category':'중문','부위':'중문','품목':'선정 중문','작업내용':'문틀 전체'},
+      {'id':'b','공간':'현관','category':'타일','부위':'바닥','품목':'제외 타일'},
+      {'공간':'현관','category':'조명','부위':'천장','품목':'샘플 조명'},
+      {'id':'c','공간':'미지정','category':'필름','부위':'창틀','품목':'공간 미확정 필름'},
+    ];
+    repo.data['excluded_slots']=[jsonEncode(['현관','타일','바닥'])];
+    var reads=0;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(
+      child:ProjectOrderTab(projectId:'test-project',loadMaterials:(id) async{
+        reads++;
+        expect(id,'test-project');
+        return repo.load(id);
+      }),
+    ))));
+    await tester.pumpAndSettle();
+    expect(find.text('마감재 저장본 v1 · 발주 후보 1건 · 확인 필요 3건'),findsOneWidget);
+    expect(find.text('선정 중문'),findsOneWidget);
+    expect(find.text('작업내용: 문틀 전체'),findsOneWidget);
+    expect(find.text('제외된 선정 항목'),findsOneWidget);
+    expect(find.text('테스트 제품'),findsOneWidget);
+    expect(find.text('적용 공간 확인 필요'),findsOneWidget);
+    expect(repo.saves,0);
+    repo.data['revision']=2;
+    await tester.tap(find.text('저장된 마감재 새로고침'));
+    await tester.pumpAndSettle();
+    expect(find.text('마감재 저장본 v2 · 발주 후보 1건 · 확인 필요 3건'),findsOneWidget);
+    expect(reads,2);
+    expect(repo.saves,0);
+  });
+
   test('print proposal uses escaped stored selections, pending slots and safe image URLs', () {
     final proposal=MaterialProposalDialog(projectName:'<현장> & 고객',revision:3,dirty:false,
       rooms:const ['현관'],

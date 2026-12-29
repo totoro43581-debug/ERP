@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'widget/project_expense_tab.dart';
 import 'widget/project_site_tab.dart';
 import 'widget/project_material_tab.dart';
+import 'widget/project_order_tab.dart';
 import 'package:hoho/screen/reception/reception_register_screen_web.dart';
 import 'package:hoho/service/erp_store.dart';
 import 'package:hoho/screen/project/widget/project_header_card.dart';
@@ -274,6 +275,9 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
         );
       case 5:
         return ProjectMaterialTab(key: ValueKey(_s(widget.projectData['id'] ?? widget.projectData['docId'])), draft: _materialDraft, projectId: _s(widget.projectData['id'] ?? widget.projectData['docId']), projectName: _s(widget.projectData['project']).ifEmpty(_s(widget.projectData['projectName'])));
+      case 6:
+        final orderProjectId = _s(widget.projectData['id'] ?? widget.projectData['docId']);
+        return ProjectOrderTab(key: ValueKey(orderProjectId), projectId: orderProjectId);
       case 7:
         final siteId = _s(widget.projectData['id'] ?? widget.projectData['docId']);
         if (siteId.isEmpty) return const Text('프로젝트 식별 정보가 없습니다.');
