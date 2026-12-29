@@ -4,6 +4,27 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SitePhotoRepository {
   final _db=Supabase.instance.client;
+  // Project-wide metadata in pages; keep only a few previews per trade.
+  Future<Map<String,List<Map<String,dynamic>>>> _previews(String project,String table,String fields,int perTrade) async {
+    final grouped=<String,List<Map<String,dynamic>>>{};
+    const batch=500;
+    for(var offset=0;;offset+=batch){
+      final page=await _db.from(table).select(fields).eq('project_id',project)
+        .order('created_at',ascending:false).order('id',ascending:false).range(offset,offset+batch-1);
+      for(final row in page){
+        final name=row['trade'].toString();
+        final records=grouped.putIfAbsent(name,()=>[]);
+        // One extra record lets the UI distinguish a truncated preview.
+        if(records.length<=perTrade)records.add(Map<String,dynamic>.from(row));
+      }
+      if(page.length<batch)break;
+    }
+    return grouped;
+  }
+  Future<Map<String,List<Map<String,dynamic>>>> memoPreviews(String project)=>
+    _previews(project,'hoho_site_memos','id,trade,memo,created_at',1);
+  Future<Map<String,List<Map<String,dynamic>>>> photoPreviews(String project)=>
+    _previews(project,'hoho_site_photos','id,trade,path,created_at',3);
   Future<Map<String,dynamic>> estimateTrades(String project) async {
     final result=await _db.rpc('hoho_site_estimate_trades',params:{'project_key':project});
     return Map<String,dynamic>.from(result as Map);
