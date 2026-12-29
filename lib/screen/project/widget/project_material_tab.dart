@@ -264,7 +264,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-        title: Text('$category 자재 ${old == null ? '추가' : '수정'}', style: const TextStyle(fontSize:16)),
+        title: Text('$category 자재 수정', style: const TextStyle(fontSize:16)),
         content: SizedBox(width:420, child: SingleChildScrollView(child: Form(key:form, child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [for(final f in fields) Padding(
@@ -282,7 +282,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       ),
     );
     if (!mounted || result == null) return;
-    setState(() { if(old == null) {rows.add(result);} else {rows[rows.indexOf(old)]=result;} });
+    setState(() { rows[rows.indexOf(old)]=result; });
   }
 
   void preview() {

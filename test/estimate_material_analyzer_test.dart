@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/service/estimate_material_analyzer.dart';
+import 'package:hoho/service/estimate_material_analyzer.dart';
 
 void main() {
   List<MaterialScope> analyze(String group,String name,{bool excluded=false}) =>
