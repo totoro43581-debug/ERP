@@ -5,18 +5,124 @@ import '../../../service/site_photo_repository.dart';
 
 class ProjectSiteTab extends StatefulWidget {
   final String projectId;
-  const ProjectSiteTab({super.key,required this.projectId});
+  final SitePhotoRepository? repository;
+  const ProjectSiteTab({super.key,required this.projectId,this.repository});
   @override State<ProjectSiteTab> createState()=>_ProjectSiteTabState();
 }
 class _ProjectSiteTabState extends State<ProjectSiteTab>{
-  final repo=SitePhotoRepository();
+  late final repo=widget.repository??SitePhotoRepository();
   final trades=['전체','철거','바닥철거','설비','전기','목공','타일시공','필름','도장','도배','바닥시공','가구','샷시시공','중문','유리','전체청소','기타'];
   String trade='전체',error='';
   bool busy=false,loading=true;
   int page=0,request=0;
   List<Map<String,dynamic>> rows=[];
   final urls=<String,Future<String>>{};
-  @override void initState(){super.initState();load();}
+  late Future<Map<String,dynamic>> estimate;
+  Future<List<Map<String,dynamic>>>? notes;
+  @override void initState(){super.initState();estimate=repo.estimateTrades(widget.projectId);load();}
+  void refreshEstimate(){
+    final next=repo.estimateTrades(widget.projectId);
+    setState((){estimate=next;});
+  }
+  void selectTrade(String value){
+    final next=value=='전체'?null:repo.memos(widget.projectId,value);
+    setState((){trade=value;page=0;notes=next;});
+    load();
+  }
+  Future<void> editMemo() async {
+    if(trade=='전체'||busy)return;
+    final selected=trade;
+    String value='',failure='';
+    bool saving=false;
+    final saved=await showDialog<bool>(context:context,barrierDismissible:false,
+      builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>PopScope(canPop:!saving,
+        child:AlertDialog(title:Text('$selected · 현장 메모'),
+          content:SizedBox(width:480,child:Column(mainAxisSize:MainAxisSize.min,children:[
+            TextFormField(autofocus:true,enabled:!saving,minLines:3,maxLines:6,maxLength:3000,
+              decoration:const InputDecoration(labelText:'작업 내용 / 현장 특이사항',border:OutlineInputBorder()),
+              onChanged:(v)=>value=v),
+            if(failure.isNotEmpty)Text(failure,style:const TextStyle(color:Colors.red)),
+          ])),
+          actions:[
+            TextButton(onPressed:saving?null:()=>Navigator.pop(ctx,false),child:const Text('취소')),
+            FilledButton(onPressed:saving?null:() async{
+              if(value.trim().isEmpty){update(()=>failure='메모 내용을 입력해 주세요.');return;}
+              update((){saving=true;failure='';});
+              try{
+                await repo.addMemo(widget.projectId,selected,value.trim());
+                if(ctx.mounted){update(()=>saving=false);Navigator.pop(ctx,true);}
+              }catch(_){if(ctx.mounted)update((){saving=false;failure='메모 저장 실패. 입력 내용은 유지됩니다.';});}
+            },child:Text(saving?'저장 중':'저장')),
+          ],
+        ),
+      )));
+    if(mounted&&saved==true&&trade==selected){
+      final next=repo.memos(widget.projectId,selected);
+      setState((){notes=next;});
+    }
+  }
+  Widget memoPanel()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    Row(children:[
+      const Expanded(child:Text('현장 메모',style:TextStyle(fontSize:15,fontWeight:FontWeight.bold))),
+      OutlinedButton.icon(onPressed:busy||trade=='전체'?null:editMemo,
+        icon:const Icon(Icons.edit_note),label:const Text('메모 추가')),
+    ]),
+    if(trade=='전체')const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('공정을 선택하면 해당 공정의 메모를 작성하고 확인할 수 있습니다.'))
+    else FutureBuilder<List<Map<String,dynamic>>>(future:notes,builder:(context,snapshot){
+      if(snapshot.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
+      if(snapshot.hasError)return Row(children:[
+        const Expanded(child:Text('메모 조회 실패')),
+        TextButton(onPressed:(){final next=repo.memos(widget.projectId,trade);setState((){notes=next;});},child:const Text('다시 시도')),
+      ]);
+      final records=snapshot.data??[];
+      if(records.isEmpty)return const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('등록된 메모가 없습니다.'));
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        for(final row in records)Container(
+          padding:const EdgeInsets.symmetric(vertical:9,horizontal:10),
+          margin:const EdgeInsets.only(bottom:6),
+          decoration:BoxDecoration(border:Border.all(color:const Color(0xffDDE5E3)),borderRadius:BorderRadius.circular(4)),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(DateTime.tryParse(row['created_at'].toString())?.toLocal().toString().split('.').first??'',style:const TextStyle(fontSize:12,color:Color(0xff66736F))),
+            const SizedBox(height:4),
+            SelectableText(row['memo'].toString(),style:const TextStyle(fontSize:14)),
+          ])),
+        if(records.length==100)const Text('최근 메모 100건을 표시합니다.',style:TextStyle(fontSize:12)),
+      ]);
+    }),
+    const Divider(height:24),
+  ]);
+  Widget estimatePanel()=>FutureBuilder<Map<String,dynamic>>(future:estimate,builder:(context,snapshot){
+    final data=snapshot.data??{};
+    final groups=(data['trades'] as List? ?? const []).map((v)=>Map<String,dynamic>.from(v as Map)).toList();
+    final names=groups.map((v)=>v['trade'].toString()).toSet();
+    final extra=trades.where((v)=>v!='전체'&&!names.contains(v)).toList();
+    Widget chip(String name,String label)=>ChoiceChip(label:Text(label),selected:trade==name,
+      onSelected:busy?null:(_)=>selectTrade(name));
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[
+        const Expanded(child:Text('견적 연동 공정',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold))),
+        OutlinedButton(onPressed:busy?null:refreshEstimate,child:const Text('견적 새로고침')),
+      ]),
+      if(snapshot.connectionState!=ConnectionState.done)const LinearProgressIndicator()
+      else if(snapshot.hasError)const Text('계약 견적 조회 실패 · 새로고침을 눌러 주세요.')
+      else if(groups.isEmpty)const Text('연결된 계약 견적에 포함된 공정이 없습니다.')
+      else ...[
+        Text(data['source']=='snapshot'?'확정 계약 견적 기준':'연결된 계약 견적 기준 · 확정 스냅샷 없음',
+          style:const TextStyle(fontSize:12,color:Color(0xff66736F))),
+        const SizedBox(height:6),
+        Wrap(spacing:6,runSpacing:6,children:[chip('전체','전체'),
+          for(final group in groups)chip(group['trade'].toString(),"${group['trade']} (${group['items']})")]),
+      ],
+      ExpansionTile(tilePadding:EdgeInsets.zero,title:const Text('기존 사진 공종 / 추가 공정',style:TextStyle(fontSize:13)),
+        children:[Align(alignment:Alignment.centerLeft,child:Wrap(spacing:6,runSpacing:6,children:[
+          if(groups.isEmpty)chip('전체','전체'),
+          for(final name in extra)chip(name,name),
+          if(trade!='전체'&&!names.contains(trade)&&!extra.contains(trade))chip(trade,trade),
+        ]))]),
+      const Divider(height:24),
+      if(trade!='전체')Padding(padding:const EdgeInsets.only(bottom:8),child:Text('선택 공정: $trade',style:const TextStyle(fontWeight:FontWeight.bold,color:Color(0xff285B51)))),
+    ]);
+  });
   Future<void> load() async{
     final token=++request;
     setState(()=>loading=true);
@@ -64,9 +170,11 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
   @override Widget build(BuildContext context)=>Container(
     padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Colors.white,border:Border.all(color:const Color(0xffDDE5E3)),borderRadius:BorderRadius.circular(6)),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      estimatePanel(),
+      memoPanel(),
       Row(children:[const Expanded(child:Text('현장 사진',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold))),IconButton(onPressed:busy?null:load,icon:const Icon(Icons.refresh)),FilledButton.icon(onPressed:busy||trade=='전체'?null:upload,icon:const Icon(Icons.upload),label:Text(busy?'등록 중':'사진 등록'))]),
       const SizedBox(height:8),
-      Wrap(spacing:6,runSpacing:6,children:[for(final t in trades)ChoiceChip(label:Text(t),selected:trade==t,onSelected:busy?null:(_){setState((){trade=t;page=0;});load();})]),
+
       const SizedBox(height:12),
       if(trade=='전체')const Text('사진을 등록하려면 공종을 선택하세요.'),
       if(loading)const LinearProgressIndicator() else if(error.isNotEmpty)Text(error) else if(rows.isEmpty)const Padding(padding:EdgeInsets.all(32),child:Center(child:Text('등록된 사진이 없습니다.'))) else GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:240,mainAxisExtent:190,crossAxisSpacing:8,mainAxisSpacing:8),itemCount:rows.length,itemBuilder:(context,i)=>photo(rows[i])),

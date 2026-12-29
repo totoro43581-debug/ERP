@@ -4,6 +4,19 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SitePhotoRepository {
   final _db=Supabase.instance.client;
+  Future<Map<String,dynamic>> estimateTrades(String project) async {
+    final result=await _db.rpc('hoho_site_estimate_trades',params:{'project_key':project});
+    return Map<String,dynamic>.from(result as Map);
+  }
+  Future<List<Map<String,dynamic>>> memos(String project,String trade) async {
+    final rows=await _db.from('hoho_site_memos').select('id,trade,memo,created_at')
+      .eq('project_id',project).eq('trade',trade).order('created_at',ascending:false)
+      .order('id',ascending:false).limit(100);
+    return List<Map<String,dynamic>>.from(rows);
+  }
+  Future<void> addMemo(String project,String trade,String memo) async {
+    await _db.from('hoho_site_memos').insert({'project_id':project,'trade':trade,'memo':memo});
+  }
   Future<List<Map<String,dynamic>>> load(String project,String trade,int offset) async {
     final q=_db.from('hoho_site_photos').select().eq('project_id',project);
     final rows=await (trade=='전체'?q:q.eq('trade',trade)).order('created_at',ascending:false).order('id').range(offset,offset+47);
