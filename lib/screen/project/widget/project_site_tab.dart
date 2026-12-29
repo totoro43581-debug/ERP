@@ -24,6 +24,7 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
     final next=repo.estimateTrades(widget.projectId);
     setState((){estimate=next;});
   }
+  String tradeLabel(String name)=>name=='주방가구(현장 미팅 이후 변동될 수 있습니다)'?'주방가구':name;
   void selectTrade(String value){
     final next=value=='전체'?null:repo.memos(widget.projectId,value);
     setState((){trade=value;page=0;notes=next;});
@@ -36,7 +37,7 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
     bool saving=false;
     final saved=await showDialog<bool>(context:context,barrierDismissible:false,
       builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>PopScope(canPop:!saving,
-        child:AlertDialog(title:Text('$selected · 현장 메모'),
+        child:AlertDialog(title:Text('${tradeLabel(selected)} · 현장 메모'),
           content:SizedBox(width:480,child:Column(mainAxisSize:MainAxisSize.min,children:[
             TextFormField(autofocus:true,enabled:!saving,minLines:3,maxLines:6,maxLength:3000,
               decoration:const InputDecoration(labelText:'작업 내용 / 현장 특이사항',border:OutlineInputBorder()),
@@ -95,7 +96,7 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
               final date=timestamp?.toString().substring(0,16)??'';
               final memo=row['memo'].toString();
               return InkWell(onTap:()=>showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
-                title:Text('$trade · 현장 메모',style:const TextStyle(fontSize:16)),
+                title:Text('${tradeLabel(trade)} · 현장 메모',style:const TextStyle(fontSize:16)),
                 content:SizedBox(width:480,child:SingleChildScrollView(child:SelectableText(memo))),
                 actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기'))])),
                 child:Padding(padding:const EdgeInsets.symmetric(vertical:5,horizontal:2),
@@ -133,7 +134,7 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
           style:const TextStyle(fontSize:12,color:Color(0xff66736F))),
         const SizedBox(height:3),
         Wrap(spacing:4,runSpacing:3,children:[chip('전체','전체'),
-          for(final group in groups)chip(group['trade'].toString(),"${group['trade']} (${group['items']})")]),
+          for(final group in groups)chip(group['trade'].toString(),tradeLabel(group['trade'].toString()))]),
       ],
       TextButton(style:_compact,onPressed:()=>setState(()=>showExtra=!showExtra),
         child:Row(mainAxisSize:MainAxisSize.min,children:[
@@ -142,10 +143,10 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
         ])),
       if(showExtra||groups.isEmpty)Wrap(spacing:4,runSpacing:3,children:[
         if(groups.isEmpty)chip('전체','전체'),
-        for(final name in extra)chip(name,name),
-        if(trade!='전체'&&!names.contains(trade)&&!extra.contains(trade))chip(trade,trade),
+        for(final name in extra)chip(name,tradeLabel(name)),
+        if(trade!='전체'&&!names.contains(trade)&&!extra.contains(trade))chip(trade,tradeLabel(trade)),
       ]),
-      if(!showExtra&&groups.isNotEmpty&&trade!='전체'&&!names.contains(trade))chip(trade,trade),
+      if(!showExtra&&groups.isNotEmpty&&trade!='전체'&&!names.contains(trade))chip(trade,tradeLabel(trade)),
     ]);
   });
   Future<void> load() async{
@@ -220,7 +221,7 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
     child:Padding(padding:const EdgeInsets.all(8),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       estimatePanel(),
       const Divider(height:10),
-      Text('선택 공정: $trade',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600,color:Color(0xff285B51))),
+      Text('선택 공정: ${tradeLabel(trade)}',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600,color:Color(0xff285B51))),
       const SizedBox(height:4),
       LayoutBuilder(builder:(context,constraints){
         if(constraints.maxWidth>=680){
