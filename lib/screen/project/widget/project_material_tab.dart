@@ -32,7 +32,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
   final _repository = ProjectMaterialRepository();
   bool busy = false;
   String? loadError;
-  String get snapshot => jsonEncode([rows,rooms]);
+  String get snapshot => jsonEncode([rows, rooms, scopes, widget.draft.excludedSlots.toList()..sort()]);
   bool get dirty => widget.draft.loaded && snapshot != widget.draft.savedSnapshot;
   Future<void> loadSaved() async {
     setState((){busy=true;loadError=null;});
@@ -41,9 +41,14 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       final revision=(data['revision'] as num).toInt();
       final loadedRows=(data['rows'] as List).map((r)=>Map<String,String>.from(r as Map)).toList();
       final loadedRooms=List<String>.from(data['rooms'] as List);
+      final loadedScopes=(data['material_scopes'] as List? ?? const [])
+          .map((s)=>Map<String,String>.from(s as Map)).toList();
+      final loadedExcluded=List<String>.from(data['excluded_slots'] as List? ?? const []);
       if(!mounted)return;
       setState((){
         rows..clear()..addAll(loadedRows);
+        scopes..clear()..addAll(loadedScopes);
+        widget.draft.excludedSlots..clear()..addAll(loadedExcluded);
         if(revision>0){rooms..clear()..addAll(loadedRooms.expand((r)=>r=='거실·주방'?['거실','주방']:[r]).toSet());}
         widget.draft.revision=revision;
         widget.draft.loaded=true;
@@ -62,7 +67,10 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
     final captured=snapshot;
     setState(()=>busy=true);
     try{
-      final revision=await _repository.save(widget.projectId,draft.revision,rows.map((r)=>Map<String,String>.from(r)).toList(),List<String>.from(rooms));
+      final revision=await _repository.save(widget.projectId,draft.revision,
+          rows.map((r)=>Map<String,String>.from(r)).toList(),List<String>.from(rooms),
+          scopes: scopes.map((s)=>Map<String,String>.from(s)).toList(),
+          excludedSlots: draft.excludedSlots.toList()..sort());
       draft.revision=revision;
       draft.savedSnapshot=captured;
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('마감재 저장 완료')));
@@ -176,7 +184,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       }),
       for(final r in rows.where((r)=>(rooms.contains(r['공간'])?r['공간']:'미지정')==room && !slots.any((s)=>s['category']==r['category']&&s['부위']==r['부위'])))
         ListTile(dense:true,title:Text(r['품목']??''),subtitle:Text([r['category']??'',if((r['작업내용']??'').isNotEmpty) r['작업내용']!,if((r['특이사항']??'').isNotEmpty) r['특이사항']!].join('\n')),trailing:TextButton(onPressed:()=>editWorkMemo(r),child:const Text('작업 메모'))),
-      if(rooms.contains(room))const Text('추가·제외 및 분석 항목은 현재 세션에만 유지됩니다. 선정 제품은 저장할 수 있습니다.',style:TextStyle(fontSize:12)),
+      if(rooms.contains(room))const Text('선정 제품, 공간 구성, 추가·제외 및 분석 항목은 저장 버튼으로 함께 저장됩니다.',style:TextStyle(fontSize:12)),
     ]);
   }
   static const teal = Color(0xff285B51);
