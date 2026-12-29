@@ -261,9 +261,14 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
         for(final part in surfaces){
           final slot={'category':category,'공간':room,'부위':part};
           final previous=previousBySlot[slotKey(slot)];
-          rows.add({...product,...slot,
-            if(previous!=null) ...workNotes(previous),
-            '적용 위치':'$room · $part'});
+          final selection={...product};
+          if(previous!=null){
+            for(final field in ['작업내용','특이사항','시공 특이사항']){
+              selection.remove(field);
+            }
+            selection.addAll(workNotes(previous));
+          }
+          rows.add({...selection,...slot,'적용 위치':'$room · $part'});
         }
       }
     });

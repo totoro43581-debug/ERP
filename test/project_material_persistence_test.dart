@@ -105,8 +105,7 @@ void main() {
        '품목':'기존 도배지','작업내용':'현관 작업','특이사항':'현관 메모',
        '시공 특이사항':'현관 시공'},
       {'id':'target','공간':'거실','category':'도배지','부위':'벽',
-       '품목':'교체 대상','작업내용':'거실 작업','특이사항':'거실 메모',
-       '시공 특이사항':'거실 시공'},
+       '품목':'교체 대상','작업내용':'거실 작업','특이사항':'거실 메모'},
     ];
     final draft = MaterialDraft()..category='도배지';
     await open(tester,repo,draft);
@@ -125,7 +124,8 @@ void main() {
     final living=draft.rows.singleWhere((r)=>r['공간']=='거실');
     expect(living['작업내용'],'거실 작업');
     expect(living['특이사항'],'거실 메모');
-    expect(living['시공 특이사항'],'거실 시공');
+    expect(living.containsKey('시공 특이사항'),isFalse);
+    expect(draft.rows.singleWhere((r)=>r['공간']=='현관')['시공 특이사항'],'현관 시공');
     expect(draft.rows.singleWhere((r)=>r['공간']=='현관')['작업내용'],'현관 작업');
     await tester.tap(find.widgetWithText(FilledButton,'저장'));
     await tester.pumpAndSettle();
