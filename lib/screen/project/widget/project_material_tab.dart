@@ -20,7 +20,12 @@ class MaterialDraft {
 class ProjectMaterialTab extends StatefulWidget {
   final MaterialDraft draft;
   final String projectId;
-  const ProjectMaterialTab({super.key, required this.draft, this.projectId = ''});
+  final ProjectMaterialRepository? repository;
+  final Future<List<String>> Function()? categoryLoader;
+  final Future<List<Map<String,String>>?> Function(
+      BuildContext, String, List<String>)? analysisLoader;
+  const ProjectMaterialTab({super.key, required this.draft, this.projectId = '',
+    this.repository, this.categoryLoader, this.analysisLoader});
   @override
   State<ProjectMaterialTab> createState() => _ProjectMaterialTabState();
 }
@@ -29,7 +34,7 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
   final categories = ['중문','바닥재','도배지','필름','가구','주방','타일','거실 욕실','안방 욕실','기타','조명'];
   @override
   void initState(){super.initState();loadCategories();if(!widget.draft.loaded) loadSaved();}
-  final _repository = ProjectMaterialRepository();
+  late final _repository = widget.repository ?? ProjectMaterialRepository();
   bool busy = false;
   String? loadError;
   String get snapshot => jsonEncode([rows, rooms, scopes, widget.draft.excludedSlots.toList()..sort()]);
@@ -79,14 +84,14 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
     }finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> loadCategories() async {
-    try{final names=await MaterialRepository().categories();if(mounted)setState((){for(final n in names){if(!categories.contains(n)&&n!='욕실')categories.add(n);}});}
+    try{final names=await (widget.categoryLoader?.call() ?? MaterialRepository().categories());if(mounted)setState((){for(final n in names){if(!categories.contains(n)&&n!='욕실')categories.add(n);}});}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('추가 카테고리를 불러오지 못했습니다.')));}
   }
   bool spaceMode=true;
   String selectedRoom='현관';
   List<Map<String,String>> get scopes=>widget.draft.scopes;
   Future<void> analyze() async {
-    final result=await showEstimateMaterialAnalysis(context,widget.projectId,List<String>.from(rooms));
+    final result=await (widget.analysisLoader ?? showEstimateMaterialAnalysis)(context,widget.projectId,List<String>.from(rooms));
     if(!mounted||result==null)return;
     setState((){
       final seen=scopes.map(slotKey).toSet();
