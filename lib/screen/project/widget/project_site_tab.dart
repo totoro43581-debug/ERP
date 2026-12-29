@@ -113,11 +113,15 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
         if(snapshot.hasError)return const Icon(Icons.broken_image_outlined,size:18);
         if(!snapshot.hasData)return const Center(child:SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2)));
         final url=snapshot.data!;
-        return InkWell(onTap:()=>showDialog<void>(context:context,builder:(ctx)=>Dialog(
-          child:SizedBox(width:900,height:650,child:Column(children:[
-            Align(alignment:Alignment.centerRight,child:IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close))),
-            Expanded(child:InteractiveViewer(child:Image.network(url,fit:BoxFit.contain))),
-          ])))),
+        return InkWell(onTap:()=>showDialog<void>(
+          context:context,barrierColor:Colors.black87,
+          builder:(ctx)=>SitePhotoViewer(image:Image.network(url,
+            fit:BoxFit.contain,
+            frameBuilder:(context,child,frame,sync)=>sync||frame!=null?child:
+              const SizedBox(width:180,height:120,child:Center(child:CircularProgressIndicator(color:Colors.white))),
+            errorBuilder:(context,error,stack)=>const SizedBox(width:240,height:120,
+              child:Center(child:Text('사진을 불러오지 못했습니다.',style:TextStyle(color:Colors.white,fontSize:14)))),
+          ))),
           child:Image.network(url,fit:BoxFit.cover,cacheWidth:size<=42?160:480,errorBuilder:(c,e,s)=>const Icon(Icons.broken_image_outlined)));
       }));
   }
@@ -237,4 +241,46 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
           }),
         ]);
       }))));
+}
+
+/// Photo-sized lightbox. Loose dialog constraints preserve the image's aspect
+/// ratio while limiting it to the available viewport. No fixed white canvas.
+class SitePhotoViewer extends StatelessWidget {
+  final Widget image;
+  const SitePhotoViewer({super.key,required this.image});
+
+  @override
+  Widget build(BuildContext context)=>Dialog(
+    backgroundColor:Colors.transparent,
+    surfaceTintColor:Colors.transparent,
+    shadowColor:Colors.transparent,
+    elevation:0,
+    insetPadding:const EdgeInsets.all(24),
+    constraints:const BoxConstraints(),
+    child:Stack(
+      alignment:Alignment.topRight,
+      children:[
+        ClipRRect(
+          borderRadius:BorderRadius.circular(4),
+          child:InteractiveViewer(
+            key:const ValueKey('site-photo-zoom'),
+            minScale:1,maxScale:5,
+            child:image,
+          ),
+        ),
+        Positioned(top:6,right:6,child:IconButton(
+          tooltip:'사진 닫기',
+          style:IconButton.styleFrom(
+            foregroundColor:Colors.white,
+            backgroundColor:Colors.black.withValues(alpha:0.65),
+            minimumSize:const Size(32,32),
+            tapTargetSize:MaterialTapTargetSize.shrinkWrap,
+            padding:const EdgeInsets.all(6),
+          ),
+          icon:const Icon(Icons.close,size:20),
+          onPressed:()=>Navigator.of(context).pop(),
+        )),
+      ],
+    ),
+  );
 }

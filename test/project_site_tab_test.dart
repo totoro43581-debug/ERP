@@ -33,6 +33,37 @@ class FakeSite implements SitePhotoRepository {
 }
 
 void main(){
+  testWidgets('photo viewer fits portrait and landscape without a fixed white canvas',(tester) async{
+    tester.view.physicalSize=const Size(1000,700);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    Future<void> open(double ratio) async{
+      await tester.pumpWidget(MaterialApp(home:Scaffold(body:Builder(builder:(context)=>
+        TextButton(onPressed:()=>showDialog<void>(context:context,barrierColor:Colors.black87,
+          builder:(_)=>SitePhotoViewer(image:AspectRatio(aspectRatio:ratio,
+            child:const ColoredBox(color:Colors.blue)))),child:const Text('사진')))))));
+      await tester.tap(find.text('사진'));
+      await tester.pumpAndSettle();
+    }
+    await open(0.75);
+    final portrait=tester.getSize(find.byKey(const ValueKey('site-photo-zoom')));
+    expect(portrait.width/portrait.height,closeTo(0.75,0.01));
+    expect(portrait.width,lessThan(600));
+    expect(portrait.height,lessThanOrEqualTo(652));
+    expect(tester.widget<Dialog>(find.byType(Dialog)).backgroundColor,Colors.transparent);
+    await tester.tap(find.byTooltip('사진 닫기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SitePhotoViewer),findsNothing);
+    await open(1.5);
+    final landscape=tester.getSize(find.byKey(const ValueKey('site-photo-zoom')));
+    expect(landscape.width/landscape.height,closeTo(1.5,0.01));
+    expect(landscape.width,lessThanOrEqualTo(952));
+    expect(tester.takeException(),isNull);
+    await tester.tap(find.byTooltip('사진 닫기'));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('all estimate and recorded trades show without selecting; memo saved to correct trade',(tester) async{
     final repo=FakeSite();
     tester.view.physicalSize=const Size(1400,1000);
