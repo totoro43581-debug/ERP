@@ -9,6 +9,17 @@ class MaterialScope {
 }
 
 class EstimateMaterialAnalyzer {
+  /// Group equivalent selection requirements, not individual product options.
+  static List<List<MaterialScope>> grouped(Iterable<MaterialScope> scopes) {
+    final groups=<String,List<MaterialScope>>{};
+    for(final s in scopes) {
+      if(s.status==MaterialScopeStatus.excluded) continue;
+      final key=[s.category,s.part,s.status.name,...s.spaces].join('\u001f');
+      (groups[key]??=<MaterialScope>[]).add(s);
+    }
+    return groups.values.toList();
+  }
+
   static List<MaterialScope> analyze(Iterable<Map<String,dynamic>> lines) {
     final result = <MaterialScope>[];
     for(final line in lines) {
@@ -51,6 +62,8 @@ class EstimateMaterialAnalyzer {
         result.add(scope('필름',name,[],review));
       } else if(g.contains('조명')) {
         result.add(scope('조명',name,[],review));
+      } else if(g=='베란다타일') {
+        result.add(scope('타일','바닥',['베란다'],suggested));
       } else if(g.contains('타일')) {
         result.add(scope('타일',name,[],review));
       } else {
