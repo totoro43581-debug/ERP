@@ -97,10 +97,25 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
     final product=await pickMaterial(context,slot['category']!);
     if(!mounted||product==null)return;
     setState((){
-      rows.removeWhere((r)=>r['공간']==slot['공간']&&r['category']==slot['category']&&r['부위']==slot['부위']);
-      rows.add({...product,...slot,'적용 위치':"${slot['공간']} · ${slot['부위']}"});
+      final previous=rows.where((r)=>slotKey(r)==slotKey(slot)).toList();
+      rows.removeWhere((r)=>slotKey(r)==slotKey(slot));
+      rows.add({...product,...slot,if(previous.isNotEmpty) ...{ '작업내용':previous.first['작업내용']??'', '특이사항':previous.first['특이사항']??'' },'적용 위치':"${slot['공간']} · ${slot['부위']}"});
       if(!rooms.contains(slot['공간']))rooms.add(slot['공간']!);
     });
+  }
+  Future<void> editWorkMemo(Map<String,String> row) async {
+    var work=row['작업내용']??'';
+    var note=row['특이사항']??'';
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text("${row['공간']??'미지정'} · ${row['category']??''} 작업 메모"),
+      content:SizedBox(width:440,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextFormField(initialValue:work,maxLength:1000,minLines:3,maxLines:6,decoration:const InputDecoration(labelText:'작업 내용',hintText:'예: 창틀 전체, 방문 및 문틀'),onChanged:(v)=>work=v),
+        TextFormField(initialValue:note,maxLength:1000,minLines:2,maxLines:4,decoration:const InputDecoration(labelText:'특이사항'),onChanged:(v)=>note=v),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('적용'))],
+    ));
+    if(!mounted||ok!=true||!rows.contains(row))return;
+    setState((){row['작업내용']=work.trim();row['특이사항']=note.trim();});
   }
   String slotKey(Map<String,String> s)=>jsonEncode([s['공간'],s['category'],s['부위']]);
   List<Map<String,String>> defaultSlots(String room){
@@ -157,10 +172,10 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       if(rooms.contains(room))progressSummary('공간별 선정 현황',slots),
       for(final slot in slots) Builder(builder:(context){
         final matches=rows.where((r)=>r['공간']==slot['공간']&&r['category']==slot['category']&&r['부위']==slot['부위']);
-        return ListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text("${slot['category']} · ${slot['부위']}"),subtitle:Text(matches.isEmpty?'미선정':matches.first['품목']??'선정 완료'),trailing:Row(mainAxisSize:MainAxisSize.min,children:[OutlinedButton(onPressed:()=>selectSlot(slot),child:Text(matches.isEmpty?'제품 선택':'변경')),TextButton(onPressed:matches.isNotEmpty?null:()=>setState(()=>widget.draft.excludedSlots.add(slotKey(slot))),child:const Text('제외'))]));
+        return ListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text("${slot['category']} · ${slot['부위']}"),subtitle:Text(matches.isEmpty?'미선정':[matches.first['품목']??'선정 완료',if((matches.first['작업내용']??'').isNotEmpty) '작업: ${matches.first['작업내용']}',if((matches.first['특이사항']??'').isNotEmpty) '특이사항: ${matches.first['특이사항']}'].join('\n')),trailing:Row(mainAxisSize:MainAxisSize.min,children:[if(matches.isNotEmpty) TextButton(onPressed:()=>editWorkMemo(matches.first),child:const Text('작업 메모')),OutlinedButton(onPressed:()=>selectSlot(slot),child:Text(matches.isEmpty?'제품 선택':'변경')),TextButton(onPressed:matches.isNotEmpty?null:()=>setState(()=>widget.draft.excludedSlots.add(slotKey(slot))),child:const Text('제외'))]));
       }),
       for(final r in rows.where((r)=>(rooms.contains(r['공간'])?r['공간']:'미지정')==room && !slots.any((s)=>s['category']==r['category']&&s['부위']==r['부위'])))
-        ListTile(dense:true,title:Text(r['품목']??''),subtitle:Text(r['category']??'')),
+        ListTile(dense:true,title:Text(r['품목']??''),subtitle:Text([r['category']??'',if((r['작업내용']??'').isNotEmpty) r['작업내용']!,if((r['특이사항']??'').isNotEmpty) r['특이사항']!].join('\n')),trailing:TextButton(onPressed:()=>editWorkMemo(r),child:const Text('작업 메모'))),
       if(rooms.contains(room))const Text('추가·제외 및 분석 항목은 현재 세션에만 유지됩니다. 선정 제품은 저장할 수 있습니다.',style:TextStyle(fontSize:12)),
     ]);
   }
