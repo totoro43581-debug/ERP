@@ -34,6 +34,9 @@ void main(){
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
     expect(find.text('철거 (2)'),findsOneWidget);
+    expect(find.byKey(const ValueKey('site-wide-layout')),findsOneWidget);
+    expect(tester.getTopLeft(find.text('현장 메모')).dy,tester.getTopLeft(find.text('현장 사진')).dy);
+    expect(tester.takeException(),isNull);
     await tester.tap(find.text('방수 (1)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('메모 추가'));
@@ -53,5 +56,14 @@ void main(){
     await tester.pumpAndSettle();
     expect(find.text('욕실 방수 확인'),findsOneWidget);
     expect(find.text('현장 사진'),findsOneWidget);
+    await tester.tap(find.text('욕실 방수 확인'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog),findsOneWidget);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize=const Size(540,900);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('site-narrow-layout')),findsOneWidget);
+    expect(tester.takeException(),isNull);
   });
 }
