@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoho/screen/project/widget/project_material_tab.dart';
+import 'package:hoho/screen/project/widget/material_proposal_dialog.dart';
 import 'package:hoho/service/project_material_repository.dart';
 
 class FakeMaterials implements ProjectMaterialRepository {
@@ -43,6 +44,38 @@ class FakeMaterials implements ProjectMaterialRepository {
 }
 
 void main() {
+  test('print proposal uses escaped stored selections, pending slots and safe image URLs', () {
+    final proposal=MaterialProposalDialog(projectName:'<현장> & 고객',revision:3,dirty:false,
+      rooms:const ['현관'],
+      slots:const [
+        {'공간':'현관','category':'중문','부위':'중문'},
+        {'공간':'현관','category':'가구','부위':'신발장'},
+      ],
+      rows:const [
+        {'id':'a','공간':'현관','category':'중문','부위':'중문','품목':'화이트',
+         '작업내용':'<script>alert(1)</script>','특이사항':'문틀 & 창틀','imagePath':'a.jpg'},
+        {'id':'b','공간':'별도','category':'기타','부위':'손잡이','품목':'손잡이','imagePath':'b.jpg'},
+      ]);
+    final output=proposal.printHtml(imageUrls:{
+      'a.jpg':'https://example.com/a.jpg?x=1&y=2',
+      'b.jpg':'javascript:alert(2)',
+    });
+    expect(output,contains('&lt;현장&gt; &amp; 고객'));
+    expect(output,contains('저장본 v3'));
+    expect(output,contains('선정 1 / 2 · 미선정 1 · 구성 외 1'));
+    expect(output,contains('현관 · 1/2 선정'));
+    expect(output,contains('미선정'));
+    expect(output,contains('구성 외 / 위치 확인 필요'));
+    expect(output,contains('&lt;script&gt;alert(1)&lt;&#47;script&gt;'));
+    expect(output,contains('문틀 &amp; 창틀'));
+    expect(output,contains('https:'));
+    expect(output,contains('x=1&amp;y=2'));
+    expect(output,isNot(contains('javascript:alert(2)')));
+    expect(output,contains('이미지 확인 필요'));
+    expect(output,contains('@page{size:A4'));
+    expect(output,contains('window.print()'));
+  });
+
   Future<void> open(WidgetTester tester, FakeMaterials repo, MaterialDraft draft) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: ProjectMaterialTab(key: ObjectKey(draft), draft: draft,
@@ -154,6 +187,7 @@ void main() {
     Finder inDialog(String value)=>find.descendant(of:dialog,matching:find.text(value));
     expect(inDialog('검증 프로젝트'),findsOneWidget);
     expect(inDialog('저장본 v1 · 검토용 초안'),findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'인쇄 / PDF 저장')).onPressed,isNotNull);
     expect(inDialog('선정 1 / 4 · 미선정 3 · 구성 외 0'),findsOneWidget);
     expect(inDialog('작업내용: 문틀 전체'),findsOneWidget);
     expect(inDialog('특이사항: 보존 메모'),findsOneWidget);
@@ -168,6 +202,7 @@ void main() {
     await tester.tap(find.text('제안서 미리보기'));
     await tester.pumpAndSettle();
     expect(inDialog('미저장 변경 포함 · 검토용 초안'),findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'인쇄 / PDF 저장')).onPressed,isNull);
     expect(inDialog('선정 1 / 5 · 미선정 4 · 구성 외 0'),findsOneWidget);
     expect(repo.saves,0);
   });
