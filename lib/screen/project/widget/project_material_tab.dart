@@ -130,16 +130,31 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
     if(!mounted||result==null)return;
     setState((){widget.draft.excludedSlots.remove(slotKey(result));if(!scopes.any((s)=>slotKey(s)==slotKey(result)))scopes.add(result);});
   }
+  List<Map<String,String>> activeSlots(String room) =>
+    <String,Map<String,String>>{if(rooms.contains(room)) for(final s in defaultSlots(room)) slotKey(s):s,for(final s in scopes.where((s)=>s['공간']==room)) slotKey(s):s}.values.where((s)=>!widget.draft.excludedSlots.contains(slotKey(s))).toList();
+  Widget progressSummary(String label,List<Map<String,String>> slots){
+    final selected=rows.where((r)=>(r['id']??'').isNotEmpty).map(slotKey).toSet();
+    final count=slots.where((s)=>selected.contains(slotKey(s))).length;
+    final total=slots.length;
+    final ratio=total==0?0.0:count/total;
+    return Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[Expanded(child:Text(label,style:const TextStyle(fontWeight:FontWeight.w600))),Text(total==0?'대상 없음':'$count/$total 선정 · ${total-count} 미선정 · ${(ratio*100).round()}%')]),
+      const SizedBox(height:6),
+      LinearProgressIndicator(value:ratio,color:teal,backgroundColor:const Color(0xffEAF0EE)),
+    ]));
+  }
   Widget spaceView(){
     final names=<String>{...rooms,if(rows.any((r)=>!rooms.contains(r['공간'])))'미지정'}.toList();
     final room=names.contains(selectedRoom)?selectedRoom:(names.isEmpty?'':names.first);
-    final slots=<String,Map<String,String>>{if(rooms.contains(room)) for(final s in defaultSlots(room)) slotKey(s):s,for(final s in scopes.where((s)=>s['공간']==room)) slotKey(s):s}.values.where((s)=>!widget.draft.excludedSlots.contains(slotKey(s))).toList();
+    final slots=activeSlots(room);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[const Expanded(child:Text('공간 구성',style:TextStyle(fontWeight:FontWeight.bold))),TextButton(onPressed:addRoom,child:const Text('+ 공간 추가')),TextButton(onPressed:manageRooms,child:const Text('공간 편집'))]),
       if(rooms.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('견적 공간 분석을 실행하여 필요한 공간과 선정 항목을 구성하세요.')),
+      progressSummary('전체 마감재 선정 현황',rooms.expand(activeSlots).toList()),
       Wrap(spacing:6,runSpacing:6,children:[for(final n in names) OutlinedButton(style:OutlinedButton.styleFrom(backgroundColor:n==room?const Color(0xffEAF0EE):Colors.white),onPressed:()=>setState(()=>selectedRoom=n),child:Text(n))]),
       const Divider(height:24),
       if(room.isNotEmpty)Row(children:[Expanded(child:Text(room,style:const TextStyle(fontWeight:FontWeight.bold))),if(rooms.contains(room))TextButton(onPressed:()=>addSlot(room),child:const Text('+ 마감재 추가'))]),
+      if(rooms.contains(room))progressSummary('공간별 선정 현황',slots),
       for(final slot in slots) Builder(builder:(context){
         final matches=rows.where((r)=>r['공간']==slot['공간']&&r['category']==slot['category']&&r['부위']==slot['부위']);
         return ListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text("${slot['category']} · ${slot['부위']}"),subtitle:Text(matches.isEmpty?'미선정':matches.first['품목']??'선정 완료'),trailing:Row(mainAxisSize:MainAxisSize.min,children:[OutlinedButton(onPressed:()=>selectSlot(slot),child:Text(matches.isEmpty?'제품 선택':'변경')),TextButton(onPressed:matches.isNotEmpty?null:()=>setState(()=>widget.draft.excludedSlots.add(slotKey(slot))),child:const Text('제외'))]));
