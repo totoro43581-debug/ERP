@@ -106,13 +106,18 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       spaceMode=true;
     });
   }
+  // Notes belong to the selected space/part, not the catalog product.
+  Map<String,String> workNotes(Map<String,String> row) => {
+    for(final field in ['작업내용','특이사항','시공 특이사항'])
+      if(row.containsKey(field)) field:row[field]!,
+  };
   Future<void> selectSlot(Map<String,String> slot) async {
     final product=await pickMaterial(context,slot['category']!);
     if(!mounted||product==null)return;
     setState((){
       final previous=rows.where((r)=>slotKey(r)==slotKey(slot)).toList();
       rows.removeWhere((r)=>slotKey(r)==slotKey(slot));
-      rows.add({...product,...slot,if(previous.isNotEmpty) ...{ '작업내용':previous.first['작업내용']??'', '특이사항':previous.first['특이사항']??'' },'적용 위치':"${slot['공간']} · ${slot['부위']}"});
+      rows.add({...product,...slot,if(previous.isNotEmpty) ...workNotes(previous.first),'적용 위치':"${slot['공간']} · ${slot['부위']}"});
       if(!rooms.contains(slot['공간']))rooms.add(slot['공간']!);
     });
   }
@@ -246,7 +251,22 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('기존 제품 교체'),content:Text('${conflicts.length}개 기존 선정 항목을 교체하시겠습니까?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('교체'))]));
       if(!mounted||ok!=true)return;
     }
-    setState((){rows.removeWhere((r)=>r==old||conflicts.contains(r));for(final room in selected){for(final part in surfaces){rows.add({...product,'category':category,'공간':room,'부위':part,'적용 위치':'$room · $part'});}}});
+    setState((){
+      final previousBySlot = {
+        for(final row in rows.where((r)=>r==old||conflicts.contains(r)))
+          slotKey(row):row,
+      };
+      rows.removeWhere((r)=>r==old||conflicts.contains(r));
+      for(final room in selected){
+        for(final part in surfaces){
+          final slot={'category':category,'공간':room,'부위':part};
+          final previous=previousBySlot[slotKey(slot)];
+          rows.add({...product,...slot,
+            if(previous!=null) ...workNotes(previous),
+            '적용 위치':'$room · $part'});
+        }
+      }
+    });
   }
 
   Future<void> edit([Map<String,String>? old]) async {

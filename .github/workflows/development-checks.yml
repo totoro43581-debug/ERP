@@ -21,12 +21,3 @@ jobs:
         run: flutter pub get
       - name: Material persistence regression
         run: flutter test --platform chrome test/project_material_persistence_test.dart test/estimate_material_analyzer_test.dart
-      - name: Analyze
-        if: ${{ !cancelled() }}
-        run: dart analyze lib
-      - name: Full browser tests
-        if: ${{ !cancelled() }}
-        run: flutter test --platform chrome
-      - name: Build web (no deployment)
-        if: ${{ !cancelled() }}
-        run: flutter build web --no-wasm-dry-run

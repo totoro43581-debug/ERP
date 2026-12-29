@@ -92,6 +92,49 @@ void main() {
     expect(saveButton(tester).onPressed,isNull);
   });
 
+  testWidgets('reassigning a selected product preserves destination work notes',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = FakeMaterials();
+    repo.data['rooms'] = ['현관','거실'];
+    repo.data['rows'] = [
+      {'id':'source','공간':'현관','category':'도배지','부위':'벽',
+       '품목':'기존 도배지','작업내용':'현관 작업','특이사항':'현관 메모',
+       '시공 특이사항':'현관 시공'},
+      {'id':'target','공간':'거실','category':'도배지','부위':'벽',
+       '품목':'교체 대상','작업내용':'거실 작업','특이사항':'거실 메모',
+       '시공 특이사항':'거실 시공'},
+    ];
+    final draft = MaterialDraft()..category='도배지';
+    await open(tester,repo,draft);
+    await tester.tap(find.text('자재별 보기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('공간 변경').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CheckboxListTile,'거실'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton,'적용'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton,'교체'));
+    await tester.pumpAndSettle();
+    expect(draft.rows.length,2);
+    expect(draft.rows.every((r)=>r['id']=='source'),isTrue);
+    final living=draft.rows.singleWhere((r)=>r['공간']=='거실');
+    expect(living['작업내용'],'거실 작업');
+    expect(living['특이사항'],'거실 메모');
+    expect(living['시공 특이사항'],'거실 시공');
+    expect(draft.rows.singleWhere((r)=>r['공간']=='현관')['작업내용'],'현관 작업');
+    await tester.tap(find.widgetWithText(FilledButton,'저장'));
+    await tester.pumpAndSettle();
+    final reopened=MaterialDraft();
+    await open(tester,repo,reopened);
+    expect(reopened.rows.singleWhere((r)=>r['공간']=='거실')['특이사항'],'거실 메모');
+    expect(saveButton(tester).onPressed,isNull);
+  });
+
   testWidgets('failed save retains analysis and permits retry', (tester) async {
     tester.view.physicalSize = const Size(1400, 1200);
     tester.view.devicePixelRatio = 1;
