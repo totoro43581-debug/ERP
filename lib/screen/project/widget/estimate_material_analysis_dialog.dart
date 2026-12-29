@@ -49,13 +49,13 @@ class _ScopeDialog extends StatefulWidget {
 class _ScopeDialogState extends State<_ScopeDialog> {
   late final groups=EstimateMaterialAnalyzer.grouped(widget.scopes);
   late final List<MaterialScope> scopes=groups.map((g)=>g.first).toList();
-  late final List<Set<String>> selected=scopes.map((s)=>s.spaces.toSet()).toList();
-  late final List<String> rooms=<String>{'현관','거실','주방','안방','방1','방2','방3','복도','거실 욕실','안방 욕실','베란다',...widget.rooms.where((r)=>r!='거실·주방'),...scopes.expand((s)=>s.spaces)}.toList();
+  late final List<Set<String>> selected=scopes.map((s)=>s.spaces.where(rooms.contains).toSet()).toList();
+  late final List<String> rooms=widget.rooms.toSet().toList();
   final confirmed=<int>{};
   final touched=<int>{};
   bool showAutomatic=false;
   List<String> allowed(MaterialScope s) {
-    if(s.spaces.isNotEmpty && s.status==MaterialScopeStatus.suggested)return s.spaces;
+    if(s.spaces.isNotEmpty && s.status==MaterialScopeStatus.suggested)return s.spaces.where(rooms.contains).toList();
     if(s.category=='도배지'||s.category=='바닥재')return rooms.where((r)=>!r.contains('욕실')&&r!='베란다').toList();
     return rooms;
   }
