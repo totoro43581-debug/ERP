@@ -45,6 +45,45 @@ class FakeMaterials implements ProjectMaterialRepository {
 }
 
 void main() {
+  testWidgets('simple order registration passes saved material index and reloads stored record',(tester) async{
+    final repo=FakeMaterials();
+    repo.data['vendors']=[{'id':'vendor-1','name':'테스트 거래처'}];
+    repo.data['orders']=[];
+    Map<String,dynamic>? received;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(
+      child:ProjectOrderTab(projectId:'test-project',loadMaterials:repo.load,
+        registerOrder:(params) async{
+          received=Map<String,dynamic>.from(params);
+          repo.data['orders']=[{'product_id':'existing','room_name':'현관','category':'중문','part_name':'중문',
+            'material':(repo.data['rows'] as List).first,'vendor_name':'테스트 거래처',
+            'quantity':params['order_quantity'],'unit':params['order_unit'],'memo':params['order_memo']}];
+        }),
+    ))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('발주 등록'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('등록'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('거래처, 양수 수량'),findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('테스트 거래처').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0),'2.5');
+    await tester.enterText(find.byType(TextFormField).at(1),'EA');
+    await tester.enterText(find.byType(TextFormField).at(2),'납품 확인');
+    await tester.tap(find.text('등록'));
+    await tester.pumpAndSettle();
+    expect(received?['expected_revision'],1);
+    expect(received?['source_index'],0);
+    expect(received?['vendor_key'],'vendor-1');
+    expect(received?['order_quantity'],2.5);
+    expect(find.text('등록된 발주 내역 · 1건'),findsOneWidget);
+    expect(find.text('등록 완료'),findsOneWidget);
+    expect(find.text('발주 등록'),findsNothing);
+    expect(repo.saves,0);
+  });
+
   testWidgets('procurement reads saved material candidates without creating orders', (tester) async {
     final repo=FakeMaterials();
     repo.data['rows']=[
