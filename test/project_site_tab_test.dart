@@ -39,10 +39,21 @@ void main(){
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     Future<void> open(double ratio) async{
-      await tester.pumpWidget(MaterialApp(home:Scaffold(body:Builder(builder:(context)=>
-        TextButton(onPressed:()=>showDialog<void>(context:context,barrierColor:Colors.black87,
-          builder:(_)=>SitePhotoViewer(image:AspectRatio(aspectRatio:ratio,
-            child:const ColoredBox(color:Colors.blue)))),child:const Text('사진')))))));
+      await tester.pumpWidget(MaterialApp(
+        home:Scaffold(
+          body:Builder(builder:(context){
+            return TextButton(
+              onPressed:()=>showDialog<void>(
+                context:context,barrierColor:Colors.black87,
+                builder:(_)=>SitePhotoViewer(
+                  image:AspectRatio(aspectRatio:ratio,child:const ColoredBox(color:Colors.blue)),
+                ),
+              ),
+              child:const Text('사진'),
+            );
+          }),
+        ),
+      ));
       await tester.tap(find.text('사진'));
       await tester.pumpAndSettle();
     }
