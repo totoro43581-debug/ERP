@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
+import 'package:hoho/screen/setting/widget/trade_item_rules_panel.dart';
+import 'package:hoho/screen/setting/trade_management_screen.dart';
 import 'package:hoho/service/estimate_material_analyzer.dart';
 
 void main() {
@@ -68,6 +71,49 @@ void main() {
     expect(scopes[1].status,MaterialScopeStatus.review);
     expect(scopes[2].status,MaterialScopeStatus.excluded);
     expect(scopes.last.status,MaterialScopeStatus.excluded);
+  });
+  test('explicit room remains review when administrator requests site selection',(){
+    final scopes=EstimateMaterialAnalyzer.analyze([
+      {'code':'07-001','group':'가구','name':'안방 붙박이장'},
+    ],rules:{'07-001':{'mode':'choose','rooms':[],'category':'가구','part':'붙박이장'}});
+    expect(scopes.single.status,MaterialScopeStatus.review);
+    expect(EstimateMaterialAnalyzer.automaticPlan(scopes).slots,isEmpty);
+  });
+  testWidgets('item rule table searches grouped items and edits cabinet space',(tester) async{
+    tester.view.physicalSize=const Size(1100,900);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final rules=<String,dynamic>{};
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(
+      child:StatefulBuilder(builder:(context,update)=>TradeItemRulesPanel(
+        groups:const ['가구'],rules:rules,materialCategories:const ['가구','주방'],enabled:true,
+        onChanged:(codes,rule)=>update((){for(final code in codes){if(rule==null){rules.remove(code);}else{rules[code]=rule;}}}),
+      )),
+    ))));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first,'붙박이장');
+    await tester.pumpAndSettle();
+    expect(find.text('신발장'),findsNothing);
+    await tester.tap(find.text('붙박이장'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip,'고정 공간'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip,'안방'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton,'적용'));
+    await tester.pumpAndSettle();
+    expect(rules['07-001'],{'mode':'fixed','rooms':['안방'],'category':'가구','part':'붙박이장'});
+    expect(find.text('안방'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+    await tester.tap(find.text('붙박이장'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('자동 기본값'));
+    await tester.pumpAndSettle();
+    expect(rules,isEmpty);
+  });
+  test('item management screen remains constructible',(){
+    expect(const TradeManagementScreen(),isA<Widget>());
   });
   test('unknown trade remains visible for review',(){
     expect(analyze('신규 공정','품목').single.status,MaterialScopeStatus.review);

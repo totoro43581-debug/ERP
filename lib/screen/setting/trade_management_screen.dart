@@ -26,7 +26,8 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
     setState((){busy=true;failed=false;});
     try{
       final data=await TradeCatalog.load();
-      final categories=await MaterialRepository().categories();
+      List<String> categories=[];
+      try{categories=await MaterialRepository().categories();}catch(_){/* built-in categories remain available */}
       if(!mounted)return;
       setState((){rows=data;rules=Map<String,dynamic>.from(TradeCatalog.itemRules);materialCategories=categories;known.addAll(TradeCatalog.vendorCategories);for(final row in rows){known.addAll(List<String>.from(row['aliases'] as List));}revision=TradeCatalog.revision;selected=0;fill();});
     }catch(_){if(mounted)setState(()=>failed=true);}
@@ -166,7 +167,7 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
           choices('견적 분류',estimateCatalog.keys),
           const SizedBox(height:20),
           TradeItemRulesPanel(key:ValueKey(rows[selected]['code']),
-            groups:estimateCatalog.keys.where((g)=>owner(g)==selected||g==rows[selected]['name']).toList(),
+            groups:estimateCatalog.keys.where((g)=>owner(g)==selected||(owner(g)<0&&g==rows[selected]['name'])).toList(),
             rules:rules,materialCategories:materialCategories,enabled:!busy,
             onChanged:(codes,rule)=>setState((){for(final code in codes){if(rule==null){rules.remove(code);}else{rules[code]=rule;}}})),
           const SizedBox(height:12),

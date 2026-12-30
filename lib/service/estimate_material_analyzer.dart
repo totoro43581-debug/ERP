@@ -87,7 +87,7 @@ class EstimateMaterialAnalyzer {
           final rooms=mode=='fixed'?List<String>.from(rule['rooms'] as List):explicit;
           final category=materialCategory(rule['category']?.toString()??'');
           final part=rule['part']?.toString()??'';
-          result.add(scope(category,part,rooms,rooms.isEmpty?review:suggested));
+          result.add(scope(category,part,rooms,mode=='fixed'&&rooms.isNotEmpty?suggested:review));
           continue;
         }
       }
