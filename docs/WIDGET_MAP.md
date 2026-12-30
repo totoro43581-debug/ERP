@@ -156,3 +156,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - 항목관리 공간·마감재 규칙: `trade_management_screen.dart` 기존 공종·업체·견적분류 유지, `widget/trade_item_rules_panel.dart` 품목명별 자동 기본값/검색/직접 설정/초기화, `trade_catalog.dart` 동일 revision으로 품목코드별 규칙 저장, `estimate_material_analyzer.dart` 저장 규칙 우선 적용. `20261230063854_trade_item_space_material_rules.sql` 기존 공종 JSON 보존 및 관리자 RPC 확장. 기존 프로젝트의 저장 구성은 자동 변경하지 않음.
 
 - 항목관리: 공간·마감재 설정을 우측 기본 화면으로 표시, 업체/견적 분류 연결은 공종 연결 관리에서 유지. 검색 결과 선택 테스트는 안정적인 품목코드 위젯 키를 사용.
+
+- 항목관리 3탭 승인 반영: 왼쪽 공종 유지, 우측 고정 탭 견적 품목(기존 분류 연결 및 `TradeEstimateItemsPanel` 읽기 전용 품목코드·규격·기본 단가 검색), 업체 분류(기존 연결/추가), 공간·마감재(품목별 규칙). 탭/공종 이동 중 상위 편집 상태 유지, 상단 저장으로 기존 RPC 재사용. 동일 이름의 업체/견적 분류는 기존 aliases 연결 공유. 견적 원본 단가 수정 및 후속 기능 연동은 범위 외.

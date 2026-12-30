@@ -112,8 +112,74 @@ void main() {
     await tester.pumpAndSettle();
     expect(rules,isEmpty);
   });
-  test('item management screen remains constructible',(){
-    expect(const TradeManagementScreen(),isA<Widget>());
+  testWidgets('management tabs separate estimate reference, vendor links and space rules while retaining edits',(tester) async{
+    tester.view.physicalSize=const Size(1400,1000);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var reads=0,saves=0;
+    Map<String,dynamic>? savedRules;
+    List<Map<String,dynamic>>? savedRows;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:TradeManagementScreen(
+      loadData:() async{
+        reads++;
+        return (rows:<Map<String,dynamic>>[
+          {'code':'16','name':'가구','aliases':['가구','주방가구(현장 미팅 이후 변동될 수 있습니다)','가구시공'],'active':true},
+          {'code':'09','name':'중문','aliases':['중문'],'active':true},
+        ],revision:3,rules:<String,dynamic>{},materialCategories:['가구'],vendorCategories:['가구','가구시공','중문']);
+      },
+      saveData:(revision,rows,rules) async{
+        expect(revision,3);
+        saves++;
+        savedRules=Map<String,dynamic>.from(rules);
+        savedRows=rows.map((r)=>{...r,'aliases':List<String>.from(r['aliases'] as List)}).toList();
+        return 4;
+      },
+    ))));
+    await tester.pumpAndSettle();
+    Finder tab(int i)=>find.byKey(ValueKey('trade-tab:$i'));
+    expect(find.byType(TradeEstimateItemsPanel),findsOneWidget);
+    expect(find.byKey(const ValueKey('estimate-reference:07-003')),findsOneWidget);
+    expect(find.byType(TradeItemRulesPanel),findsNothing);
+    await tester.tap(tab(1));
+    await tester.pumpAndSettle();
+    expect(find.text('가구시공'),findsOneWidget);
+    expect(find.byType(TradeEstimateItemsPanel),findsNothing);
+    await tester.tap(find.text('+ 신규'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField),'가구제작');
+    await tester.tap(find.widgetWithText(FilledButton,'추가'));
+    await tester.pumpAndSettle();
+    expect(find.text('가구제작'),findsOneWidget);
+    await tester.tap(tab(2));
+    await tester.pumpAndSettle();
+    expect(find.byType(TradeItemRulesPanel),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('trade-item:07-001')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip,'고정 공간'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip,'안방'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton,'적용'));
+    await tester.pumpAndSettle();
+    expect(find.text('직접 설정'),findsOneWidget);
+    await tester.tap(find.text('09  중문'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('trade-item:07-001')),findsNothing);
+    await tester.tap(find.text('16  가구'));
+    await tester.pumpAndSettle();
+    expect(find.text('직접 설정'),findsOneWidget);
+    await tester.tap(tab(1));
+    await tester.pumpAndSettle();
+    expect(find.text('가구제작'),findsOneWidget);
+    expect(saves,0);
+    await tester.tap(find.widgetWithText(FilledButton,'저장'));
+    await tester.pumpAndSettle();
+    expect(reads,1);
+    expect(saves,1);
+    expect(savedRules?['07-001'],{'mode':'fixed','rooms':['안방'],'category':'가구','part':'붙박이장'});
+    expect(savedRows?.first['aliases'],contains('가구제작'));
+    expect(tester.takeException(),isNull);
   });
   test('unknown trade remains visible for review',(){
     expect(analyze('신규 공정','품목').single.status,MaterialScopeStatus.review);
