@@ -322,6 +322,40 @@ void main() {
     expect(saveButton(tester).onPressed,isNull);
   });
 
+  testWidgets('estimate review removes unused default rooms only on apply and keeps saved furniture', (tester) async{
+    tester.view.physicalSize=const Size(1400,1200);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo=FakeMaterials();
+    repo.data['rooms']=['주방','현관','방3','안방 욕실'];
+    repo.data['rows']=[
+      {'id':'old-kitchen','공간':'주방','category':'주방','부위':'싱크대','품목':'기존 주방 제품','작업내용':'기존 메모'},
+    ];
+    final draft=MaterialDraft();
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(child:
+      ProjectMaterialTab(draft:draft,projectId:'p',repository:repo,categoryLoader:() async=>['주방','가구'],
+        estimateSourceLoader:(_) async=>EstimateSpaceSource(EstimateMaterialAnalyzer.analyze([
+          {'group':'중문','name':'중문'},
+          {'group':'거실욕실','name':'양변기'},
+        ]))),
+    ))));
+    await tester.pumpAndSettle();
+    expect(draft.rooms,contains('방3'));
+    await tester.tap(find.text('견적 공간 분석'));
+    await tester.pumpAndSettle();
+    expect(draft.rooms,contains('방3'));
+    await tester.tap(find.text('선택 항목 적용'));
+    await tester.pumpAndSettle();
+    expect(draft.rooms.toSet(),{'현관','거실 욕실','주방'});
+    expect(draft.rows.single['category'],'주방');
+    expect(draft.rows.single['작업내용'],'기존 메모');
+    await tester.tap(find.widgetWithText(FilledButton,'저장'));
+    await tester.pumpAndSettle();
+    expect(repo.saves,1);
+    expect((repo.data['rows'] as List).single['category'],'주방');
+  });
+
   testWidgets('failed save retains analysis and permits retry', (tester) async {
     tester.view.physicalSize = const Size(1400, 1200);
     tester.view.devicePixelRatio = 1;

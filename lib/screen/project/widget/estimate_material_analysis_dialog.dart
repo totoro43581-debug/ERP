@@ -41,13 +41,14 @@ Future<EstimateSpaceSource> loadEstimateSpaceSource(String projectId) async{
 
 Future<MaterialSpacePlan?> showEstimateMaterialAnalysis(BuildContext context,String projectId,List<String> rooms,{
   Set<String> protectedRooms=const {},
+  Set<String> previousScopeRooms=const {},
   Future<EstimateSpaceSource> Function(String)? sourceLoader,
 }) async{
   try{
     final source=await (sourceLoader??loadEstimateSpaceSource)(projectId);
     if(!context.mounted)return null;
     return await showDialog<MaterialSpacePlan>(context:context,builder:(_)=>_ScopeDialog(
-      scopes:source.scopes,rooms:rooms,protectedRooms:protectedRooms,testMode:source.testMode));
+      scopes:source.scopes,rooms:rooms,protectedRooms:protectedRooms,previousScopeRooms:previousScopeRooms,testMode:source.testMode));
   }catch(e){
     if(context.mounted)await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('견적 공간 분석'),
@@ -60,9 +61,9 @@ Future<MaterialSpacePlan?> showEstimateMaterialAnalysis(BuildContext context,Str
 class _ScopeDialog extends StatefulWidget {
   final List<MaterialScope> scopes;
   final List<String> rooms;
-  final Set<String> protectedRooms;
+  final Set<String> protectedRooms,previousScopeRooms;
   final bool testMode;
-  const _ScopeDialog({required this.scopes,required this.rooms,required this.protectedRooms,required this.testMode});
+  const _ScopeDialog({required this.scopes,required this.rooms,required this.protectedRooms,required this.previousScopeRooms,required this.testMode});
   @override State<_ScopeDialog> createState()=>_ScopeDialogState();
 }
 class _ScopeDialogState extends State<_ScopeDialog>{
@@ -70,7 +71,7 @@ class _ScopeDialogState extends State<_ScopeDialog>{
   late final scopes=groups.map((g)=>g.first).toList();
   late final inferred=EstimateMaterialAnalyzer.suggestedRooms(widget.scopes).toSet();
   late final rooms=<String>{...inferred,...widget.rooms,...widget.protectedRooms};
-  late final active=<String>{...rooms};
+  late final active=<String>{...inferred,...widget.protectedRooms,...widget.previousScopeRooms.where(rooms.contains)};
   late final selected=scopes.map((s)=>s.spaces.toSet()).toList();
   final confirmed=<int>{};
   final touched=<int>{};
@@ -95,7 +96,7 @@ class _ScopeDialogState extends State<_ScopeDialog>{
     content:SizedBox(width:680,height:500,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[const Expanded(child:Text('프로젝트 공간 구성',style:TextStyle(fontWeight:FontWeight.w600))),
         TextButton(onPressed:addRoom,child:const Text('+ 공간 추가'))]),
-      const Text('견적에 명시된 공간을 자동 제안합니다. 방 개수 등 미확정 공간은 직접 추가하세요.',style:TextStyle(fontSize:12)),
+      const Text('견적에 명시된 공간과 기존 선정·분석 공간을 우선 선택합니다. 나머지 공간은 확인 후 포함하거나 추가하세요.',style:TextStyle(fontSize:12)),
       ConstrainedBox(constraints:const BoxConstraints(maxHeight:100),child:SingleChildScrollView(child:Wrap(spacing:4,runSpacing:3,children:[
         for(final room in rooms)FilterChip(label:Text(room),selected:active.contains(room),
           onSelected:widget.protectedRooms.contains(room)?null:(v)=>setState((){if(v){active.add(room);}else{active.remove(room);}})),

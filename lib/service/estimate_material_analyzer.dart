@@ -40,7 +40,7 @@ class EstimateMaterialAnalyzer {
     for(final room in ['현관','거실','주방','안방','복도','베란다','다용도실','드레스룸','작은방','큰방','서재','팬트리','발코니']){
       if(text.contains(room))result.add(room);
     }
-    for(final match in RegExp(r'(?:침실|방)([1-9][0-9]*)').allMatches(text)){
+    for(final match in RegExp(r'(?:침실|방)([1-9][0-9]*)(?![0-9]|개|칸)').allMatches(text)){
       result.add('방${match.group(1)}');
     }
     return result.toList();

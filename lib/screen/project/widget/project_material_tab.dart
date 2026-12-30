@@ -132,7 +132,9 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       if(items!=null)result=MaterialSpacePlan({...rooms,...items.map((s)=>s['공간']).whereType<String>()}.toList(),items);
     }else{
       result=await showEstimateMaterialAnalysis(context,widget.projectId,List<String>.from(rooms),
-        protectedRooms:protectedRooms,sourceLoader:widget.estimateSourceLoader);
+        protectedRooms:protectedRooms,
+        previousScopeRooms:{...scopes.map((s)=>s['공간']).whereType<String>(),...rooms.where((r)=>!MaterialDraft.defaultRooms.contains(r))},
+        sourceLoader:widget.estimateSourceLoader);
     }
     if(!mounted||result==null)return;
     final plan=result;
@@ -144,6 +146,10 @@ class _ProjectMaterialTabState extends State<ProjectMaterialTab> {
       if(row.containsKey(field)) field:row[field]!,
   };
   Future<void> selectSlot(Map<String,String> slot) async {
+    if(rows.where((r)=>slotKey(r)==slotKey(slot)).length>1){
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('기존 선정 항목이 여러 개입니다. 자재별 보기에서 개별 항목을 확인해 주세요.')));
+      return;
+    }
     final product=await pickMaterial(context,materialCategory(slot['category']!));
     if(!mounted||product==null)return;
     setState((){

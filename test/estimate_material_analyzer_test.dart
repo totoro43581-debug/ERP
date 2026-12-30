@@ -35,6 +35,7 @@ void main() {
     expect(plan.rooms.toSet(),{'거실 욕실','안방','방2','현관'});
     expect(plan.rooms, isNot(contains('안방 욕실')));
     expect(plan.rooms, isNot(contains('방1')));
+    expect(EstimateMaterialAnalyzer.namedSpaces('침실3개 도배'),isEmpty);
     expect(plan.slots.any((s)=>s['category']=='바닥재'),isFalse);
   });
   test('shoe cabinet, wardrobe and kitchen belong to furniture',(){
