@@ -114,7 +114,7 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
     final rule=widget.rules[codes.first] as Map?;
     final mixed=codes.any((code)=>jsonEncode(widget.rules[code])!=jsonEncode(rule));
     final custom=codes.any(widget.rules.containsKey);
-    return InkWell(onTap:widget.enabled?()=>edit(group,name,codes):null,
+    return InkWell(key:ValueKey('trade-item:${codes.first}'),onTap:widget.enabled?()=>edit(group,name,codes):null,
       child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),
         decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:line))),
         child:Row(children:[

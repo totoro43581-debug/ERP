@@ -95,7 +95,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first,'붙박이장');
     await tester.pumpAndSettle();
     expect(find.text('신발장'),findsNothing);
-    await tester.tap(find.text('붙박이장'));
+    await tester.tap(find.byKey(const ValueKey('trade-item:07-001')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip,'고정 공간'));
     await tester.pumpAndSettle();
@@ -106,7 +106,7 @@ void main() {
     expect(rules['07-001'],{'mode':'fixed','rooms':['안방'],'category':'가구','part':'붙박이장'});
     expect(find.text('안방'),findsOneWidget);
     expect(tester.takeException(),isNull);
-    await tester.tap(find.text('붙박이장'));
+    await tester.tap(find.byKey(const ValueKey('trade-item:07-001')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('자동 기본값'));
     await tester.pumpAndSettle();

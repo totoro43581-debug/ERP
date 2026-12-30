@@ -15,7 +15,7 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
   int revision=0, selected=0;
   Map<String,dynamic> rules={};
   List<String> materialCategories=[];
-  bool busy=true, failed=false;
+  bool busy=true, failed=false, showConnections=false;
   final name=TextEditingController();
   final Set<String> known = {};
   @override
@@ -127,7 +127,7 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
   void add(){
     capture();
     final next=rows.map((r)=>int.parse(r['code'].toString())).reduce((a,b)=>a>b?a:b)+1;
-    setState((){rows.add({'code':next.toString().padLeft(2,'0'),'name':'새 공종','aliases':<String>[],'active':true});selected=rows.length-1;fill();});
+    setState((){rows.add({'code':next.toString().padLeft(2,'0'),'name':'새 공종','aliases':<String>[],'active':true});selected=rows.length-1;showConnections=true;fill();});
   }
   Future<void> save() async {
     capture();
@@ -162,14 +162,25 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
           ]),
           Text('공종코드 ${rows[selected]['code']}',style:const TextStyle(fontSize:13,color:Color(0xFF66736F))),
           const SizedBox(height:16),
-          choices('업체 소분류',known.where((v)=>!estimateCatalog.containsKey(v)||TradeCatalog.vendorCategories.contains(v)),vendor:true),
-          const SizedBox(height:20),
-          choices('견적 분류',estimateCatalog.keys),
-          const SizedBox(height:20),
-          TradeItemRulesPanel(key:ValueKey(rows[selected]['code']),
-            groups:estimateCatalog.keys.where((g)=>owner(g)==selected||(owner(g)<0&&g==rows[selected]['name'])).toList(),
-            rules:rules,materialCategories:materialCategories,enabled:!busy,
-            onChanged:(codes,rule)=>setState((){for(final code in codes){if(rule==null){rules.remove(code);}else{rules[code]=rule;}}})),
+          Wrap(spacing:8,runSpacing:6,children:[
+            ChoiceChip(label:const Text('공간 · 마감재'),selected:!showConnections,
+              selectedColor:const Color(0xffEAF0EE),onSelected:busy?null:(_)=>setState(()=>showConnections=false)),
+            ChoiceChip(label:const Text('공종 연결 관리'),selected:showConnections,
+              selectedColor:const Color(0xffEAF0EE),onSelected:busy?null:(_)=>setState(()=>showConnections=true)),
+          ]),
+          const SizedBox(height:12),
+          if(showConnections)...[
+            choices('업체 소분류',known.where((v)=>!estimateCatalog.containsKey(v)||TradeCatalog.vendorCategories.contains(v)),vendor:true),
+            const SizedBox(height:20),
+            choices('견적 분류',estimateCatalog.keys),
+          ]else...[
+            if(!estimateCatalog.keys.any((g)=>owner(g)==selected||(owner(g)<0&&g==rows[selected]['name'])))
+              TextButton(onPressed:busy?null:()=>setState(()=>showConnections=true),child:const Text('견적 분류 연결하기')),
+            TradeItemRulesPanel(key:ValueKey(rows[selected]['code']),
+              groups:estimateCatalog.keys.where((g)=>owner(g)==selected||(owner(g)<0&&g==rows[selected]['name'])).toList(),
+              rules:rules,materialCategories:materialCategories,enabled:!busy,
+              onChanged:(codes,rule)=>setState((){for(final code in codes){if(rule==null){rules.remove(code);}else{rules[code]=rule;}}})),
+          ],
           const SizedBox(height:12),
           const Text('변경 내용은 상단 저장 버튼을 눌러 반영합니다.',style:TextStyle(fontSize:13,color:Color(0xFF66736F))),
         ]))),
