@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../service/erp_store.dart';
 import '../../../service/estimate_material_analyzer.dart';
+import '../../../service/trade_catalog.dart';
 
 class EstimateSpaceSource {
   final List<MaterialScope> scopes;
@@ -36,7 +37,8 @@ Future<EstimateSpaceSource> loadEstimateSpaceSource(String projectId) async{
   if(estimate==null)throw StateError('연결된 계약 견적서가 없습니다. 계약 정보를 확인하세요.');
   final raw=estimate['estimateLines'];
   if(raw is! List||raw.any((v)=>v is! Map))throw StateError('계약 견적 항목을 확인할 수 없습니다.');
-  return EstimateSpaceSource(EstimateMaterialAnalyzer.analyze(raw.map((v)=>Map<String,dynamic>.from(v as Map))),testMode:testMode);
+  await TradeCatalog.load();
+  return EstimateSpaceSource(EstimateMaterialAnalyzer.analyze(raw.map((v)=>Map<String,dynamic>.from(v as Map)),rules:TradeCatalog.itemRules),testMode:testMode);
 }
 
 Future<MaterialSpacePlan?> showEstimateMaterialAnalysis(BuildContext context,String projectId,List<String> rooms,{
@@ -109,7 +111,7 @@ class _ScopeDialogState extends State<_ScopeDialog>{
         final s=scopes[i];
         if(!showAutomatic&&s.status==MaterialScopeStatus.suggested)return const SizedBox.shrink();
         return Padding(padding:const EdgeInsets.only(bottom:10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('${s.category} · ${s.part}',style:const TextStyle(fontWeight:FontWeight.bold)),
+          Text(s.category.isEmpty?'공간만 지정 · ${s.name}':'${s.category} · ${s.part}',style:const TextStyle(fontWeight:FontWeight.bold)),
           Text((confirmed.contains(i)||touched.contains(i))?'선택 확인':s.status==MaterialScopeStatus.suggested?'자동 제안':'공간 확인 필요',style:const TextStyle(fontSize:12)),
           Wrap(spacing:4,runSpacing:3,children:[
             for(final room in allowed(s))FilterChip(label:Text(room),selected:selected[i].contains(room),
@@ -123,7 +125,7 @@ class _ScopeDialogState extends State<_ScopeDialog>{
     actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('취소')),
       FilledButton(onPressed:()=>Navigator.pop(context,MaterialSpacePlan(rooms.where(active.contains).toList(),[
         for(var i=0;i<scopes.length;i++)
-          if(confirmed.contains(i)||touched.contains(i)||scopes[i].status==MaterialScopeStatus.suggested)
+          if(scopes[i].category.isNotEmpty&&(confirmed.contains(i)||touched.contains(i)||scopes[i].status==MaterialScopeStatus.suggested))
             for(final room in selected[i].where(active.contains))
               {'공간':room,'category':scopes[i].category,'부위':scopes[i].part},
       ])),child:const Text('선택 항목 적용'))],

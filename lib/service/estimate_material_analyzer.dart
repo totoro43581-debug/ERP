@@ -52,13 +52,13 @@ class EstimateMaterialAnalyzer {
   static MaterialSpacePlan automaticPlan(Iterable<MaterialScope> scopes){
     return MaterialSpacePlan(suggestedRooms(scopes),[
       for(final group in grouped(scopes))
-        if(group.first.status==MaterialScopeStatus.suggested)
+        if(group.first.status==MaterialScopeStatus.suggested&&group.first.category.isNotEmpty)
           for(final room in group.first.spaces)
             {'공간':room,'category':group.first.category,'부위':group.first.part},
     ]);
   }
 
-  static List<MaterialScope> analyze(Iterable<Map<String,dynamic>> lines) {
+  static List<MaterialScope> analyze(Iterable<Map<String,dynamic>> lines,{Map<String,dynamic> rules=const {}}) {
     final result = <MaterialScope>[];
     for(final line in lines) {
       final code = (line['code'] ?? '').toString();
@@ -72,8 +72,26 @@ class EstimateMaterialAnalyzer {
       const suggested = MaterialScopeStatus.suggested;
       const excluded = MaterialScopeStatus.excluded;
       final status=explicit.isEmpty?review:suggested;
-      if(line['isExcluded']==true || line['isExcluded']=='true' ||
-          g.contains('철거') || g.contains('보양') || g=='안심서비스' ||
+      if(line['isExcluded']==true || line['isExcluded']=='true'){
+        result.add(scope('','',[],excluded));
+        continue;
+      }
+      final rule=rules[code];
+      if(rule is Map){
+        final mode=rule['mode'];
+        if(mode=='none'){
+          result.add(scope('','',[],excluded));
+          continue;
+        }
+        if(mode=='fixed'||mode=='choose'){
+          final rooms=mode=='fixed'?List<String>.from(rule['rooms'] as List):explicit;
+          final category=materialCategory(rule['category']?.toString()??'');
+          final part=rule['part']?.toString()??'';
+          result.add(scope(category,part,rooms,rooms.isEmpty?review:suggested));
+          continue;
+        }
+      }
+      if(g.contains('철거') || g.contains('보양') || g.endsWith('서비스') ||
           g.contains('폐기물') || g.contains('청소')) {
         result.add(scope('','',[],excluded));
       } else if(g=='중문') {

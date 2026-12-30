@@ -31,16 +31,18 @@ class TradeCatalog {
   static Map<String,(String,List<String>)> groups = defaults;
   static Set<String> inactive = {};
   static int revision = 0;
+  static Map<String,dynamic> itemRules = {};
   static Future<List<Map<String,dynamic>>> load() async {
-    final data = await Supabase.instance.client.from('hoho_trade_catalog').select('revision,groups').eq('id',1).single();
+    final data = await Supabase.instance.client.from('hoho_trade_catalog').select('revision,groups,item_rules').eq('id',1).single();
     final rows = (data['groups'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
     groups = {for(final row in rows) row['code'].toString(): (row['name'].toString(), List<String>.from(row['aliases'] as List))};
     inactive = {for(final row in rows) if(row['active'] != true) row['code'].toString()};
     revision = data['revision'] as int;
+    itemRules=Map<String,dynamic>.from(data['item_rules'] as Map);
     return rows;
   }
-  static Future<void> save(int expected,List<Map<String,dynamic>> rows) async {
-    await Supabase.instance.client.rpc('hoho_trade_save',params:{'expected':expected,'items':rows});
+  static Future<void> save(int expected,List<Map<String,dynamic>> rows,{Map<String,dynamic>? rules}) async {
+    await Supabase.instance.client.rpc('hoho_trade_save',params:{'expected':expected,'items':rows,if(rules!=null)'rules':rules});
     await load();
   }
   static String? codeFor(String name) {

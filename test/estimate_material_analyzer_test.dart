@@ -48,6 +48,27 @@ void main() {
     expect(kitchen.spaces,['주방']);
     expect(materialCategory('주방'),'가구');
   });
+  test('saved item rules override defaults by stable code and do not revive excluded lines',(){
+    final rules={
+      '07-003':{'mode':'fixed','rooms':['드레스룸'],'category':'가구','part':'수납장'},
+      '07-001':{'mode':'choose','rooms':[],'category':'가구','part':'붙박이장'},
+      '08-001':{'mode':'none','rooms':[],'category':'','part':''},
+      '01-003':{'mode':'fixed','rooms':['거실'],'category':'','part':''},
+    };
+    final scopes=EstimateMaterialAnalyzer.analyze([
+      {'code':'07-003','group':'가구','name':'신발장'},
+      {'code':'07-001','group':'가구','name':'붙박이장'},
+      {'code':'08-001','group':'주방가구','name':'EP마감'},
+      {'code':'01-003','group':'철거','name':'거실확장'},
+      {'code':'07-003','group':'가구','name':'신발장','isExcluded':true},
+    ],rules:rules);
+    final plan=EstimateMaterialAnalyzer.automaticPlan(scopes);
+    expect(plan.rooms.toSet(),{'드레스룸','거실'});
+    expect(plan.slots,[{'공간':'드레스룸','category':'가구','부위':'수납장'}]);
+    expect(scopes[1].status,MaterialScopeStatus.review);
+    expect(scopes[2].status,MaterialScopeStatus.excluded);
+    expect(scopes.last.status,MaterialScopeStatus.excluded);
+  });
   test('unknown trade remains visible for review',(){
     expect(analyze('신규 공정','품목').single.status,MaterialScopeStatus.review);
   });

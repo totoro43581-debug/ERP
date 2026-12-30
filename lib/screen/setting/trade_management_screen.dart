@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:hoho/service/trade_catalog.dart';
 import 'widget/trade_selection_dialog.dart';
+import 'widget/trade_item_rules_panel.dart';
+import '../../service/material_repository.dart';
 import 'package:hoho/screen/estimate/estimate_catalog.dart';
 
 class TradeManagementScreen extends StatefulWidget {
@@ -11,6 +13,8 @@ class TradeManagementScreen extends StatefulWidget {
 class _TradeManagementScreenState extends State<TradeManagementScreen> {
   List<Map<String,dynamic>> rows=[];
   int revision=0, selected=0;
+  Map<String,dynamic> rules={};
+  List<String> materialCategories=[];
   bool busy=true, failed=false;
   final name=TextEditingController();
   final Set<String> known = {};
@@ -22,8 +26,9 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
     setState((){busy=true;failed=false;});
     try{
       final data=await TradeCatalog.load();
+      final categories=await MaterialRepository().categories();
       if(!mounted)return;
-      setState((){rows=data;known.addAll(TradeCatalog.vendorCategories);for(final row in rows){known.addAll(List<String>.from(row['aliases'] as List));}revision=TradeCatalog.revision;selected=0;fill();});
+      setState((){rows=data;rules=Map<String,dynamic>.from(TradeCatalog.itemRules);materialCategories=categories;known.addAll(TradeCatalog.vendorCategories);for(final row in rows){known.addAll(List<String>.from(row['aliases'] as List));}revision=TradeCatalog.revision;selected=0;fill();});
     }catch(_){if(mounted)setState(()=>failed=true);}
     finally{if(mounted)setState(()=>busy=false);}
   }
@@ -127,7 +132,7 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
     capture();
     setState(()=>busy=true);
     try{
-      await TradeCatalog.save(revision,rows);
+      await TradeCatalog.save(revision,rows,rules:rules);
       if(!mounted)return;
       revision=TradeCatalog.revision;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('항목을 저장했습니다.')));
@@ -140,7 +145,8 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
     if(rows.isEmpty)return Center(child:busy?const CircularProgressIndicator():TextButton(onPressed:load,child:Text(failed?'조회 실패 · 다시 시도':'다시 조회')));
     return Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[const Text('항목관리',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),const Spacer(),TextButton(onPressed:busy?null:add,child:const Text('+ 공종 추가')),FilledButton(onPressed:busy?null:save,child:const Text('저장'))]),
-      const Text('공종명 및 연결 분류를 관리합니다. 기존 분류명은 과거 데이터 연결을 위해 유지하세요.',style:TextStyle(fontSize:13)),
+      const Text('공종을 선택한 뒤 견적 품목별 공간·마감재를 설정하고 저장하세요. 기존 분류명은 과거 데이터 연결을 위해 유지합니다.',style:TextStyle(fontSize:13)),
+      if(estimateCatalog.keys.any((g)=>owner(g)<0))Padding(padding:const EdgeInsets.only(top:4),child:Text('미연결 견적 분류: ${estimateCatalog.keys.where((g)=>owner(g)<0).join(', ')} · 해당 공종의 항목 연결에서 지정하세요.',style:const TextStyle(fontSize:12,color:Color(0xff9B6326)))),
       const SizedBox(height:12),
       Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
         SizedBox(width:180,child:ReorderableListView.builder(buildDefaultDragHandles:true,onReorder:(oldIndex,newIndex){if(busy)return;capture();final code=rows[selected]['code'];setState((){if(newIndex>oldIndex)newIndex--;rows.insert(newIndex,rows.removeAt(oldIndex));selected=rows.indexWhere((r)=>r['code']==code);});},itemCount:rows.length,itemBuilder:(c,i)=>ListTile(key:ValueKey(rows[i]['code']),dense:true,selected:i==selected,selectedTileColor:const Color(0xFFEAF0EE),title:Text('${rows[i]['code']}  ${rows[i]['name']}'),subtitle:rows[i]['active']==true?null:const Text('사용 중지'),onTap:busy?null:(){capture();setState((){selected=i;fill();});}))),
@@ -158,6 +164,11 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
           choices('업체 소분류',known.where((v)=>!estimateCatalog.containsKey(v)||TradeCatalog.vendorCategories.contains(v)),vendor:true),
           const SizedBox(height:20),
           choices('견적 분류',estimateCatalog.keys),
+          const SizedBox(height:20),
+          TradeItemRulesPanel(key:ValueKey(rows[selected]['code']),
+            groups:estimateCatalog.keys.where((g)=>owner(g)==selected||g==rows[selected]['name']).toList(),
+            rules:rules,materialCategories:materialCategories,enabled:!busy,
+            onChanged:(codes,rule)=>setState((){for(final code in codes){if(rule==null){rules.remove(code);}else{rules[code]=rule;}}})),
           const SizedBox(height:12),
           const Text('변경 내용은 상단 저장 버튼을 눌러 반영합니다.',style:TextStyle(fontSize:13,color:Color(0xFF66736F))),
         ]))),

@@ -152,3 +152,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - 현장 카드형 UI: `project_site_tab.dart` 공정별 독립 카드(가용폭에 따라 3/2/1열), 사진 64px 미리보기 및 등록 버튼, 최신 메모와 인라인 입력·저장, 기록 보기. 공정 표시 순서만 일반 시공 순으로 정렬하며 원본 공정명/DB/권한 유지. 카드별 입력 상태와 저장 실패 복구 유지. 사진 확대 팝업 유지.
 
 - 마감재 견적 기반 공간 구성: `estimate_material_analyzer.dart` 명시 공간 추출 및 가구 분류 통합, `estimate_material_analysis_dialog.dart` 확정 스냅샷 우선/정확한 연결 견적 및 공간 확인·추가, `project_material_tab.dart` 신규 공간 자동 초안·기존 저장 보존·명시적 적용/저장, 미선정 공간명 변경. 기존 주방 제품은 가구 선택기에 포함하며 기존 선정·발주 키를 보존한다. 기존 DB 구조 사용.
+
+- 항목관리 공간·마감재 규칙: `trade_management_screen.dart` 기존 공종·업체·견적분류 유지, `widget/trade_item_rules_panel.dart` 품목명별 자동 기본값/검색/직접 설정/초기화, `trade_catalog.dart` 동일 revision으로 품목코드별 규칙 저장, `estimate_material_analyzer.dart` 저장 규칙 우선 적용. `20261230063854_trade_item_space_material_rules.sql` 기존 공종 JSON 보존 및 관리자 RPC 확장. 기존 프로젝트의 저장 구성은 자동 변경하지 않음.
