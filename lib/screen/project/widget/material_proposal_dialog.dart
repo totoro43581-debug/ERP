@@ -1,3 +1,4 @@
+import '../../../service/estimate_material_analyzer.dart';
 import 'dart:convert';
 import 'dart:html' as html;
 import '../../../service/material_repository.dart';
@@ -19,7 +20,7 @@ class MaterialProposalDialog extends StatelessWidget {
 
   static const teal=Color(0xff285B51);
   static String keyOf(Map<String,String> row) =>
-      jsonEncode([row['공간'],row['category'],row['부위']]);
+      jsonEncode([row['공간'],materialCategory(row['category']??''),row['부위']]);
   static bool realProduct(Map<String,String> row) =>
       (row['id']??'').trim().isNotEmpty &&
       !(row['제품명 / 모델번호']??'').startsWith('TEST-');
@@ -54,7 +55,7 @@ class MaterialProposalDialog extends StatelessWidget {
     final testCount=rows.where((r)=>!realProduct(r)).length;
     final body=StringBuffer();
     String card(Map<String,String> row,{bool pending=false,bool outside=false}) {
-      final kind=value(row,'category','분류 미지정');
+      final kind=materialCategory(value(row,'category','분류 미지정'));
       final part=value(row,'부위','부위 미지정');
       final heading=outside?"${value(row,'공간','공간 미지정')} · $kind · $part":"$kind · $part";
       final info=StringBuffer();
@@ -266,7 +267,7 @@ setTimeout(ready,15000);
   );
 
   Widget productCard(Map<String,String> row,{bool pending=false,bool outside=false}){
-    final kind=value(row,'category','분류 미지정');
+    final kind=materialCategory(value(row,'category','분류 미지정'));
     final part=value(row,'부위','부위 미지정');
     final heading=outside?"${value(row,'공간','공간 미지정')} · $kind · $part":"$kind · $part";
     return Container(

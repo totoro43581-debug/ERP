@@ -23,6 +23,30 @@ void main() {
     expect(s.map((x)=>x.spaces.single),['주방','현관']);
     expect(s.every((x)=>x.status==MaterialScopeStatus.review),isTrue);
   });
+  test('explicit rooms are derived without inventing bedrooms or bathrooms',(){
+    final scopes=EstimateMaterialAnalyzer.analyze([
+      {'group':'거실욕실','name':'양변기'},
+      {'group':'도배','name':'안방 및 방2'},
+      {'group':'중문','name':'중문'},
+      {'group':'안방욕실','name':'타일','isExcluded':true},
+      {'group':'바닥','name':'32평'},
+    ]);
+    final plan=EstimateMaterialAnalyzer.automaticPlan(scopes);
+    expect(plan.rooms.toSet(),{'거실 욕실','안방','방2','현관'});
+    expect(plan.rooms, isNot(contains('안방 욕실')));
+    expect(plan.rooms, isNot(contains('방1')));
+    expect(plan.slots.any((s)=>s['category']=='바닥재'),isFalse);
+  });
+  test('shoe cabinet, wardrobe and kitchen belong to furniture',(){
+    expect(analyze('가구','신발장').single.category,'가구');
+    expect(analyze('가구','신발장').single.spaces,['현관']);
+    expect(analyze('가구','붙박이장').single.spaces,isEmpty);
+    expect(analyze('가구','안방 붙박이장').single.spaces,['안방']);
+    final kitchen=analyze('주방가구(현장 미팅 이후 변동될 수 있습니다)','후드').single;
+    expect(kitchen.category,'가구');
+    expect(kitchen.spaces,['주방']);
+    expect(materialCategory('주방'),'가구');
+  });
   test('unknown trade remains visible for review',(){
     expect(analyze('신규 공정','품목').single.status,MaterialScopeStatus.review);
   });

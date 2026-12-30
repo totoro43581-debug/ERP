@@ -5,6 +5,8 @@ import 'package:hoho/screen/project/widget/project_material_tab.dart';
 import 'package:hoho/screen/project/widget/project_order_tab.dart';
 import 'package:hoho/screen/project/widget/material_proposal_dialog.dart';
 import 'package:hoho/service/project_material_repository.dart';
+import 'package:hoho/service/estimate_material_analyzer.dart';
+import 'package:hoho/screen/project/widget/estimate_material_analysis_dialog.dart';
 
 class FakeMaterials implements ProjectMaterialRepository {
   Map<String,dynamic> data = {
@@ -278,6 +280,46 @@ void main() {
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'인쇄 / PDF 저장')).onPressed,isNull);
     expect(inDialog('선정 1 / 5 · 미선정 4 · 구성 외 0'),findsOneWidget);
     expect(repo.saves,0);
+  });
+
+  testWidgets('new project derives only named estimate rooms and saves configuration', (tester) async{
+    tester.view.physicalSize=const Size(1400,1200);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo=FakeMaterials();
+    repo.data={'revision':0,'rows':[],'rooms':[],'material_scopes':[],'excluded_slots':[]};
+    var reads=0;
+    Future<void> show(MaterialDraft draft) async{
+      await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(child:
+        ProjectMaterialTab(key:ObjectKey(draft),draft:draft,projectId:'p',repository:repo,
+          categoryLoader:() async=>['주방','가구'],
+          estimateSourceLoader:(_) async{
+            reads++;
+            return EstimateSpaceSource(EstimateMaterialAnalyzer.analyze([
+              {'group':'주방가구','name':'싱크대'},
+              {'group':'거실욕실','name':'양변기'},
+              {'group':'도배','name':'32평'},
+            ]));
+          }),
+      ))));
+      await tester.pumpAndSettle();
+    }
+    final draft=MaterialDraft();
+    await show(draft);
+    expect(draft.rooms.toSet(),{'주방','거실 욕실'});
+    expect(draft.rooms,isNot(contains('방1')));
+    expect(draft.rooms,isNot(contains('안방 욕실')));
+    expect(find.text('가구 · 싱크대'),findsOneWidget);
+    expect(repo.saves,0);
+    await tester.tap(find.widgetWithText(FilledButton,'저장'));
+    await tester.pumpAndSettle();
+    expect(repo.saves,1);
+    final reopened=MaterialDraft();
+    await show(reopened);
+    expect(reads,1);
+    expect(reopened.rooms,draft.rooms);
+    expect(saveButton(tester).onPressed,isNull);
   });
 
   testWidgets('failed save retains analysis and permits retry', (tester) async {

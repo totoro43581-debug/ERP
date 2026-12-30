@@ -40,7 +40,7 @@ class MaterialRepository {
     var q=_db.from('hoho_material_products').select('id,category,manufacturer,product_name,model_no,specification,note,image_path,active').eq('deleted',false);
     if(!includeInactive)q=q.eq('active',true);
     if(category!='전체'){
-      final names=category=='욕실'?['욕실','거실 욕실','안방 욕실']:picker&&category.endsWith('욕실')?[category,'욕실']:[category];
+      final names=category=='욕실'?['욕실','거실 욕실','안방 욕실']:picker&&category.endsWith('욕실')?[category,'욕실']:picker&&category=='가구'?['가구','주방','주방가구','신발장','붙박이장']:[category];
       q=q.inFilter('category',names);
     }
     if(manufacturer!='전체')q=q.eq('manufacturer',manufacturer);
