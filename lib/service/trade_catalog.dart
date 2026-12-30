@@ -51,6 +51,23 @@ class TradeCatalog {
     }
     return null;
   }
+  /// Explicit item ownership takes precedence over legacy estimate headings.
+  /// An empty explicit trade code means unclassified, not the old heading.
+  static String? estimateCodeFor(String code,String group,{
+    Map<String,dynamic>? rules,
+    Map<String,(String,List<String>)>? catalog,
+  }){
+    final source=catalog??groups;
+    final rule=(rules??itemRules)[code];
+    if(rule is Map&&rule.containsKey('tradeCode')){
+      final value=rule['tradeCode']?.toString()??'';
+      return source.containsKey(value)?value:null;
+    }
+    for(final entry in source.entries){
+      if(entry.value.$1==group||entry.value.$2.contains(group))return entry.key;
+    }
+    return null;
+  }
   static String label(String code) => groups[code]?.$1 ?? code;
   static List<String> get vendorCategories => {
     for(final entry in groups.entries) if(!inactive.contains(entry.key)) ...entry.value.$2.where((name)=>!const {

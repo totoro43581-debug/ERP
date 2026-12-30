@@ -18,7 +18,10 @@ class ProjectMargin {
     final gross = <String,num>{};
     final costs = <String,num>{};
     for (final line in lines) {
-      final key = category(line['group']);
+      final group=(line['group']??'').toString().trim();
+      final itemCode=(line['code']??'').toString();
+      final mapped=TradeCatalog.estimateCodeFor(itemCode,group);
+      final key=mapped==null?(group.isEmpty?'미분류':'미연결: $group'):TradeCatalog.label(mapped);
       final amount = num.parse(line['amount'].toString());
       gross[key] = (gross[key] ?? 0) + amount;
     }
