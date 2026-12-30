@@ -26,8 +26,6 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
   Map<String,dynamic> rules={};
   List<String> materialCategories=[];
   bool busy=true, failed=false;
-  int activeTab=0;
-  static const tabNames=['견적 품목','업체 분류','공간 · 마감재'];
   final Set<String> vendorNames={};
   final name=TextEditingController();
   final Set<String> known = {};
@@ -130,21 +128,22 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
     if(!mounted||result==null||result.isEmpty)return;
     setState((){name.text=result;capture();});
   }
+  static final compactAction=TextButton.styleFrom(minimumSize:const Size(0,30),padding:const EdgeInsets.symmetric(horizontal:6),tapTargetSize:MaterialTapTargetSize.shrinkWrap,textStyle:const TextStyle(fontSize:12));
   Widget choices(String title,Iterable<String> source,{bool vendor=false}){
     final items=source.toSet().where((v)=>owner(v)==selected).toList()..sort();
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Row(children:[
-        Expanded(child:Text('$title (${items.length})',style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))),
-        if(vendor)TextButton(onPressed:busy?null:addAlias,child:const Text('+ 신규')),
-        TextButton(onPressed:busy?null:()=>choose(title,source),child:const Text('+ 항목 연결')),
+      Text('$title (${items.length})',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)),
+      Wrap(spacing:4,runSpacing:0,children:[
+        if(vendor)TextButton(style:compactAction,onPressed:busy?null:addAlias,child:const Text('+ 신규')),
+        TextButton(style:compactAction,onPressed:busy?null:()=>choose(title,source),child:const Text('+ 항목 연결')),
       ]),
       const Divider(height:1),
       if(items.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('연결된 항목 없음',style:TextStyle(fontSize:13,color:Color(0xFF66736F)))),
       for(final value in items)...[
         SizedBox(height:38,child:Row(children:[
           const SizedBox(width:8),
-          Expanded(child:Text(value,style:const TextStyle(fontSize:14))),
-          IconButton(tooltip:'연결 해제',icon:const Icon(Icons.close,size:16),onPressed:busy?null:()async{
+          Expanded(child:Tooltip(message:value,child:Text(value,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13)))),
+          IconButton(tooltip:'연결 해제',visualDensity:VisualDensity.compact,icon:const Icon(Icons.close,size:16),onPressed:busy?null:()async{
             final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('연결 해제'),content:Text('$value 연결을 해제하시겠습니까? 잠정 마진 집계에 영향을 줄 수 있습니다.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('취소')),TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('해제'))]));
             if(ok==true&&mounted)await toggle(value,false);
           }),
@@ -156,7 +155,7 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
   void add(){
     capture();
     final next=rows.map((r)=>int.parse(r['code'].toString())).reduce((a,b)=>a>b?a:b)+1;
-    setState((){rows.add({'code':next.toString().padLeft(2,'0'),'name':'새 공종','aliases':<String>[],'active':true});selected=rows.length-1;activeTab=0;fill();});
+    setState((){rows.add({'code':next.toString().padLeft(2,'0'),'name':'새 공종','aliases':<String>[],'active':true});selected=rows.length-1;fill();});
   }
   Future<void> save() async {
     capture();
@@ -174,13 +173,63 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
       if(mounted)await showDialog<void>(context:context,builder:(c)=>AlertDialog(title:const Text('저장 실패'),content:const Text('중복 분류, 빈 공종명, 권한 또는 다른 관리자의 변경 여부를 확인하세요. 입력은 유지됩니다.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('확인'))]));
     }finally{if(mounted)setState(()=>busy=false);}
   }
+  Widget managementCard(){
+    const border=Color(0xffDDE5E3);
+    return LayoutBuilder(builder:(context,constraints){
+      final wide=constraints.maxWidth>=700;
+      final sections=<Widget>[
+        Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          choices('견적 분류',estimateCatalog.keys),
+          const SizedBox(height:12),
+          TradeEstimateItemsPanel(groups:linkedEstimateGroups),
+        ]),
+        Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          choices('업체 소분류',vendorSource,vendor:true),
+          const SizedBox(height:8),
+          const Text('견적 분류와 이름이 같은 소분류는 기존 연결을 공유합니다.',style:TextStyle(fontSize:12,color:Color(0xff66736F))),
+        ]),
+        TradeItemRulesPanel(
+          groups:linkedEstimateGroups,rules:rules,materialCategories:materialCategories,enabled:!busy,
+          onChanged:(codes,rule)=>setState((){for(final code in codes){if(rule==null){rules.remove(code);}else{rules[code]=rule;}}})),
+      ];
+      const titles=['견적 품목','업체 분류','공간 · 마감재'];
+      Widget section(int i){
+        final body=Padding(padding:const EdgeInsets.all(8),child:sections[i]);
+        return Column(key:ValueKey('trade-section:$i'),crossAxisAlignment:CrossAxisAlignment.stretch,
+          mainAxisSize:wide?MainAxisSize.max:MainAxisSize.min,children:[
+          Container(height:34,alignment:Alignment.centerLeft,padding:const EdgeInsets.symmetric(horizontal:12),
+            decoration:const BoxDecoration(color:Color(0xffEAF0EE),border:Border(bottom:BorderSide(color:border))),
+            child:Text(titles[i],style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600,color:Color(0xff285B51)))),
+          if(wide)Expanded(child:SingleChildScrollView(
+            key:ValueKey('trade-scroll:$i'),primary:false,child:body,
+          ))else body,
+        ]);
+      }
+      return Container(
+        key:ValueKey('trade-card:${rows[selected]['code']}'),
+        decoration:BoxDecoration(color:Colors.white,border:Border.all(color:border),borderRadius:BorderRadius.circular(8)),
+        clipBehavior:Clip.antiAlias,
+        child:wide?Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Expanded(flex:7,child:section(0)),
+          const VerticalDivider(width:1,thickness:1,color:border),
+          Expanded(flex:5,child:section(1)),
+          const VerticalDivider(width:1,thickness:1,color:border),
+          Expanded(flex:8,child:section(2)),
+        ]):SingleChildScrollView(primary:false,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          section(0),const Divider(height:1,color:border),
+          section(1),const Divider(height:1,color:border),
+          section(2),
+        ])),
+      );
+    });
+  }
   @override
   Widget build(BuildContext context){
     if(rows.isEmpty)return Center(child:busy?const CircularProgressIndicator():TextButton(onPressed:load,child:Text(failed?'조회 실패 · 다시 시도':'다시 조회')));
     return Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[const Text('항목관리',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),const Spacer(),TextButton(onPressed:busy?null:add,child:const Text('+ 공종 추가')),FilledButton(onPressed:busy?null:save,child:const Text('저장'))]),
       const Text('왼쪽 공종을 선택하고 오른쪽에서 견적 품목, 업체 분류, 공간·마감재를 관리하세요.',style:TextStyle(fontSize:13)),
-      if(estimateCatalog.keys.any((g)=>owner(g)<0))Padding(padding:const EdgeInsets.only(top:4),child:Text('미연결 견적 분류: ${estimateCatalog.keys.where((g)=>owner(g)<0).join(', ')} · 견적 품목 탭에서 연결하세요.',style:const TextStyle(fontSize:12,color:Color(0xff9B6326)))),
+      if(estimateCatalog.keys.any((g)=>owner(g)<0))Padding(padding:const EdgeInsets.only(top:4),child:Text('미연결 견적 분류: ${estimateCatalog.keys.where((g)=>owner(g)<0).join(', ')} · 견적 품목에서 연결하세요.',style:const TextStyle(fontSize:12,color:Color(0xff9B6326)))),
       const SizedBox(height:12),
       Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
         SizedBox(width:180,child:ReorderableListView.builder(buildDefaultDragHandles:true,onReorder:(oldIndex,newIndex){if(busy)return;capture();final code=rows[selected]['code'];setState((){if(newIndex>oldIndex)newIndex--;rows.insert(newIndex,rows.removeAt(oldIndex));selected=rows.indexWhere((r)=>r['code']==code);});},itemCount:rows.length,itemBuilder:(c,i)=>ListTile(key:ValueKey(rows[i]['code']),dense:true,selected:i==selected,selectedTileColor:const Color(0xFFEAF0EE),title:Text('${rows[i]['code']}  ${rows[i]['name']}'),subtitle:rows[i]['active']==true?null:const Text('사용 중지'),onTap:busy?null:(){capture();setState((){selected=i;fill();});}))),
@@ -195,50 +244,7 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
           ]),
           Text('공종코드 ${rows[selected]['code']}',style:const TextStyle(fontSize:13,color:Color(0xFF66736F))),
           const SizedBox(height:16),
-          Container(
-            decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:Color(0xffDDE5E3)))),
-            child:Row(children:[
-              for(var i=0;i<tabNames.length;i++)
-                Expanded(child:InkWell(
-                  key:ValueKey('trade-tab:$i'),
-                  onTap:busy?null:()=>setState(()=>activeTab=i),
-                  child:Container(
-                    height:38,alignment:Alignment.center,
-                    decoration:BoxDecoration(
-                      color:activeTab==i?const Color(0xffEAF0EE):Colors.white,
-                      border:Border(bottom:BorderSide(color:activeTab==i?const Color(0xff285B51):Colors.transparent,width:2)),
-                    ),
-                    child:Text(tabNames[i],style:TextStyle(fontSize:14,
-                      color:activeTab==i?const Color(0xff285B51):const Color(0xff66736F),
-                      fontWeight:activeTab==i?FontWeight.w600:FontWeight.w400)),
-                  ),
-                )),
-            ]),
-          ),
-          const SizedBox(height:12),
-          Expanded(child:SingleChildScrollView(
-            key:ValueKey('trade-page:${rows[selected]['code']}:$activeTab'),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              if(activeTab==0)...[
-                choices('견적 분류',estimateCatalog.keys),
-                const SizedBox(height:16),
-                TradeEstimateItemsPanel(groups:linkedEstimateGroups),
-              ]else if(activeTab==1)...[
-                const Text('해당 공종에 연결할 업체 소분류입니다. 업체명·연락처는 기존 업체관리에서 수정하세요.',style:TextStyle(fontSize:13,color:Color(0xff66736F))),
-                const SizedBox(height:10),
-                choices('업체 소분류',vendorSource,vendor:true),
-                const SizedBox(height:8),
-                const Text('견적 분류와 이름이 같은 소분류는 기존 공종 연결을 공유합니다.',style:TextStyle(fontSize:12,color:Color(0xff66736F))),
-              ]else...[
-                if(linkedEstimateGroups.isEmpty)
-                  TextButton(onPressed:busy?null:()=>setState(()=>activeTab=0),child:const Text('견적 분류 연결하기')),
-                TradeItemRulesPanel(
-                  groups:linkedEstimateGroups,rules:rules,materialCategories:materialCategories,enabled:!busy,
-                  onChanged:(codes,rule)=>setState((){for(final code in codes){if(rule==null){rules.remove(code);}else{rules[code]=rule;}}})),
-              ],
-              const SizedBox(height:12),
-            ]),
-          )),
+          Expanded(child:managementCard()),
           const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('변경 내용은 상단 저장 버튼을 눌러 반영합니다.',style:TextStyle(fontSize:13,color:Color(0xff66736F)))),
         ])),
       ])),

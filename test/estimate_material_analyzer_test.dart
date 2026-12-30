@@ -112,7 +112,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(rules,isEmpty);
   });
-  testWidgets('management tabs separate estimate reference, vendor links and space rules while retaining edits',(tester) async{
+  testWidgets('management card shows all three columns, preserves edits and stacks on narrow widths',(tester) async{
     tester.view.physicalSize=const Size(1400,1000);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -137,24 +137,33 @@ void main() {
       },
     ))));
     await tester.pumpAndSettle();
-    Finder tab(int i)=>find.byKey(ValueKey('trade-tab:$i'));
+    Finder section(int i)=>find.byKey(ValueKey('trade-section:$i'));
     expect(find.byType(TradeEstimateItemsPanel),findsOneWidget);
-    expect(find.byKey(const ValueKey('estimate-reference:07-003')),findsOneWidget);
-    expect(find.byType(TradeItemRulesPanel),findsNothing);
-    await tester.tap(tab(1));
+    expect(find.byType(TradeItemRulesPanel),findsOneWidget);
+    expect(tester.getTopLeft(section(0)).dx,lessThan(tester.getTopLeft(section(1)).dx));
+    expect(tester.getTopLeft(section(1)).dx,lessThan(tester.getTopLeft(section(2)).dx));
+    expect(tester.getTopLeft(section(0)).dy,tester.getTopLeft(section(2)).dy);
+    for(var i=0;i<3;i++){
+      expect(find.byKey(ValueKey('trade-scroll:$i')),findsOneWidget);
+    }
+    final reference=find.byKey(const ValueKey('estimate-reference:07-003'));
+    expect(reference,findsOneWidget);
+    await tester.ensureVisible(reference);
+    await tester.tap(reference);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of:find.byType(AlertDialog),matching:find.text('484,000원')),findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton,'닫기'));
     await tester.pumpAndSettle();
     expect(find.text('가구시공'),findsOneWidget);
-    expect(find.byType(TradeEstimateItemsPanel),findsNothing);
     await tester.tap(find.text('+ 신규'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField),'가구제작');
+    await tester.enterText(find.descendant(of:find.byType(AlertDialog),matching:find.byType(TextField)),'가구제작');
     await tester.tap(find.widgetWithText(FilledButton,'추가'));
     await tester.pumpAndSettle();
     expect(find.text('가구제작'),findsOneWidget);
-    await tester.tap(tab(2));
-    await tester.pumpAndSettle();
-    expect(find.byType(TradeItemRulesPanel),findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('trade-item:07-001')));
+    final item=find.byKey(const ValueKey('trade-item:07-001'));
+    await tester.ensureVisible(item);
+    await tester.tap(item);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip,'고정 공간'));
     await tester.pumpAndSettle();
@@ -165,13 +174,17 @@ void main() {
     expect(find.text('직접 설정'),findsOneWidget);
     await tester.tap(find.text('09  중문'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('trade-item:07-001')),findsNothing);
+    expect(item,findsNothing);
     await tester.tap(find.text('16  가구'));
     await tester.pumpAndSettle();
     expect(find.text('직접 설정'),findsOneWidget);
-    await tester.tap(tab(1));
-    await tester.pumpAndSettle();
     expect(find.text('가구제작'),findsOneWidget);
+    tester.view.physicalSize=const Size(820,1000);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(section(0)).dx,tester.getTopLeft(section(1)).dx);
+    expect(tester.getTopLeft(section(0)).dy,lessThan(tester.getTopLeft(section(1)).dy));
+    expect(tester.getTopLeft(section(1)).dy,lessThan(tester.getTopLeft(section(2)).dy));
+    expect(tester.takeException(),isNull);
     expect(saves,0);
     await tester.tap(find.widgetWithText(FilledButton,'저장'));
     await tester.pumpAndSettle();

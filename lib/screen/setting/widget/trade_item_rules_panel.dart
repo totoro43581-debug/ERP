@@ -118,29 +118,26 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
     return InkWell(key:ValueKey('trade-item:${codes.first}'),onTap:widget.enabled?()=>edit(group,name,codes):null,
       child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),
         decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:line))),
-        child:Row(children:[
-          Expanded(flex:4,child:Text(name,style:const TextStyle(fontSize:13))),
-          const SizedBox(width:8),
-          Expanded(flex:3,child:Text(mixed?'설정 혼합':spaces(rule,base),style:const TextStyle(fontSize:13))),
-          const SizedBox(width:8),
-          Expanded(flex:4,child:Text(mixed?'개별 설정 확인':materials(rule,base),style:const TextStyle(fontSize:13))),
+        child:Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(name,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w500)),
+            const SizedBox(height:3),
+            Text(mixed?'설정 혼합':spaces(rule,base),style:const TextStyle(fontSize:12,color:teal)),
+            Text(mixed?'개별 설정 확인':materials(rule,base),style:const TextStyle(fontSize:12,color:muted)),
+          ])),
           const SizedBox(width:6),
-          SizedBox(width:66,child:Text(custom?'직접 설정':'자동',style:TextStyle(fontSize:12,color:custom?teal:muted))),
-          const Icon(Icons.edit_outlined,size:16,color:teal),
+          Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
+            const Icon(Icons.edit_outlined,size:16,color:teal),
+            const SizedBox(height:4),
+            Text(custom?'직접 설정':'자동',style:TextStyle(fontSize:11,color:custom?teal:muted)),
+          ]),
         ])));
   }
   @override Widget build(BuildContext context){
     final query=search.trim().toLowerCase();
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      const Text('공간 · 마감재 설정',style:TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
-      const SizedBox(height:4),
-      const Text('기존 견적 품목을 자동 분류했습니다. 변경할 항목만 클릭하세요.',style:TextStyle(fontSize:13,color:muted)),
-      const SizedBox(height:8),
-      Row(children:[
-        Expanded(child:TextField(onChanged:(v)=>setState(()=>search=v),decoration:const InputDecoration(hintText:'품목 검색',prefixIcon:Icon(Icons.search,size:18),isDense:true,border:OutlineInputBorder()))),
-        const SizedBox(width:8),
-        FilterChip(label:const Text('직접 설정만'),selected:changedOnly,onSelected:(v)=>setState(()=>changedOnly=v)),
-      ]),
+      TextField(onChanged:(v)=>setState(()=>search=v),decoration:const InputDecoration(hintText:'품목 검색',prefixIcon:Icon(Icons.search,size:18),isDense:true,border:OutlineInputBorder())),
+      Align(alignment:Alignment.centerLeft,child:FilterChip(label:const Text('직접 설정만',style:TextStyle(fontSize:12)),selected:changedOnly,onSelected:(v)=>setState(()=>changedOnly=v),visualDensity:VisualDensity.compact)),
       const SizedBox(height:8),
       if(widget.groups.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('먼저 견적 분류를 연결하세요.',style:TextStyle(color:muted))),
       for(final group in widget.groups)Builder(builder:(context){
@@ -148,12 +145,6 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
         if(rows.isEmpty)return const SizedBox.shrink();
         return Padding(padding:const EdgeInsets.only(bottom:10),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Container(padding:const EdgeInsets.all(8),color:const Color(0xffEAF0EE),child:Text(shortGroup(group),style:const TextStyle(fontWeight:FontWeight.w600,color:teal))),
-          const Padding(padding:EdgeInsets.symmetric(horizontal:10,vertical:6),child:Row(children:[
-            Expanded(flex:4,child:Text('견적 품목',style:TextStyle(fontSize:12,color:muted))),
-            SizedBox(width:8),Expanded(flex:3,child:Text('적용 공간',style:TextStyle(fontSize:12,color:muted))),
-            SizedBox(width:8),Expanded(flex:4,child:Text('마감재 · 부위',style:TextStyle(fontSize:12,color:muted))),
-            SizedBox(width:88,child:Text('설정',style:TextStyle(fontSize:12,color:muted))),
-          ])),
           for(final row in rows)itemRow(group,row.key,row.value),
         ]));
       }),
@@ -172,47 +163,73 @@ class TradeEstimateItemsPanel extends StatefulWidget {
 class _TradeEstimateItemsPanelState extends State<TradeEstimateItemsPanel>{
   static const teal=Color(0xff285B51),line=Color(0xffDDE5E3),muted=Color(0xff66736F);
   String search='';
+  String shortGroup(String group)=>group.startsWith('주방가구(')?'주방가구':group;
+
+  void showDetails(String group,String name){
+    final options=estimateCatalog[group]!.where((item)=>item.$2==name).toList();
+    showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(name,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
+      content:SizedBox(width:420,child:SingleChildScrollView(child:Column(
+        crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+          Text(shortGroup(group),style:const TextStyle(fontSize:12,color:muted)),
+          const SizedBox(height:8),
+          const Text('기본 견적 품목 · 부가세 포함',style:TextStyle(fontSize:12,color:muted)),
+          const Divider(height:12),
+          for(final (code,_,spec,price) in options)...[
+            Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(code,style:const TextStyle(fontSize:12,color:muted)),
+                Text(spec.isEmpty?'규격 없음':spec,style:const TextStyle(fontSize:13)),
+              ])),
+              const SizedBox(width:8),
+              Text(won(price),style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)),
+            ]),
+            const Divider(height:16,color:line),
+          ],
+        ],
+      ))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기'))],
+    ));
+  }
+
   @override Widget build(BuildContext context){
     final query=search.trim().toLowerCase();
-    final matched={
-      for(final group in widget.groups)
-        group:(estimateCatalog[group]??const <(String,String,String,int)>[])
-          .where((item)=>query.isEmpty||[group,item.$1,item.$2,item.$3].any((v)=>v.toLowerCase().contains(query))).toList(),
-    };
+    final matched=<String,Map<String,List<(String,String,String,int)>>>{};
+    for(final group in widget.groups){
+      final byName=<String,List<(String,String,String,int)>>{};
+      for(final item in estimateCatalog[group]??const <(String,String,String,int)>[]){
+        (byName[item.$2]??=[]).add(item);
+      }
+      matched[group]=Map.fromEntries(byName.entries.where((entry)=>query.isEmpty||entry.value.any((item)=>
+        [group,item.$1,item.$2,item.$3].any((v)=>v.toLowerCase().contains(query)))));
+    }
     final count=matched.values.fold<int>(0,(sum,items)=>sum+items.length);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Row(children:[
-        const Expanded(child:Text('연결된 견적 품목',style:TextStyle(fontSize:16,fontWeight:FontWeight.w600))),
-        Text('$count개',style:const TextStyle(fontSize:13,color:muted)),
-      ]),
-      const SizedBox(height:4),
-      const Text('현재 견적서 기본 품목과 단가를 확인합니다. 품목·단가 자체는 이 화면에서 변경하지 않습니다.',style:TextStyle(fontSize:12,color:muted)),
-      const SizedBox(height:8),
+      Text('연결된 견적 품목 $count개',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)),
+      const SizedBox(height:6),
       TextField(onChanged:(v)=>setState(()=>search=v),decoration:const InputDecoration(
-        hintText:'품목명 · 규격 · 코드 검색',prefixIcon:Icon(Icons.search,size:18),isDense:true,border:OutlineInputBorder())),
-      const SizedBox(height:8),
-      if(count==0)Padding(padding:const EdgeInsets.all(12),child:Text(widget.groups.isEmpty?'연결된 견적 분류가 없습니다.':'검색 결과가 없습니다.',style:const TextStyle(color:muted))),
+        hintText:'품목 · 규격 · 코드 검색',prefixIcon:Icon(Icons.search,size:18),isDense:true,border:OutlineInputBorder())),
+      const SizedBox(height:6),
+      if(count==0)Padding(padding:const EdgeInsets.all(8),child:Text(widget.groups.isEmpty?'연결된 견적 분류가 없습니다.':'검색 결과가 없습니다.',style:const TextStyle(fontSize:13,color:muted))),
       for(final group in matched.entries.where((e)=>e.value.isNotEmpty))...[
-        Container(padding:const EdgeInsets.all(8),color:const Color(0xffEAF0EE),child:Text(group.key,style:const TextStyle(fontWeight:FontWeight.w600,color:teal))),
-        const Padding(padding:EdgeInsets.symmetric(horizontal:10,vertical:8),child:Row(children:[
-          Expanded(flex:2,child:Text('코드',style:TextStyle(fontSize:12,color:muted))),
-          Expanded(flex:5,child:Text('품목명',style:TextStyle(fontSize:12,color:muted))),
-          Expanded(flex:4,child:Text('단위 / 규격',style:TextStyle(fontSize:12,color:muted))),
-          Expanded(flex:3,child:Text('기본 단가',textAlign:TextAlign.right,style:TextStyle(fontSize:12,color:muted))),
-        ])),
-        for(final (code,name,spec,price) in group.value)
-          Container(
-            key:ValueKey('estimate-reference:$code'),
-            padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),
-            decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:line))),
-            child:Row(children:[
-              Expanded(flex:2,child:Text(code,style:const TextStyle(fontSize:12,color:muted))),
-              Expanded(flex:5,child:Padding(padding:const EdgeInsets.only(right:8),child:Text(name,style:const TextStyle(fontSize:13)))),
-              Expanded(flex:4,child:Text(spec.isEmpty?'—':spec,style:const TextStyle(fontSize:13))),
-              Expanded(flex:3,child:Text(won(price),textAlign:TextAlign.right,style:const TextStyle(fontSize:13))),
-            ]),
+        Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:6),color:const Color(0xffEAF0EE),child:Text(shortGroup(group.key),style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600,color:teal))),
+        for(final item in group.value.entries)
+          InkWell(
+            key:ValueKey('estimate-reference:${item.value.first.$1}'),
+            onTap:()=>showDetails(group.key,item.key),
+            child:Container(
+              constraints:const BoxConstraints(minHeight:38),
+              padding:const EdgeInsets.symmetric(horizontal:8,vertical:7),
+              decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:line))),
+              child:Row(children:[
+                Expanded(child:Text(item.key,style:const TextStyle(fontSize:13))),
+                if(item.value.length>1)Text('${item.value.length}종',style:const TextStyle(fontSize:11,color:muted)),
+                const SizedBox(width:4),
+                const Icon(Icons.chevron_right,size:16,color:muted),
+              ]),
+            ),
           ),
-        const SizedBox(height:12),
+        const SizedBox(height:8),
       ],
     ]);
   }
