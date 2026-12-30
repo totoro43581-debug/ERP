@@ -50,33 +50,9 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
     textStyle:WidgetStatePropertyAll(TextStyle(fontSize:13)),
   );
 
-  Future<void> editMemo(String selected) async {
-    if(busy)return;
-    String value='',failure='';
-    bool saving=false;
-    final saved=await showDialog<bool>(context:context,barrierDismissible:false,
-      builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>PopScope(canPop:!saving,
-        child:AlertDialog(title:Text('${tradeLabel(selected)} · 현장 메모'),
-          content:SizedBox(width:480,child:Column(mainAxisSize:MainAxisSize.min,children:[
-            TextFormField(autofocus:true,enabled:!saving,minLines:3,maxLines:6,maxLength:3000,
-              decoration:const InputDecoration(labelText:'작업 내용 / 현장 특이사항',border:OutlineInputBorder()),
-              onChanged:(v)=>value=v),
-            if(failure.isNotEmpty)Text(failure,style:const TextStyle(color:Colors.red)),
-          ])),
-          actions:[
-            TextButton(onPressed:saving?null:()=>Navigator.pop(ctx,false),child:const Text('취소')),
-            FilledButton(onPressed:saving?null:() async{
-              if(value.trim().isEmpty){update(()=>failure='메모 내용을 입력해 주세요.');return;}
-              update((){saving=true;failure='';});
-              try{
-                await repo.addMemo(widget.projectId,selected,value.trim());
-                if(ctx.mounted){update(()=>saving=false);Navigator.pop(ctx,true);}
-              }catch(_){if(ctx.mounted)update((){saving=false;failure='메모 저장 실패. 입력 내용은 유지됩니다.';});}
-            },child:Text(saving?'저장 중':'저장')),
-          ],
-        ),
-      )));
-    if(mounted&&saved==true)refreshRecords();
+  Future<void> saveMemo(String name,String value) async{
+    await repo.addMemo(widget.projectId,name,value);
+    if(mounted)refreshRecords();
   }
 
   Future<void> upload(String selected) async{
@@ -166,43 +142,78 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기'))],
     )));
   }
-  Widget smallAction(String hint,IconData icon,VoidCallback? action)=>IconButton(
-    tooltip:hint,onPressed:action,icon:Icon(icon,size:17),
-    padding:EdgeInsets.zero,visualDensity:VisualDensity.compact,
-    constraints:const BoxConstraints.tightFor(width:30,height:30));
-  Widget memoCell(String name,List<Map<String,dynamic>> rows)=>Row(children:[
-    Expanded(child:rows.isEmpty?const Text('—',style:TextStyle(fontSize:13,color:muted)):
-      InkWell(onTap:()=>showMemos(name),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(rows.first['memo'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13)),
-        Text('${dateOf(rows.first)}${rows.length>1?' · 이전 메모 있음':''}',style:const TextStyle(fontSize:11,color:muted)),
-      ]))),
-    smallAction('${tradeLabel(name)} 메모 추가',Icons.edit_note,busy?null:()=>editMemo(name)),
-  ]);
-  Widget photoCell(String name,List<Map<String,dynamic>> rows)=>Row(children:[
-    Expanded(child:rows.isEmpty?const Text('—',style:TextStyle(fontSize:13,color:muted)):
-      LayoutBuilder(builder:(context,c){
-        final count=((c.maxWidth-28)/46).floor().clamp(1,3).toInt();
-        return Row(children:[
-          for(final row in rows.take(count))Padding(padding:const EdgeInsets.only(right:4),child:photo(row)),
-          if(rows.length>count)smallAction('${tradeLabel(name)} 사진 전체 보기',Icons.more_horiz,()=>showPhotos(name)),
-        ]);
-      })),
-    smallAction('${tradeLabel(name)} 사진 등록',Icons.add_a_photo_outlined,busy?null:()=>upload(name)),
-  ]);
-  Widget tradeRow(String name,bool wide,Map<String,List<Map<String,dynamic>>> memos,Map<String,List<Map<String,dynamic>>> photos){
-    final title=Text(tradeLabel(name),style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600));
-    final memo=memoCell(name,memos[name]??[]);
-    final images=photoCell(name,photos[name]??[]);
-    return Container(key:ValueKey('site-trade:$name'),padding:const EdgeInsets.symmetric(horizontal:6,vertical:3),
-      decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:line))),
-      constraints:const BoxConstraints(minHeight:38),
-      child:wide?Row(children:[
-        SizedBox(width:120,child:title),const SizedBox(width:8),
-        Expanded(flex:5,child:memo),const SizedBox(width:12),Expanded(flex:4,child:images),
-      ]):Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        title,Row(children:[const SizedBox(width:48,child:Text('메모',style:TextStyle(fontSize:12,color:muted))),Expanded(child:memo)]),
-        Row(children:[const SizedBox(width:48,child:Text('사진',style:TextStyle(fontSize:12,color:muted))),Expanded(child:images)]),
-      ]));
+  // Display order only; original estimate and storage trade names remain unchanged.
+  static const _tradeOrder=[
+    '공사준비','보양','철거','바닥철거','설비','방수','전기','샷시시공','창호','목공',
+    '방문/문틀','문·문틀','타일시공','주방/현관타일','베란다타일','거실욕실','안방욕실','욕실',
+    '도장','필름','도배','바닥','바닥시공','가구','주방가구','중문','유리','기타시공','기타','전체청소',
+  ];
+  int tradeRank(String name){
+    final index=_tradeOrder.indexOf(tradeLabel(name));
+    return index<0?_tradeOrder.length:index;
+  }
+  Widget photoStrip(String name,List<Map<String,dynamic>> rows){
+    if(rows.isEmpty)return const SizedBox(height:64,child:Center(child:Text('등록된 사진 없음',
+      style:TextStyle(fontSize:12,color:muted))));
+    return LayoutBuilder(builder:(context,c){
+      final count=((c.maxWidth-8)/72).floor().clamp(1,3).toInt();
+      return Row(children:[
+        for(final row in rows.take(count))Padding(
+          padding:const EdgeInsets.only(right:6),
+          child:ClipRRect(borderRadius:BorderRadius.circular(5),child:photo(row,size:64))),
+        if(rows.length>count)Expanded(child:Align(alignment:Alignment.centerLeft,
+          child:IconButton(tooltip:'${tradeLabel(name)} 사진 전체 보기',
+            onPressed:()=>showPhotos(name),icon:const Icon(Icons.more_horiz,size:19),
+            padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:26,height:30)))),
+      ]);
+    });
+  }
+  Widget tradeCard(String name,double width,Map<String,List<Map<String,dynamic>>> memos,Map<String,List<Map<String,dynamic>>> photos){
+    final notes=memos[name]??[];
+    final images=photos[name]??[];
+    return SizedBox(width:width,key:ValueKey('site-trade:$name'),
+      child:Material(color:Colors.white,
+        shape:RoundedRectangleBorder(side:const BorderSide(color:line),borderRadius:BorderRadius.circular(8)),
+        clipBehavior:Clip.antiAlias,
+        child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Container(
+            color:const Color(0xffEAF0EE),
+            padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),
+            child:Row(children:[
+              Container(width:4,height:15,decoration:BoxDecoration(color:const Color(0xff285B51),borderRadius:BorderRadius.circular(2))),
+              const SizedBox(width:8),
+              Expanded(child:Text(tradeLabel(name),maxLines:1,overflow:TextOverflow.ellipsis,
+                style:const TextStyle(fontSize:15,fontWeight:FontWeight.w700,color:Color(0xff183D37)))),
+            ]),
+          ),
+          Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Row(children:[
+              const Expanded(child:Text('현장 사진',style:TextStyle(fontSize:13,fontWeight:FontWeight.w600))),
+              if(images.isNotEmpty)TextButton(style:_compact,onPressed:()=>showPhotos(name),child:const Text('전체 보기')),
+              Tooltip(message:'${tradeLabel(name)} 사진 등록',child:OutlinedButton.icon(
+                style:_compact,onPressed:busy?null:()=>upload(name),
+                icon:const Icon(Icons.add_a_photo_outlined,size:15),label:const Text('사진 등록'))),
+            ]),
+            const SizedBox(height:4),
+            DecoratedBox(decoration:BoxDecoration(color:const Color(0xffF5F8F7),borderRadius:BorderRadius.circular(6)),
+              child:Padding(padding:const EdgeInsets.all(4),child:photoStrip(name,images))),
+            const SizedBox(height:8),
+            Row(children:[
+              const Expanded(child:Text('현장 메모',style:TextStyle(fontSize:13,fontWeight:FontWeight.w600))),
+              if(notes.isNotEmpty)TextButton(style:_compact,onPressed:()=>showMemos(name),child:const Text('기록 보기')),
+            ]),
+            if(notes.isNotEmpty)InkWell(onTap:()=>showMemos(name),
+              child:Padding(padding:const EdgeInsets.only(bottom:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(notes.first['memo'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13)),
+                Text(dateOf(notes.first),style:const TextStyle(fontSize:11,color:muted)),
+              ]))),
+            _SiteMemoInput(
+              key:ValueKey('memo-input:$name'),label:tradeLabel(name),enabled:!busy,
+              onSave:(value)=>saveMemo(name,value),
+            ),
+          ])),
+        ]),
+      ));
   }
   @override Widget build(BuildContext context)=>Material(
     color:Colors.white,shape:RoundedRectangleBorder(side:const BorderSide(color:line),borderRadius:BorderRadius.circular(6)),
@@ -212,6 +223,12 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
         final memos=snapshot.data?['memos']??<String,List<Map<String,dynamic>>>{};
         final photos=snapshot.data?['photos']??<String,List<Map<String,dynamic>>>{};
         final names=<String>{...groups,...memos.keys,...photos.keys,...added}.where((v)=>v!='전체'&&v.isNotEmpty).toList();
+        // Tie-break on the incoming order so unknown trades stay predictable.
+        final originalOrder={for(final (i,name) in names.indexed)name:i};
+        names.sort((a,b){
+          final rank=tradeRank(a).compareTo(tradeRank(b));
+          return rank!=0?rank:originalOrder[a]!.compareTo(originalOrder[b]!);
+        });
         final extras=defaults.where((v)=>!names.contains(v)).toList();
         final pending=est.connectionState!=ConnectionState.done||snapshot.connectionState!=ConnectionState.done;
         return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -228,19 +245,68 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
           if(est.hasError)const Text('견적 조회 실패 · 새로고침을 눌러 주세요.',style:TextStyle(fontSize:12,color:muted)),
           if(snapshot.hasError)const Text('메모·사진 조회 실패 · 새로고침을 눌러 주세요.',style:TextStyle(fontSize:12,color:muted)),
           if(!pending&&!est.hasError&&groups.isEmpty)const Text('연결된 계약 견적 공정이 없습니다. 추가 공정에서 등록할 수 있습니다.',style:TextStyle(fontSize:12,color:muted)),
-          if(names.isNotEmpty)LayoutBuilder(builder:(context,c){
-            final wide=c.maxWidth>=600;
-            return Column(key:ValueKey(wide?'site-wide-layout':'site-narrow-layout'),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              if(wide)Container(color:const Color(0xffEAF0EE),padding:const EdgeInsets.symmetric(horizontal:6,vertical:6),child:const Row(children:[
-                SizedBox(width:120,child:Text('공정',style:TextStyle(fontSize:13,fontWeight:FontWeight.w600))),SizedBox(width:8),
-                Expanded(flex:5,child:Text('현장 메모',style:TextStyle(fontSize:13,fontWeight:FontWeight.w600))),SizedBox(width:12),
-                Expanded(flex:4,child:Text('현장 사진',style:TextStyle(fontSize:13,fontWeight:FontWeight.w600))),
-              ])),
-              for(final name in names)tradeRow(name,wide,memos,photos),
-            ]);
-          }),
+          if(names.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:LayoutBuilder(builder:(context,c){
+            const gap=10.0;
+            final columns=c.maxWidth>=930?3:c.maxWidth>=600?2:1;
+            final width=(c.maxWidth-gap*(columns-1))/columns;
+            return Wrap(key:ValueKey(columns>1?'site-wide-layout':'site-narrow-layout'),
+              spacing:gap,runSpacing:gap,children:[
+                for(final name in names)tradeCard(name,width,memos,photos),
+              ]);
+          })),
         ]);
       }))));
+}
+
+// Each card owns its draft. Refreshing other cards does not discard typing.
+class _SiteMemoInput extends StatefulWidget {
+  final String label;
+  final bool enabled;
+  final Future<void> Function(String) onSave;
+  const _SiteMemoInput({super.key,required this.label,required this.enabled,required this.onSave});
+  @override State<_SiteMemoInput> createState()=>_SiteMemoInputState();
+}
+class _SiteMemoInputState extends State<_SiteMemoInput>{
+  final controller=TextEditingController();
+  bool saving=false;
+  String? error;
+  @override void dispose(){controller.dispose();super.dispose();}
+  Future<void> save() async{
+    if(saving||!widget.enabled)return;
+    final value=controller.text.trim();
+    if(value.isEmpty){setState(()=>error='메모를 입력해 주세요.');return;}
+    if(value.length>3000){setState(()=>error='메모는 최대 3000자입니다.');return;}
+    setState((){saving=true;error=null;});
+    try{
+      await widget.onSave(value);
+      if(mounted){controller.clear();setState(()=>saving=false);}
+    }catch(_){
+      if(mounted)setState((){saving=false;error='저장 실패. 다시 시도해 주세요.';});
+    }
+  }
+  @override Widget build(BuildContext context)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+      Expanded(child:TextField(
+        controller:controller,enabled:widget.enabled&&!saving,
+        minLines:1,maxLines:3,style:const TextStyle(fontSize:13),
+        decoration:const InputDecoration(
+          hintText:'작업 메모 입력',isDense:true,
+          contentPadding:EdgeInsets.symmetric(horizontal:8,vertical:8),
+          border:OutlineInputBorder(),
+        ),
+        onChanged:(_){if(error!=null)setState(()=>error=null);},
+      )),
+      const SizedBox(width:6),
+      Tooltip(message:'${widget.label} 메모 저장',child:FilledButton(
+        style:FilledButton.styleFrom(
+          backgroundColor:const Color(0xff285B51),minimumSize:const Size(48,32),
+          padding:const EdgeInsets.symmetric(horizontal:8),tapTargetSize:MaterialTapTargetSize.shrinkWrap,
+          textStyle:const TextStyle(fontSize:13)),
+        onPressed:saving||!widget.enabled?null:save,child:Text(saving?'저장 중':'저장'),
+      )),
+    ]),
+    if(error!=null)Padding(padding:const EdgeInsets.only(top:3),child:Text(error!,style:const TextStyle(fontSize:12,color:Color(0xffB84040)))),
+  ]);
 }
 
 /// Photo-sized lightbox. Loose dialog constraints preserve the image's aspect
