@@ -59,7 +59,10 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
     return rooms.isEmpty?'현장 선택':rooms.join(' · ');
   }
   String materials(Map? rule,List<MaterialScope> base){
-    if(rule!=null&&rule['mode']!='auto')return (rule['category']??'')==''?'해당 없음':'${rule['category']} · ${rule['part']}';
+    if(rule!=null&&rule['mode']!='auto'){
+      final entries=EstimateMaterialAnalyzer.materialEntries(rule);
+      return entries.isEmpty?'해당 없음':entries.map((e)=>'${e.$1} · ${e.$2}').join(' / ');
+    }
     final names={for(final s in base)if(s.status!=MaterialScopeStatus.excluded&&s.category.isNotEmpty)'${s.category} · ${s.part}'};
     return names.isEmpty?'해당 없음':names.join(' / ');
   }
@@ -80,7 +83,6 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
   Future<void> edit(String group,String name,List<String> codes) async{
     final current=widget.rules[codes.first] as Map?;
     final base=defaults(group,name,codes.first);
-    final first=base.first;
     final excluded=base.every((s)=>s.status==MaterialScopeStatus.excluded);
     final inferred=EstimateMaterialAnalyzer.suggestedRooms(base);
     final hasTrade=widget.tradeRows.isNotEmpty;
@@ -89,20 +91,24 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
     const suggestions={'23-001':'22','23-002':'01','23-003':'01','23-004':'22','23-005':'01','23-006':'01','23-007':'01','23-008':'01'};
     final suggestion=suggestions[codes.first];
     var selectedTrade=owner??((current?.containsKey('tradeCode')??false)?'':available.containsKey(suggestion)?suggestion!:'');
-    var selectedVendor=TradeCatalog.linkedVendorId(codes.first,rules:widget.rules);
-    var vendorCategory=selectedVendor.isEmpty?'':(current?['workVendorCategory']??'').toString();
+    var selectedVendors=TradeCatalog.linkedVendorIds(codes.first,rules:widget.rules).toSet();
     var mode=current?['mode']?.toString()??'auto';
     var spaceMode=mode=='auto'?(excluded?'none':inferred.isEmpty||base.any((s)=>s.status==MaterialScopeStatus.review)?'choose':'fixed'):mode;
     var rooms=<String>{...List<String>.from(mode=='auto'?inferred:(current?['rooms'] as List? ?? const []))};
-    var cat=materialCategory(mode=='auto'?(excluded?'':first.category):(current?['category']?.toString()??''));
-    var part=mode=='auto'?(excluded?'':first.part):(current?['part']?.toString()??'');
+    final materials=<String,Set<String>>{};
+    final entries=mode=='auto'?
+      base.where((s)=>s.status!=MaterialScopeStatus.excluded&&s.category.isNotEmpty).map((s)=>(s.category,s.part)):
+      EstimateMaterialAnalyzer.materialEntries(current??{});
+    for(final entry in entries){
+      (materials[materialCategory(entry.$1)]??=<String>{}).add(entry.$2);
+    }
     final multiBase=base.where((s)=>s.status!=MaterialScopeStatus.excluded).map((s)=>'${s.category} · ${s.part}').toSet();
-    final categories=<String>{'',...widget.materialCategories.map(materialCategory),'가구','중문','도배지','바닥재','필름','타일','조명','거실 욕실','안방 욕실','기타',cat};
-    // Keep compound automatic rules intact until an actual space/material edit.
-    void changeScope(){if(mode=='auto'&&multiBase.length>1)part='';mode=spaceMode;}
+    final categories=<String>{...widget.materialCategories.map(materialCategory),'가구','중문','도배지','바닥재','필름','타일','조명','거실 욕실','안방 욕실','기타',...materials.keys}..remove('');
+    void changeScope(){mode=spaceMode;}
     final result=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update){
       final candidates=candidatesFor(selectedTrade);
-      final valid=mode=='auto'||mode=='none'||((mode!='fixed'||(rooms.isNotEmpty&&rooms.length<=20))&&(cat.isEmpty||part.trim().isNotEmpty));
+      final materialPairs=[for(final e in materials.entries)for(final part in e.value)(e.key,part)];
+      final valid=selectedVendors.length<=100&&(mode=='auto'||mode=='none'||((mode!='fixed'||(rooms.isNotEmpty&&rooms.length<=20))&&materials.values.every((v)=>v.isNotEmpty&&v.every((p)=>p.trim().isNotEmpty))&&materialPairs.length<=100));
       const decoration=InputDecoration(border:OutlineInputBorder(),isDense:true);
       Widget field(String label,Widget child)=>Padding(padding:const EdgeInsets.only(bottom:12),child:Row(
         crossAxisAlignment:CrossAxisAlignment.center,children:[
@@ -113,6 +119,7 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
       Widget dropdown(String key,String value,List<DropdownMenuItem<String>> items,ValueChanged<String?>? changed)=>
         DropdownButtonFormField<String>(key:ValueKey(key),value:value,isExpanded:true,decoration:decoration,
           items:items,onChanged:changed);
+      Widget picker(String key,String label,VoidCallback? open)=>InkWell(key:ValueKey(key),onTap:open,child:InputDecorator(decoration:decoration,child:Row(children:[Expanded(child:Text(label,style:const TextStyle(fontSize:14))),const Icon(Icons.arrow_drop_down,size:20)])));
       String spaceLabel()=>spaceMode=='none'?'해당 없음':spaceMode=='choose'?'프로젝트에서 선택':rooms.join(' · ');
       Future<void> selectSpace() async{
         var draftMode=spaceMode;
@@ -142,20 +149,62 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
           spaceMode=picked['mode'] as String;
           rooms=Set<String>.from(picked['rooms'] as List);
           changeScope();
-          if(spaceMode=='none'){cat='';part='';}
+          if(spaceMode=='none')materials.clear();
         });
       }
-      Future<void> customPart() async{
-        var value=part;
-        final picked=await showDialog<String>(context:ctx,builder:(c)=>AlertDialog(
-          title:const Text('시공 부위 입력'),
-          content:TextFormField(initialValue:part,maxLength:100,autofocus:true,onChanged:(v)=>value=v.trim()),
+      Future<Set<String>?> checkOptions(String title,Map<String,String> options,Set<String> initial,{String? emptyHint}) async{
+        final draft=<String>{...initial};
+        return showDialog<Set<String>>(context:ctx,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+          title:Text(title,style:const TextStyle(fontSize:16)),
+          content:SizedBox(width:360,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+            if(emptyHint!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Text(emptyHint,style:const TextStyle(fontSize:12,color:muted))),
+            for(final e in options.entries)CheckboxListTile(
+              key:ValueKey('multi:$title:${e.key}'),dense:true,title:Text(e.value),value:draft.contains(e.key),
+              onChanged:(v)=>refresh((){if(v==true){draft.add(e.key);}else{draft.remove(e.key);}})),
+            if(options.isEmpty)const Text('선택 가능한 항목 없음'),
+          ]))),
           actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('취소')),
-            FilledButton(onPressed:()=>Navigator.pop(c,value),child:const Text('적용'))],
-        ));
-        if(ctx.mounted&&picked!=null&&picked.trim().isNotEmpty)update((){changeScope();part=picked.trim();});
+            FilledButton(onPressed:()=>Navigator.pop(c,draft),child:const Text('선택 완료'))],
+        )));
       }
-      final parts=<String>{...partOptions[cat]??const <String>[],if(cat.isNotEmpty)name,if(part.isNotEmpty)part};
+      Future<void> selectVendors() async{
+        final options=<String,String>{for(final v in candidates)v['id'].toString():v['name'].toString()};
+        for(final id in selectedVendors){options.putIfAbsent(id,()=> '기존 업체 · 확인 필요');}
+        final picked=await checkOptions('협력업체 선택',options,selectedVendors,emptyHint:'선택하지 않으면 프로젝트에서 해당 공종 업체를 선택합니다.');
+        if(ctx.mounted&&picked!=null)update(()=>selectedVendors=picked);
+      }
+      Future<void> selectMaterials() async{
+        final picked=await checkOptions('마감재 선택',{for(final c in categories)c:c},materials.keys.toSet(),emptyHint:'해당 없음은 선택을 모두 해제하세요.');
+        if(!ctx.mounted||picked==null)return;
+        update((){
+          if(spaceMode=='none'&&picked.isNotEmpty)spaceMode='choose';
+          changeScope();
+          materials.removeWhere((c,_)=>!picked.contains(c));
+          for(final c in picked){materials.putIfAbsent(c,()=> <String>{});}
+        });
+      }
+      Future<void> selectParts(String cat) async{
+        final draft=<String>{...materials[cat]??const <String>{}};
+        final options=<String>{...partOptions[cat]??const <String>[],name,...draft}..remove('');
+        final picked=await showDialog<Set<String>>(context:ctx,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+          title:Text('$cat · 부위 선택',style:const TextStyle(fontSize:16)),
+          content:SizedBox(width:340,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+            for(final part in options)CheckboxListTile(key:ValueKey('part:$cat:$part'),dense:true,title:Text(part),value:draft.contains(part),
+              onChanged:(v)=>refresh((){if(v==true){draft.add(part);}else{draft.remove(part);}})),
+            TextButton(onPressed:()async{
+              var value='';
+              final custom=await showDialog<String>(context:c,builder:(d)=>AlertDialog(title:const Text('부위 추가'),
+                content:TextField(maxLength:100,autofocus:true,onChanged:(v)=>value=v.trim()),
+                actions:[TextButton(onPressed:()=>Navigator.pop(d),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(d,value),child:const Text('추가'))]));
+              if(c.mounted&&custom!=null&&custom.isNotEmpty)refresh((){options.add(custom);draft.add(custom);});
+            },child:const Text('+ 부위 추가')),
+          ]))),
+          actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('취소')),
+            FilledButton(onPressed:draft.isEmpty?null:()=>Navigator.pop(c,draft),child:const Text('선택 완료'))],
+        )));
+        if(ctx.mounted&&picked!=null)update((){changeScope();materials[cat]=picked;});
+      }
+      final vendorNames=[for(final id in selectedVendors)candidates.where((v)=>v['id']==id).firstOrNull?['name']?.toString()??'업체 확인 필요'];
       return AlertDialog(
         title:Text(name,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
         content:SizedBox(width:440,child:SingleChildScrollView(child:Column(
@@ -167,35 +216,19 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
               for(final row in widget.tradeRows)
                 if(row['active']==true||row['code']==selectedTrade)
                   DropdownMenuItem(value:row['code'].toString(),child:Text(row['name'].toString())),
-            ],(v)=>update((){if(selectedTrade!=(v??'')){selectedTrade=v??'';selectedVendor='';vendorCategory='';}}))),
-            field('협력업체',dropdown('item-vendor:$selectedTrade:$selectedVendor',selectedVendor,[
-              const DropdownMenuItem(value:'',child:Text('프로젝트에서 선택')),
-              for(final v in candidates)DropdownMenuItem(value:v['id'].toString(),child:Text(v['name'].toString(),overflow:TextOverflow.ellipsis)),
-              if(selectedVendor.isNotEmpty&&!candidates.any((v)=>v['id']==selectedVendor))
-                DropdownMenuItem(value:selectedVendor,child:const Text('기존 업체 · 확인 필요')),
-            ],widget.vendorLookupFailed||selectedTrade.isEmpty?null:(v)=>update((){
-              selectedVendor=v??'';
-              vendorCategory=selectedVendor.isEmpty?'':candidates.firstWhere((e)=>e['id']==selectedVendor)['category'].toString();
-            }))),
+            ],(v)=>update((){if(selectedTrade!=(v??'')){selectedTrade=v??'';selectedVendors.clear();}}))),
+            field('협력업체',picker('item-vendor',selectedVendors.isEmpty?'프로젝트에서 선택':vendorNames.join(' · '),
+              widget.vendorLookupFailed||selectedTrade.isEmpty?null:selectVendors)),
             if(widget.vendorLookupFailed)const Text('업체 조회 실패 · 기존 선택 유지',style:TextStyle(fontSize:12,color:muted)),
           ],
           field('공간',InkWell(key:const ValueKey('item-space'),onTap:selectSpace,child:InputDecorator(
             decoration:decoration,child:Row(children:[Expanded(child:Text(spaceLabel(),style:const TextStyle(fontSize:14))),const Icon(Icons.arrow_drop_down,size:20)]),
           ))),
-          field('마감재',dropdown('item-material:$cat',cat,[
-            for(final c in categories)DropdownMenuItem(value:c,child:Text(c.isEmpty?'해당 없음':c)),
-          ],(v)=>update((){
-            if(cat==(v??''))return;
-            if(spaceMode=='none'&&(v??'').isNotEmpty)spaceMode='choose';
-            changeScope();cat=v??'';part='';
-          }))),
-          field('부위',dropdown('item-part:$cat:$part',part,[
-            DropdownMenuItem(value:'',child:Text(cat.isEmpty?'해당 없음':'부위 선택')),
-            if(cat.isNotEmpty)...[
-              for(final value in parts)if(value.isNotEmpty)DropdownMenuItem(value:value,child:Text(value,overflow:TextOverflow.ellipsis)),
-              const DropdownMenuItem(value:'__custom__',child:Text('직접 입력')),
-            ],
-          ],cat.isEmpty?null:(v){if(v=='__custom__'){customPart();}else{update((){changeScope();part=v??'';});}})),
+          field('마감재',picker('item-material',materials.isEmpty?'해당 없음':materials.keys.join(' · '),selectMaterials)),
+          if(materials.isEmpty)field('부위',const Text('해당 없음',style:TextStyle(fontSize:13,color:muted)))
+          else for(final entry in materials.entries)
+            field(materials.length==1?'부위':'${entry.key} 부위',picker('item-part:${entry.key}',entry.value.isEmpty?'부위 선택':entry.value.join(' · '),()=>selectParts(entry.key))),
+          if(mode!='auto'&&materials.length>1&&spaceMode=='fixed')const Padding(padding:EdgeInsets.only(bottom:8),child:Text('선택한 공간에 각 마감재·부위를 적용합니다.',style:TextStyle(fontSize:12,color:muted))),
           if(mode=='auto'&&multiBase.length>1)Text('기존 복수 부위 유지: ${multiBase.join(' / ')}',style:const TextStyle(fontSize:12,color:muted)),
           if(codes.length>1)Text('동일 품목 ${codes.length}종에 적용',style:const TextStyle(fontSize:12,color:muted)),
         ]))),
@@ -205,20 +238,21 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
           FilledButton(onPressed:valid?()=>Navigator.pop(ctx,<String,dynamic>{
             if(current!=null)...Map<String,dynamic>.from(current),
             'mode':mode,'rooms':mode=='fixed'?rooms.toList():<String>[],
-            'category':mode=='none'||mode=='auto'?'':cat,'part':mode=='none'||mode=='auto'||cat.isEmpty?'':part.trim(),
+            'category':mode=='none'||mode=='auto'||materialPairs.isEmpty?'':materialPairs.first.$1,
+            'part':mode=='none'||mode=='auto'||materialPairs.isEmpty?'':materialPairs.first.$2,
+            'materials':mode=='none'||mode=='auto'?<Map<String,String>>[]:[for(final pair in materialPairs){'category':pair.$1,'part':pair.$2}],
             if(hasTrade)'tradeCode':selectedTrade,
-            if(hasTrade)'vendorLinked':selectedVendor.isNotEmpty,
-            if(hasTrade)'workVendorId':selectedVendor,
-            if(hasTrade)'workVendorCategory':vendorCategory,
+            if(hasTrade)'vendorIds':selectedVendors.toList(),
           }):null,child:const Text('적용')),
         ],
       );
     }));
     if(!mounted||result==null)return;
     if(result['reset']==true){widget.onChanged(codes,null);return;}
+    if((result['materials'] as List).length<=1)result.remove('materials');
     if(hasTrade){
-      result.remove('supplyVendorCategory');result.remove('supplyVendorId');
-      if(result['vendorLinked']!=true){result.remove('vendorLinked');result.remove('workVendorId');result.remove('workVendorCategory');}
+      for(final key in ['supplyVendorCategory','supplyVendorId','vendorLinked','workVendorId','workVendorCategory']){result.remove(key);}
+      if((result['vendorIds'] as List).isEmpty)result.remove('vendorIds');
     }
     widget.onChanged(codes,result);
   }
@@ -230,9 +264,9 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
     final room=spaces(rule,base);
     final material=materials(rule,base);
     final candidates=candidatesFor(tradeCode(item.group,code));
-    final linked=TradeCatalog.linkedVendorId(code,rules:widget.rules);
+    final linked=TradeCatalog.linkedVendorIds(code,rules:widget.rules);
     final vendors=widget.vendorLookupFailed?'조회 실패':linked.isNotEmpty?
-      (candidates.where((v)=>v['id']==linked).firstOrNull?['name']?.toString()??'업체 확인 필요'):
+      linked.map((id)=>candidates.where((v)=>v['id']==id).firstOrNull?['name']?.toString()??'업체 확인 필요').join(' · '):
       candidates.isEmpty?'등록 없음':'프로젝트에서 선택';
     final name=Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
       Text(item.name,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w500)),

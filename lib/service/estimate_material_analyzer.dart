@@ -58,6 +58,18 @@ class EstimateMaterialAnalyzer {
     ]);
   }
 
+  static List<(String,String)> materialEntries(Map rule){
+    final raw=rule['materials'];
+    if(raw is List)return [
+      for(final e in raw.whereType<Map>())
+        if((e['category']??'').toString().isNotEmpty&&(e['part']??'').toString().isNotEmpty)
+          (materialCategory(e['category'].toString()),e['part'].toString()),
+    ];
+    final category=materialCategory((rule['category']??'').toString());
+    final part=(rule['part']??'').toString();
+    return category.isEmpty?[]:[(category,part)];
+  }
+
   static List<MaterialScope> analyze(Iterable<Map<String,dynamic>> lines,{Map<String,dynamic> rules=const {}}) {
     final result = <MaterialScope>[];
     for(final line in lines) {
@@ -85,9 +97,10 @@ class EstimateMaterialAnalyzer {
         }
         if(mode=='fixed'||mode=='choose'){
           final rooms=mode=='fixed'?List<String>.from(rule['rooms'] as List):explicit;
-          final category=materialCategory(rule['category']?.toString()??'');
-          final part=rule['part']?.toString()??'';
-          result.add(scope(category,part,rooms,mode=='fixed'&&rooms.isNotEmpty?suggested:review));
+          final entries=materialEntries(rule);
+          final state=mode=='fixed'&&rooms.isNotEmpty?suggested:review;
+          if(entries.isEmpty){result.add(scope('','',rooms,state));}
+          else{for(final (category,part) in entries){result.add(scope(category,part,rooms,state));}}
           continue;
         }
       }

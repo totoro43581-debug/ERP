@@ -109,6 +109,16 @@ class TradeCatalog {
     final value=(rules??itemRules)[code];
     return value is Map&&value['vendorLinked']==true?(value['workVendorId']??'').toString():'';
   }
+  static List<String> linkedVendorIds(String code,{Map<String,dynamic>? rules}){
+    final value=(rules??itemRules)[code];
+    if(value is Map&&value['vendorIds'] is List)return (value['vendorIds'] as List).whereType<String>().where((id)=>id.isNotEmpty).toSet().toList();
+    final old=linkedVendorId(code,rules:rules);
+    return old.isEmpty?[]:[old];
+  }
+  static List<Map<String,dynamic>> restrictLinkedVendors(List<Map<String,dynamic>> candidates,Iterable<String> ids){
+    final selected=ids.toSet();
+    return selected.isEmpty?candidates:candidates.where((v)=>selected.contains(v['id'])).toList();
+  }
   static List<Map<String,dynamic>> restrictLinkedVendor(List<Map<String,dynamic>> candidates,String linkedId)=>
     linkedId.isEmpty?candidates:candidates.where((v)=>v['id']==linkedId).toList();
   // Legacy item vendor metadata remains readable for compatibility, but
