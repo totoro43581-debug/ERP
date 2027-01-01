@@ -99,7 +99,9 @@ void main() {
     expect(find.text('신발장'),findsNothing);
     await tester.tap(find.byKey(const ValueKey('trade-item:07-001')));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip,'고정 공간'));
+    await tester.tap(find.byKey(const ValueKey('space-settings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip,'공간 지정'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilterChip,'안방'));
     await tester.pumpAndSettle();
@@ -178,7 +180,7 @@ void main() {
     expect(find.byKey(const ValueKey('trade-item:23-004')),findsOneWidget);
     await tester.tap(find.text('16  가구'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('업체 분류'));
+    await tester.tap(find.widgetWithText(TextButton,'업체 분류'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('+ 신규'));
     await tester.pumpAndSettle();
@@ -198,6 +200,49 @@ void main() {
     expect(savedRules?['23-002']['tradeCode'],'01');
     expect(savedRules?['23-004']['tradeCode'],'22');
     expect(savedRows?.last['aliases'],contains('가구제작'));
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('optional item settings stay collapsed and preserve saved values on apply',(tester) async{
+    tester.view.physicalSize=const Size(1100,900);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final original=<String,dynamic>{
+      'mode':'fixed','rooms':['현관'],'category':'가구','part':'신발장',
+      'tradeCode':'16','workVendorCategory':'가구','workVendorId':'work-1',
+      'supplyVendorCategory':'일반가구','supplyVendorId':'supply-1',
+    };
+    final rules=<String,dynamic>{'07-003':Map<String,dynamic>.from(original)};
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(
+      child:StatefulBuilder(builder:(context,refresh)=>TradeItemRulesPanel(
+        groups:const ['가구'],rules:rules,materialCategories:const ['가구'],enabled:true,
+        tradeRows:const [{'code':'16','name':'가구','aliases':['가구','일반가구'],'active':true}],
+        vendorCategories:const ['가구','일반가구'],
+        approvedVendors:const [
+          {'id':'work-1','name':'시공 업체','category':'가구'},
+          {'id':'supply-1','name':'자재 업체','category':'일반가구'},
+        ],
+        onChanged:(codes,rule)=>refresh((){for(final code in codes){rules[code]=rule;}}),
+      )),
+    ))));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('trade-item-search')),'07-003');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('trade-item:07-003')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('item-trade-code')),findsOneWidget);
+    expect(find.byKey(const ValueKey('work-category:16')),findsOneWidget);
+    expect(find.byKey(const ValueKey('work-vendor:가구')),findsNothing);
+    expect(find.byKey(const ValueKey('supply-category:16')),findsNothing);
+    expect(find.byType(ChoiceChip),findsNothing);
+    await tester.tap(find.byKey(const ValueKey('supply-settings')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('supply-category:16')),findsOneWidget);
+    await tester.tap(find.text('자재 공급업체 별도 연결'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton,'적용'));
+    await tester.pumpAndSettle();
+    expect(rules['07-003'],original);
     expect(tester.takeException(),isNull);
   });
   test('vendor screening is exact, distinct by id, and never silently substitutes an unavailable preferred vendor',(){
