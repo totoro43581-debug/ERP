@@ -84,15 +84,12 @@ class TradeCatalog {
     }
     return unique.values.toList();
   }
-  static String? automaticVendorId(List<Map<String,dynamic>> candidates,{String preferredId=''}){
-    if(preferredId.isNotEmpty)return candidates.any((v)=>v['id']==preferredId)?preferredId:null;
-    return candidates.length==1?candidates.single['id'].toString():null;
-  }
-  static ({String category,String preferredId}) itemVendorRule(String code,{required bool supply,Map<String,dynamic>? rules}){
+  // Vendor rules identify candidates, never a project assignment.
+  // Legacy preferred vendor IDs are deliberately ignored.
+  static ({String category}) itemVendorRule(String code,{required bool supply,Map<String,dynamic>? rules}){
     final value=(rules??itemRules)[code];
     final role=supply?'supply':'work';
-    return (category:value is Map?(value['${role}VendorCategory']??'').toString():'',
-      preferredId:value is Map?(value['${role}VendorId']??'').toString():'');
+    return (category:value is Map?(value['${role}VendorCategory']??'').toString():'',);
   }
   static String label(String code) => groups[code]?.$1 ?? code;
   static List<String> get vendorCategories => {

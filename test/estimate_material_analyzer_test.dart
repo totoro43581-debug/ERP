@@ -5,6 +5,7 @@ import 'package:hoho/screen/setting/trade_management_screen.dart';
 import 'package:hoho/service/estimate_material_analyzer.dart';
 import 'package:hoho/service/trade_catalog.dart';
 import 'package:hoho/service/project_margin.dart';
+import 'package:hoho/screen/project/widget/project_schedule_tab.dart';
 
 void main() {
   List<MaterialScope> analyze(String group,String name,{bool excluded=false}) =>
@@ -202,7 +203,7 @@ void main() {
     expect(savedRows?.last['aliases'],contains('가구제작'));
     expect(tester.takeException(),isNull);
   });
-  testWidgets('optional item settings stay collapsed and preserve saved values on apply',(tester) async{
+  testWidgets('optional item settings preserve classification but remove legacy default vendors on apply',(tester) async{
     tester.view.physicalSize=const Size(1100,900);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -242,10 +243,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton,'적용'));
     await tester.pumpAndSettle();
-    expect(rules['07-003'],original);
+    expect(rules['07-003'],Map<String,dynamic>.from(original)..remove('workVendorId')..remove('supplyVendorId'));
+    expect(find.text('기본 업체 지정'),findsNothing);
     expect(tester.takeException(),isNull);
   });
-  test('vendor screening is exact, distinct by id, and never silently substitutes an unavailable preferred vendor',(){
+  test('vendor screening is exact, distinct by id, and ignores legacy preferred vendors',(){
     final vendors=<Map<String,dynamic>>[
       {'id':'a','name':'가구 A','category':'가구','status':'승인'},
       {'id':'b','name':'가구 B','category':'가구','status':'승인'},
@@ -255,14 +257,50 @@ void main() {
     ];
     final work=TradeCatalog.vendorCandidates(vendors,'가구');
     expect(work.map((v)=>v['id']),['a','b']);
-    expect(TradeCatalog.automaticVendorId(work),isNull);
-    expect(TradeCatalog.automaticVendorId(work,preferredId:'b'),'b');
-    expect(TradeCatalog.automaticVendorId(work,preferredId:'missing'),isNull);
-    expect(TradeCatalog.automaticVendorId(TradeCatalog.vendorCandidates(vendors,'목자재')),'c');
+    expect(TradeCatalog.vendorCandidates(vendors,'목자재').single['id'],'c');
     expect(TradeCatalog.vendorCandidates(vendors,''),isEmpty);
     final rules={'07-003':{'workVendorCategory':'가구','workVendorId':'b','supplyVendorCategory':'목자재'}};
-    expect(TradeCatalog.itemVendorRule('07-003',supply:false,rules:rules),(category:'가구',preferredId:'b'));
-    expect(TradeCatalog.itemVendorRule('07-003',supply:true,rules:rules),(category:'목자재',preferredId:''));
+    expect(TradeCatalog.itemVendorRule('07-003',supply:false,rules:rules),(category:'가구',));
+    expect(TradeCatalog.itemVendorRule('07-003',supply:true,rules:rules),(category:'목자재',));
+  });
+  testWidgets('one vendor still requires explicit choice; cancel and unassigned are distinct',(tester) async{
+    Map<String,dynamic>? result;
+    var completed=false;
+    final choices=<Map<String,dynamic>>[{'id':'only','name':'목자재 업체','category':'목자재'}];
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Builder(builder:(context)=>TextButton(
+      onPressed:()async{
+        completed=false;
+        result=await showScheduleVendorChoice(context,'목공','목자재',choices);
+        completed=true;
+      },child:const Text('열기'),
+    )))));
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    expect(completed,isFalse);
+    expect(find.byKey(const ValueKey('schedule-vendor:only')),findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(completed,isTrue);
+    expect(result,isNull);
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    expect(completed,isFalse);
+    await tester.tap(find.byKey(const ValueKey('schedule-vendor:only')));
+    await tester.pumpAndSettle();
+    expect(result?['id'],'only');
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('업체 없이 등록'));
+    await tester.pumpAndSettle();
+    expect(result,isEmpty);
+    choices.clear();
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    expect(completed,isFalse);
+    expect(find.text('선택 가능한 협력업체가 없습니다.'),findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(result,isNull);
   });
   test('unknown trade remains visible for review',(){
     expect(analyze('신규 공정','품목').single.status,MaterialScopeStatus.review);

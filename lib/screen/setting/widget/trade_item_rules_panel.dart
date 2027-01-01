@@ -79,8 +79,8 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
     final hasTrade=widget.tradeRows.isNotEmpty;
     final work=TradeCatalog.itemVendorRule(codes.first,supply:false,rules:widget.rules);
     final supply=TradeCatalog.itemVendorRule(codes.first,supply:true,rules:widget.rules);
-    var workCategory=work.category,workId=work.preferredId;
-    var supplyCategory=supply.category,supplyId=supply.preferredId;
+    var workCategory=work.category;
+    var supplyCategory=supply.category;
     final rooms=<String>{...List<String>.from(mode=='auto'?inferred:(current?['rooms'] as List? ?? inferred))};
     final options=<String>{...roomOptions,...rooms};
     var cat=materialCategory(mode=='auto'?first.category:(current?['category']?.toString()??first.category));
@@ -101,11 +101,9 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
           children:children,
         );
       }
-      Widget vendorField(String label,String role,String category,String preferred,void Function(String,String) change){
+      Widget vendorField(String label,String role,String category,void Function(String) change){
         final choices=TradeCatalog.vendorCandidates(widget.approvedVendors,category);
         final possible=<String>{...availableCategories,if(category.isNotEmpty)category};
-        final auto=TradeCatalog.automaticVendorId(choices,preferredId:preferred);
-        final preferredName=preferred.isEmpty?null:choices.where((v)=>v['id']==preferred).firstOrNull?['name']?.toString()??'기존 업체 확인 필요';
         return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           DropdownButtonFormField<String>(
             key:ValueKey('$role-category:$selectedTrade'),value:category,isExpanded:true,
@@ -114,27 +112,13 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
               const DropdownMenuItem(value:'',child:Text('연결 안 함')),
               for(final c in possible)DropdownMenuItem(value:c,child:Text(availableCategories.contains(c)?c:'$c (연결 확인)')),
             ],
-            onChanged:selectedTrade.isEmpty?null:(v)=>update(()=>change(v??'','')),
+            onChanged:selectedTrade.isEmpty?null:(v)=>update(()=>change(v??'')),
           ),
           if(category.isNotEmpty)...[
             const SizedBox(height:4),
-            if(widget.vendorLookupFailed)const Text('업체 조회 실패 · 기존 설정 유지',style:TextStyle(fontSize:12,color:muted))
-            else...[
-              Text(choices.isEmpty?'승인 업체 없음':auto!=null?'자동 선택: ${choices.firstWhere((v)=>v['id']==auto)['name']}':'협력업체 ${choices.length}곳 · 프로젝트에서 선택',style:const TextStyle(fontSize:12,color:muted)),
-              optional('$role-preferred','기본 업체 지정',[
-                DropdownButtonFormField<String>(
-                  key:ValueKey('$role-vendor:$category'),value:preferred,isExpanded:true,
-                  decoration:const InputDecoration(labelText:'기본 업체',border:OutlineInputBorder(),isDense:true),
-                  items:[
-                    const DropdownMenuItem(value:'',child:Text('프로젝트에서 선택')),
-                    for(final v in choices)DropdownMenuItem(value:v['id'].toString(),child:Text(v['name'].toString(),overflow:TextOverflow.ellipsis)),
-                    if(preferred.isNotEmpty&&!choices.any((v)=>v['id']==preferred))
-                      DropdownMenuItem(value:preferred,child:const Text('기존 업체 · 확인 필요')),
-                  ],
-                  onChanged:(v)=>update(()=>change(category,v??'')),
-                ),
-              ],summary:preferredName),
-            ],
+            Text(widget.vendorLookupFailed?'업체 조회 실패 · 분류 설정은 유지됩니다.':
+              choices.isEmpty?'등록된 승인 업체 없음':'협력업체 ${choices.length}곳 · 프로젝트에서 직접 선택',
+              style:const TextStyle(fontSize:12,color:muted)),
           ],
         ]);
       }
@@ -153,15 +137,15 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
                   if(row['active']==true||row['code']==selectedTrade)
                     DropdownMenuItem(value:row['code'].toString(),child:Text(row['name'].toString())),
               ],
-              onChanged:(v)=>update((){if(selectedTrade!=(v??'')){selectedTrade=v??'';workCategory='';workId='';supplyCategory='';supplyId='';}}),
+              onChanged:(v)=>update((){if(selectedTrade!=(v??'')){selectedTrade=v??'';workCategory='';supplyCategory='';}}),
             ),
             if(owner==null&&suggestion!=null&&available.containsKey(suggestion)&&current?['tradeCode']==null)
               const Text('공종 추천값입니다. 적용 후 저장하면 연결됩니다.',style:TextStyle(fontSize:12,color:muted)),
             const SizedBox(height:12),
-            vendorField('협력업체 분류','work',workCategory,workId,(c,id){workCategory=c;workId=id;}),
+            vendorField('협력업체 분류','work',workCategory,(c){workCategory=c;}),
             const Divider(height:16),
             optional('supply-settings','자재 공급업체 별도 연결',[
-              vendorField('자재업체 분류','supply',supplyCategory,supplyId,(c,id){supplyCategory=c;supplyId=id;}),
+              vendorField('자재업체 분류','supply',supplyCategory,(c){supplyCategory=c;}),
             ],summary:supplyCategory.isEmpty?null:supplyCategory),
           ],
           if(codes.length>1)Text('동일 설정의 규격·단가 옵션 ${codes.length}개에 적용합니다.',style:const TextStyle(fontSize:12,color:muted)),
@@ -220,9 +204,7 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
             if(hasTrade)...{
               'tradeCode':selectedTrade,
               if(workCategory.isNotEmpty)'workVendorCategory':workCategory,
-              if(workId.isNotEmpty)'workVendorId':workId,
               if(supplyCategory.isNotEmpty)'supplyVendorCategory':supplyCategory,
-              if(supplyId.isNotEmpty)'supplyVendorId':supplyId,
             },
           }):null,child:const Text('적용')),
         ],

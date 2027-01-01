@@ -1,5 +1,28 @@
 part of '../project_schedule_tab.dart';
 
+/// Even a single eligible vendor must be explicitly chosen. Cancel returns
+/// null; the empty map means the user deliberately registers without a vendor.
+Future<Map<String,dynamic>?> showScheduleVendorChoice(
+  BuildContext context,String category,String vendorCategory,List<Map<String,dynamic>> choices,
+) => showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>AlertDialog(
+  title:Text('$category · 업체 선택',style:const TextStyle(fontSize:16)),
+  content:SizedBox(width:400,child:SingleChildScrollView(child:Column(
+    crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+      Text(choices.isEmpty?'선택 가능한 협력업체가 없습니다.':'담당 업체를 직접 선택하세요.',style:const TextStyle(fontSize:13)),
+      const SizedBox(height:8),
+      for(final v in choices)ListTile(
+        key:ValueKey('schedule-vendor:${v['id']}'),dense:true,
+        title:Text(v['name'].toString()),subtitle:Text(vendorCategory),
+        onTap:()=>Navigator.pop(ctx,v),
+      ),
+    ],
+  ))),
+  actions:[
+    TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),
+    TextButton(onPressed:()=>Navigator.pop(ctx,<String,dynamic>{}),child:const Text('업체 없이 등록')),
+  ],
+));
+
 extension _AssignmentDialogs on _ProjectScheduleTabContentState {
   Future<void> _showVendorAssignmentDialog(Map<String, dynamic> item, int index) async {
     if (_isEditingSchedule || _scheduleBusy) return;
@@ -96,7 +119,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
   }
 
   Future<void> _addScheduleWithVendor(DateTime day,String category,String vendorCategory,{
-    String preferredId='',String itemCode='',String itemName='',
+    String itemCode='',String itemName='',
   }) async{
     if(!mounted||_scheduleBusy||_isEditingSchedule)return;
     _updateView(()=>_scheduleBusy=true);
@@ -105,25 +128,9 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
       final choices=vendorCategory.isEmpty?<Map<String,dynamic>>[]:
         TradeCatalog.vendorCandidates(await TradeCatalog.approvedVendorChoices(),vendorCategory);
       if(!mounted)return;
-      final automatic=TradeCatalog.automaticVendorId(choices,preferredId:preferredId);
-      Map<String,dynamic>? selected;
-      if(automatic!=null){
-        selected=choices.firstWhere((v)=>v['id']==automatic);
-      }else if(choices.isNotEmpty){
-        selected=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>AlertDialog(
-          title:Text('$category · 업체 선택',style:const TextStyle(fontSize:16)),
-          content:SizedBox(width:400,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-            for(final v in choices)ListTile(dense:true,title:Text(v['name'].toString()),subtitle:Text(vendorCategory),
-              onTap:()=>Navigator.pop(ctx,v)),
-          ]))),
-          actions:[
-            TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),
-            TextButton(onPressed:()=>Navigator.pop(ctx,<String,dynamic>{}),child:const Text('업체 없이 등록')),
-          ],
-        ));
-        if(selected==null)return;
-      }
-      if(selected!=null&&selected.isNotEmpty){
+      final selected=await showScheduleVendorChoice(context,category,vendorCategory,choices);
+      if(!mounted||selected==null)return;
+      if(selected.isNotEmpty){
         final details=await _vendorDetails(selected,vendorCategory);
         if(details==null)return;
         selectedVendor=details;
@@ -200,7 +207,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
     final trade=TradeCatalog.estimateCodeFor(code,group);
     final rule=TradeCatalog.itemVendorRule(code,supply:false);
     await _addScheduleWithVendor(day,trade==null?group:TradeCatalog.label(trade),rule.category,
-      preferredId:rule.preferredId,itemCode:code,itemName:(selected['name']??'').toString());
+      itemCode:code,itemName:(selected['name']??'').toString());
   }
 
   Future<void> _showCategorySelectionDialog(DateTime day) async {
