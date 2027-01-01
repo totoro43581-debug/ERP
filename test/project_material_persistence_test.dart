@@ -86,6 +86,69 @@ void main() {
     expect(repo.saves,0);
   });
 
+  testWidgets('procurement narrows vendors for an exact contract material slot without assigning automatically',(tester) async{
+    final repo=FakeMaterials();
+    repo.data['vendors']=[
+      {'id':'a','name':'중문 업체 A','category':'중문'},
+      {'id':'b','name':'중문 업체 B','category':'중문'},
+      {'id':'c','name':'철거 업체','category':'철거'},
+    ];
+    repo.data['estimate_lines']=[{'code':'05-001','group':'중문','name':'중문 설치'}];
+    repo.data['trade_catalog']={
+      'groups':[{'code':'09','name':'중문','aliases':['중문'],'active':true}],
+      'item_rules':{'05-001':{'mode':'fixed','rooms':['현관'],'category':'중문','part':'중문','tradeCode':'09','vendorIds':['b']}},
+    };
+    var saves=0;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(
+      child:ProjectOrderTab(projectId:'test-project',loadMaterials:repo.load,registerOrder:(_)async{saves++;}),
+    ))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('발주 등록'));
+    await tester.pumpAndSettle();
+    expect(find.text('중문 설치 · 중문'),findsOneWidget);
+    await tester.tap(find.text('등록'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('거래처, 양수 수량'),findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    expect(find.text('중문 업체 A'),findsNothing);
+    expect(find.text('철거 업체'),findsNothing);
+    expect(find.text('중문 업체 B'),findsWidgets);
+    await tester.tap(find.text('중문 업체 B').last);
+    await tester.pumpAndSettle();
+    expect(saves,0);
+    expect(tester.takeException(),isNull);
+  });
+
+  test('order matching never guesses another room or discards an ambiguous matching item',(){
+    final source=<String,dynamic>{
+      'estimate_lines':[
+        {'code':'05-001','group':'중문','name':'중문 A'},
+        {'code':'05-002','group':'중문','name':'중문 B'},
+        {'code':'05-003','group':'중문','name':'중문 C'},
+      ],
+      'trade_catalog':{
+        'groups':[{'code':'09','name':'중문','aliases':['중문'],'active':true}],
+        'item_rules':{
+          '05-001':{'mode':'fixed','rooms':['현관'],'category':'중문','part':'중문','vendorIds':['a']},
+          '05-002':{'mode':'fixed','rooms':['안방'],'category':'중문','part':'중문','vendorIds':['b']},
+          '05-003':{'mode':'choose','rooms':[],'category':'중문','part':'중문','vendorIds':['missing']},
+        },
+      },
+    };
+    final vendors=<Map<String,dynamic>>[
+      {'id':'a','name':'A','category':'중문'},
+      {'id':'b','name':'B','category':'중문'},
+    ];
+    final matches=orderVendorMatches({'공간':'현관','category':'중문','부위':'중문'},source,vendors);
+    expect(matches.map((m)=>m.code),['05-001','05-003']);
+    expect(matches.first.exact,isTrue);
+    expect(matches.first.vendors.single['id'],'a');
+    expect(matches.last.exact,isFalse);
+    expect(matches.last.vendors,isEmpty);
+    expect(orderVendorMatches({'공간':'현관','category':'필름','부위':'문틀'},source,vendors),isEmpty);
+  });
+
   testWidgets('procurement reads saved material candidates without creating orders', (tester) async {
     final repo=FakeMaterials();
     repo.data['rows']=[

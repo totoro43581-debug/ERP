@@ -176,3 +176,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - 다중 선택: `TradeItemRulesPanel` 협력업체/공간/마감재/부위 체크박스 선택, `vendorIds` 배열·`materials` category/part 배열(단일 기존 필드 호환). `EstimateMaterialAnalyzer` 복수 재료 슬롯 전개, 신규 일정 후보 ID 목록 제한 및 수동 배정, 기존 일정 단일 ID 호환. `hoho_trade_save` 배열 길이/중복/승인 공종 업체/마감재 구조 검증. 자동 복합 규칙은 사용자가 수정하지 않으면 유지하며 직접 설정은 선택 공간에 각 마감재·부위를 적용한다.
 
 - 품목 목록 협력업체 열은 `업체보기` 단일 버튼으로 표시. `showLinkedVendors` 읽기 전용 팝업에 연결 업체 목록(미지정 시 공종 후보 및 안내) 표시. 기존 선택/저장/배정 로직, DB 변경 없음. 복수 마감재 슬롯 테스트의 Map 비교는 값 기반 `equals`로 수정.
+
+- `ProjectOrderTab` 발주 거래처 필터: `hoho_order_read`가 승인 업체(분류 포함), 계약 견적 최소 항목 및 현재 공종/품목 규칙 스냅샷을 함께 반환. `orderVendorMatches` 공간·마감재·부위 일치/검토를 구분하고 복수 후보는 품목 직접 선택. 매칭된 품목에 지정한 복수 업체만 후보, 미지정은 해당 공종 후보. 연결 없는 선정은 승인 거래처 직접 선택. `hoho_order_register` 승인 업체 검증 강화, 기존 저장 구조·발주 내역 유지. 서버의 품목별 후보 강제 및 원본 품목 코드 영구 연결은 미구현.

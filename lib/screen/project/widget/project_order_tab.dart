@@ -1,6 +1,50 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../service/estimate_material_analyzer.dart';
+import '../../../service/trade_catalog.dart';
+
+/// A possible contract item for the saved material slot. Review matches
+/// (e.g. a room not yet determined in the estimate) require explicit choice.
+class OrderVendorMatch {
+  final String code,group,name,trade;
+  final bool exact;
+  final List<Map<String,dynamic>> vendors;
+  const OrderVendorMatch({required this.code,required this.group,required this.name,
+    required this.trade,required this.exact,required this.vendors});
+  String get label=>'$name · $trade';
+}
+
+List<OrderVendorMatch> orderVendorMatches(Map<String,String> row,Map<String,dynamic> source,
+    List<Map<String,dynamic>> vendors){
+  final raw=source['trade_catalog'];
+  final lines=source['estimate_lines'];
+  if(raw is! Map||raw['groups'] is! List||lines is! List)return [];
+  final rules=Map<String,dynamic>.from(raw['item_rules'] as Map? ?? {});
+  final groups=(raw['groups'] as List).whereType<Map>().toList();
+  final catalog=<String,(String,List<String>)>{
+    for(final g in groups)g['code'].toString():(g['name'].toString(),List<String>.from(g['aliases'] as List)),
+  };
+  final inactive={for(final g in groups)if(g['active']!=true)g['code'].toString()};
+  final scopes=EstimateMaterialAnalyzer.analyze(lines.whereType<Map>().map((v)=>Map<String,dynamic>.from(v)),rules:rules);
+  final result=<(String,String),OrderVendorMatch>{};
+  for(final s in scopes){
+    if(s.code.isEmpty||s.category.isEmpty||s.status==MaterialScopeStatus.excluded||
+      materialCategory(s.category)!=materialCategory(row['category']??'')||s.part!=row['부위'])continue;
+    final exact=s.status==MaterialScopeStatus.suggested&&s.spaces.contains(row['공간']);
+    final review=s.status==MaterialScopeStatus.review&&(s.spaces.isEmpty||s.spaces.contains(row['공간']));
+    if(!exact&&!review)continue;
+    final key=(s.code,s.group);
+    if(result[key]?.exact==true)continue;
+    final code=TradeCatalog.estimateCodeFor(s.code,s.group,rules:rules,catalog:catalog);
+    final categories=TradeCatalog.vendorCategoriesForTrade(code,catalog:catalog,inactiveCodes:inactive);
+    final linked=TradeCatalog.linkedVendorIds(s.code,rules:rules);
+    final eligible=TradeCatalog.restrictLinkedVendors(TradeCatalog.vendorsInCategories(vendors,categories),linked);
+    result[key]=OrderVendorMatch(code:s.code,group:s.group,name:s.name,
+      trade:code==null?'미분류':catalog[code]!.$1,exact:exact,vendors:eligible);
+  }
+  return result.values.toList();
+}
 
 /// Simple internal procurement register. No supplier message is sent.
 class ProjectOrderTab extends StatefulWidget {
@@ -56,18 +100,23 @@ class _ProjectOrderTabState extends State<ProjectOrderTab> {
     !(row['제품명 / 모델번호']??'').startsWith('TEST-');
 
   Future<void> _register(Map<String,String> row,int index,int revision,
-      List<Map<String,dynamic>> vendors) async {
+      List<Map<String,dynamic>> vendors,Map<String,dynamic> source) async {
     if(vendors.isEmpty){
       await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
         title:const Text('거래처 확인'),content:const Text('등록된 거래처가 없습니다. 거래처를 먼저 등록해 주세요.'),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
       return;
     }
+    final matches=orderVendorMatches(row,source,vendors);
+    int? matchIndex=matches.length==1&&matches.single.exact?0:null;
     String? vendor;
     String qty='',unit='',memo='',error='';
     bool saving=false;
     final ok=await showDialog<bool>(context:context,barrierDismissible:false,
-      builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>PopScope(
+      builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh){
+        final chosen=matchIndex==null?null:matches[matchIndex!];
+        final choices=matches.isEmpty?vendors:chosen?.vendors??const <Map<String,dynamic>>[];
+        return PopScope(
         canPop:!saving,
         child:AlertDialog(
           title:Text('${_field(row,'품목')} 발주 등록'),
@@ -75,10 +124,21 @@ class _ProjectOrderTabState extends State<ProjectOrderTab> {
             crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
               Text("${_field(row,'공간')} · ${_field(row,'부위')}"),
               const SizedBox(height:12),
-              DropdownButtonFormField<String>(value:vendor,isExpanded:true,
+              if(matches.isEmpty)
+                const Padding(padding:EdgeInsets.only(bottom:8),child:Text('연결된 견적 품목을 확인할 수 없어 승인 거래처에서 직접 선택합니다.',style:TextStyle(fontSize:12,color:Color(0xff66736F))))
+              else if(matches.length>1||!matches.single.exact)...[
+                DropdownButtonFormField<int>(key:const ValueKey('order-estimate-item'),value:matchIndex,isExpanded:true,
+                  decoration:const InputDecoration(labelText:'견적 품목 확인',border:OutlineInputBorder(),isDense:true),
+                  items:[for(var i=0;i<matches.length;i++)DropdownMenuItem(value:i,child:Text(matches[i].label,overflow:TextOverflow.ellipsis))],
+                  onChanged:saving?null:(v)=>refresh((){matchIndex=v;vendor=null;error='';})),
+                const SizedBox(height:8),
+              ]else Padding(padding:const EdgeInsets.only(bottom:8),child:Text(chosen!.label,style:const TextStyle(fontSize:13,color:teal))),
+              if(chosen!=null&&choices.isEmpty)
+                const Padding(padding:EdgeInsets.only(bottom:8),child:Text('선택 가능한 연결 업체가 없습니다. 항목관리 및 업체 등록 상태를 확인해 주세요.',style:TextStyle(fontSize:12,color:Color(0xff66736F)))),
+              DropdownButtonFormField<String>(key:ValueKey('order-vendor:$matchIndex'),value:vendor,isExpanded:true,
                 decoration:const InputDecoration(labelText:'거래처',border:OutlineInputBorder()),
-                items:[for(final v in vendors) DropdownMenuItem(value:v['id'].toString(),child:Text(v['name'].toString(),overflow:TextOverflow.ellipsis))],
-                onChanged:saving?null:(v)=>refresh(()=>vendor=v)),
+                items:[for(final v in choices) DropdownMenuItem(value:v['id'].toString(),child:Text(v['name'].toString(),overflow:TextOverflow.ellipsis))],
+                onChanged:saving||choices.isEmpty?null:(v)=>refresh(()=>vendor=v)),
               const SizedBox(height:8),
               TextFormField(enabled:!saving,keyboardType:const TextInputType.numberWithOptions(decimal:true),
                 decoration:const InputDecoration(labelText:'수량',border:OutlineInputBorder()),
@@ -99,7 +159,7 @@ class _ProjectOrderTabState extends State<ProjectOrderTab> {
             TextButton(onPressed:saving?null:()=>Navigator.pop(ctx,false),child:const Text('취소')),
             FilledButton(onPressed:saving?null:() async{
               final n=num.tryParse(qty);
-              if(vendor==null||n==null||!n.isFinite||n<=0||n>1000000||
+              if(vendor==null||!choices.any((v)=>v['id'].toString()==vendor)||n==null||!n.isFinite||n<=0||n>1000000||
                   !RegExp(r'^\d+(\.\d{1,3})?$').hasMatch(qty)||unit.isEmpty){
                 refresh(()=>error='거래처, 양수 수량(소수 셋째 자리까지), 단위를 입력해 주세요.');return;
               }
@@ -121,7 +181,7 @@ class _ProjectOrderTabState extends State<ProjectOrderTab> {
             },child:Text(saving?'등록 중':'등록')),
           ],
         ),
-      )));
+      );}));
     if(mounted&&ok==true){_refresh();ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content:Text('발주 내역 등록 완료')));}
   }
@@ -198,7 +258,7 @@ class _ProjectOrderTabState extends State<ProjectOrderTab> {
               _heading(category),
               for(final row in candidates.where((r)=>r['category']==category))
                 _line(row,registered(row)?'등록 완료':scopeKeys.contains(_slotKey(row))?'분석/추가 구성':'선정 제품',
-                  onRegister:registered(row)?null:()=>_register(row,rows.indexOf(row),revision,vendors)),
+                  onRegister:registered(row)?null:()=>_register(row,rows.indexOf(row),revision,vendors,data)),
             ],
             if(review.isNotEmpty) ...[
               _heading('확인 필요'),
