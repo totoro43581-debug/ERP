@@ -180,3 +180,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - `ProjectOrderTab` 발주 거래처 필터: `hoho_order_read`가 승인 업체(분류 포함), 계약 견적 최소 항목 및 현재 공종/품목 규칙 스냅샷을 함께 반환. `orderVendorMatches` 공간·마감재·부위 일치/검토를 구분하고 복수 후보는 품목 직접 선택. 매칭된 품목에 지정한 복수 업체만 후보, 미지정은 해당 공종 후보. 연결 없는 선정은 승인 거래처 직접 선택. `hoho_order_register` 승인 업체 검증 강화, 기존 저장 구조·발주 내역 유지. 서버의 품목별 후보 강제 및 원본 품목 코드 영구 연결은 미구현.
 
 - 업체 등록 `VendorScopeDraft` / `VendorScopeFields` (`widget/vendor/vendor_fields.dart`): 검색형 다중 선택, 공종→세부 분류·품목 필터, 마감재별 부위, 기존 대표 category 보존. 업체 목록 검색은 복수 분류 지원. 승인 업체 RPC는 최소 업무 분류 정보 배열 제공, `hoho_trade_save` 복수 분류 및 품목코드 검증. 항목관리·일정·발주 후보 선별 재사용. 기존 업체 payload 일괄 변경 없음.
+
+- 격리 QA: `test/erp_synthetic_scenarios_test.dart` 6개 현장 유형 × 8개 업체 조건 = 48건, 공종별 240개 가상 업체. 계약 품목→공간/마감재 슬롯→발주 후보→잠정 공종 마진을 실제 업무 로직으로 검증. Supabase 초기화/운영 DB 쓰기 없음. 기존 위젯 회귀 테스트와 함께 Chrome CI에서 실행.
