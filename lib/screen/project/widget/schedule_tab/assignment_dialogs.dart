@@ -32,7 +32,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
     try {
       final stored=item['vendorCategories'];
       final categories=stored is List?stored.whereType<String>().toList():[vendorCategory];
-      matchedVendors=TradeCatalog.vendorsInCategories(await TradeCatalog.approvedVendorChoices(),categories);
+      matchedVendors=TradeCatalog.restrictLinkedVendor(TradeCatalog.vendorsInCategories(await TradeCatalog.approvedVendorChoices(),categories),(item['linkedVendorId']??'').toString());
     } catch (_) {
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('업체 조회 실패. 다시 시도해 주세요.')));
       return;
@@ -122,7 +122,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
   }
 
   Future<void> _addScheduleWithVendor(DateTime day,String category,String vendorCategory,{
-    String itemCode='',String itemName='',List<String>? tradeVendorCategories,
+    String itemCode='',String itemName='',List<String>? tradeVendorCategories,String linkedVendorId='',
   }) async{
     if(!mounted||_scheduleBusy||_isEditingSchedule)return;
     _updateView(()=>_scheduleBusy=true);
@@ -131,7 +131,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
     var selectedCategory=vendorCategory;
     try{
       final choices=categories.isEmpty?<Map<String,dynamic>>[]:
-        TradeCatalog.vendorsInCategories(await TradeCatalog.approvedVendorChoices(),categories);
+        TradeCatalog.restrictLinkedVendor(TradeCatalog.vendorsInCategories(await TradeCatalog.approvedVendorChoices(),categories),linkedVendorId);
       if(!mounted)return;
       final selected=await showScheduleVendorChoice(context,category,vendorCategory,choices);
       if(!mounted||selected==null)return;
@@ -153,6 +153,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
     _updateView(()=>_scheduleList.add({
       'category':category,'vendorCategory':selectedCategory,
       if(tradeVendorCategories!=null)'vendorCategories':categories,
+      if(linkedVendorId.isNotEmpty)'linkedVendorId':linkedVendorId,
       'vendorName':'','name':'-','phone':'-',...selectedVendor,
       if(itemCode.isNotEmpty)'estimateItemCode':itemCode,
       if(itemName.isNotEmpty)'estimateItemName':itemName,
@@ -212,6 +213,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
     final trade=TradeCatalog.estimateCodeFor(code,group);
     await _addScheduleWithVendor(day,trade==null?group:TradeCatalog.label(trade),'',
       tradeVendorCategories:TradeCatalog.vendorCategoriesForTrade(trade),
+      linkedVendorId:TradeCatalog.linkedVendorId(code),
       itemCode:code,itemName:(selected['name']??'').toString());
   }
 

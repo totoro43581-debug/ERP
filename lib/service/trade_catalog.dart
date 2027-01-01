@@ -103,6 +103,14 @@ class TradeCatalog {
     }
     return unique.values.toList()..sort((a,b)=>a['name'].toString().compareTo(b['name'].toString()));
   }
+  /// Explicitly linked contractor is a candidate restriction, not an assignment.
+  /// Legacy defaults lack the marker and remain ignored.
+  static String linkedVendorId(String code,{Map<String,dynamic>? rules}){
+    final value=(rules??itemRules)[code];
+    return value is Map&&value['vendorLinked']==true?(value['workVendorId']??'').toString():'';
+  }
+  static List<Map<String,dynamic>> restrictLinkedVendor(List<Map<String,dynamic>> candidates,String linkedId)=>
+    linkedId.isEmpty?candidates:candidates.where((v)=>v['id']==linkedId).toList();
   // Legacy item vendor metadata remains readable for compatibility, but
   // new assignments use the trade's registered vendor categories.
   // Vendor rules identify candidates, never a project assignment.

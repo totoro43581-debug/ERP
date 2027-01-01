@@ -100,9 +100,11 @@ void main() {
     expect(find.text('신발장'),findsNothing);
     await tester.tap(find.byKey(const ValueKey('trade-item:07-001')));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip,'공간 지정'));
+    await tester.tap(find.byKey(const ValueKey('item-space')));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChip,'안방'));
+    await tester.tap(find.widgetWithText(CheckboxListTile,'안방'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton,'선택 완료'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton,'적용'));
     await tester.pumpAndSettle();
@@ -201,7 +203,7 @@ void main() {
     expect(savedRows?.last['aliases'],contains('가구제작'));
     expect(tester.takeException(),isNull);
   });
-  testWidgets('three-field item dialog shows registered trade vendors and preserves material rules',(tester) async{
+  testWidgets('single dialog edits vendor, space, material and part with existing rules preserved',(tester) async{
     tester.view.physicalSize=const Size(1100,900);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -233,21 +235,34 @@ void main() {
     final dialog=find.byType(AlertDialog);
     expect(find.descendant(of:dialog,matching:find.text('견적 분류')),findsOneWidget);
     expect(find.descendant(of:dialog,matching:find.text('협력업체')),findsOneWidget);
-    expect(find.descendant(of:dialog,matching:find.text('시공 업체')),findsOneWidget);
-    expect(find.descendant(of:dialog,matching:find.text('자재 업체')),findsOneWidget);
-    expect(find.descendant(of:dialog,matching:find.byType(DropdownButtonFormField<String>)),findsOneWidget);
-    expect(find.descendant(of:dialog,matching:find.byType(ChoiceChip)),findsNothing);
+    expect(find.descendant(of:dialog,matching:find.text('공간')),findsOneWidget);
+    expect(find.descendant(of:dialog,matching:find.text('마감재')),findsOneWidget);
+    expect(find.descendant(of:dialog,matching:find.text('부위')),findsOneWidget);
     expect(find.text('자재 공급업체 별도 연결'),findsNothing);
     expect(find.text('견적 규격 · 기본 단가'),findsNothing);
+    await tester.tap(find.byKey(const ValueKey('item-vendor:16:')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('시공 업체').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton,'적용'));
     await tester.pumpAndSettle();
-    expect(rules['07-003'],Map<String,dynamic>.from(original)
-      ..remove('workVendorId')..remove('supplyVendorId')..remove('workVendorCategory')..remove('supplyVendorCategory'));
-    await tester.tap(find.byKey(const ValueKey('trade-space:07-003')));
+    expect(rules['07-003'],{
+      'mode':'fixed','rooms':['현관'],'category':'가구','part':'신발장',
+      'tradeCode':'16','workVendorCategory':'가구','workVendorId':'work-1','vendorLinked':true,
+    });
+    await tester.tap(find.byKey(const ValueKey('trade-item:07-003')));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ChoiceChip,'공간 지정'),findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton,'취소'));
+    expect(find.byKey(const ValueKey('item-vendor:16:work-1')),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('item-space')));
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CheckboxListTile,'안방'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton,'선택 완료'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton,'적용'));
+    await tester.pumpAndSettle();
+    expect(rules['07-003']['rooms'],['현관','안방']);
+    expect(rules['07-003']['workVendorId'],'work-1');
     expect(tester.takeException(),isNull);
   });
   test('vendor screening is exact, distinct by id, and ignores legacy preferred vendors',(){
@@ -270,6 +285,10 @@ void main() {
     final rules={'07-003':{'workVendorCategory':'가구','workVendorId':'b','supplyVendorCategory':'목자재'}};
     expect(TradeCatalog.itemVendorRule('07-003',supply:false,rules:rules),(category:'가구',));
     expect(TradeCatalog.itemVendorRule('07-003',supply:true,rules:rules),(category:'목자재',));
+    expect(TradeCatalog.linkedVendorId('07-003',rules:rules),'');
+    expect(TradeCatalog.linkedVendorId('07-003',rules:{'07-003':{'vendorLinked':true,'workVendorId':'b'}}),'b');
+    expect(TradeCatalog.restrictLinkedVendor(work,'b').single['id'],'b');
+    expect(TradeCatalog.restrictLinkedVendor(work,'missing'),isEmpty);
   });
   testWidgets('one vendor still requires explicit choice; cancel and unassigned are distinct',(tester) async{
     Map<String,dynamic>? result;
