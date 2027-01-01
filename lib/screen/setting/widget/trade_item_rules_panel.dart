@@ -66,10 +66,10 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
     final names={for(final s in base)if(s.status!=MaterialScopeStatus.excluded&&s.category.isNotEmpty)'${s.category} · ${s.part}'};
     return names.isEmpty?'해당 없음':names.join(' / ');
   }
-  List<Map<String,dynamic>> candidatesFor(String? code){
+  List<Map<String,dynamic>> candidatesFor(String? code,List<String> items){
     final disabled={for(final row in widget.tradeRows)if(row['active']!=true)row['code'].toString()};
     final categories=TradeCatalog.vendorCategoriesForTrade(code,catalog:catalog,inactiveCodes:disabled);
-    return TradeCatalog.vendorsInCategories(widget.approvedVendors,categories);
+    return TradeCatalog.vendorsForItems(TradeCatalog.vendorsInCategories(widget.approvedVendors,categories),items);
   }
 
   static const partOptions=<String,List<String>>{
@@ -106,7 +106,7 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
     final categories=<String>{...widget.materialCategories.map(materialCategory),'가구','중문','도배지','바닥재','필름','타일','조명','거실 욕실','안방 욕실','기타',...materials.keys}..remove('');
     void changeScope(){mode=spaceMode;}
     final result=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update){
-      final candidates=candidatesFor(selectedTrade);
+      final candidates=candidatesFor(selectedTrade,codes);
       final materialPairs=[for(final e in materials.entries)for(final part in e.value)(e.key,part)];
       final valid=selectedVendors.length<=100&&(mode=='auto'||mode=='none'||((mode!='fixed'||(rooms.isNotEmpty&&rooms.length<=20))&&materials.values.every((v)=>v.isNotEmpty&&v.every((p)=>p.trim().isNotEmpty))&&materialPairs.length<=100));
       const decoration=InputDecoration(border:OutlineInputBorder(),isDense:true);
@@ -291,7 +291,7 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
     final owner=tradeName(item.group,code);
     final room=spaces(rule,base);
     final material=materials(rule,base);
-    final candidates=candidatesFor(tradeCode(item.group,code));
+    final candidates=candidatesFor(tradeCode(item.group,code),item.codes);
     final linked=TradeCatalog.linkedVendorIds(code,rules:widget.rules);
     final vendorButton=TextButton(
       key:ValueKey('trade-vendors:$code'),

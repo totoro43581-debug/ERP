@@ -1,5 +1,8 @@
 // lib/screen/setting/vendor_register_screen_web.dart
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:hoho/service/estimate_material_analyzer.dart';
+import 'package:hoho/screen/estimate/estimate_catalog.dart';
 import 'package:hoho/service/trade_catalog.dart';
 import 'package:flutter/services.dart';
 import 'package:hoho/service/erp_store.dart';
@@ -29,8 +32,8 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
 
   bool get _isEdit => widget.editingVendorId != null;
 
-  String _selectedCategory = '철거';
-  final List<String> _categories = TradeCatalog.vendorCategories;
+  VendorScopeDraft _scope=VendorScopeDraft();
+  bool _loadingCatalog=true, _catalogFailed=false;
 
   final TextEditingController _vendorNameController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
@@ -61,16 +64,15 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
   }
 
   Future<void> _loadTradeCategories() async {
+    if(mounted)setState((){_loadingCatalog=true;_catalogFailed=false;});
     try {
       await TradeCatalog.load();
-      if (!mounted) return;
-      setState(() {
-        _categories..clear()..addAll(TradeCatalog.vendorCategories);
-        if (_isEdit && !_categories.contains(_selectedCategory)) _categories.add(_selectedCategory);
-        if (!_isEdit && !_categories.contains(_selectedCategory)) _selectedCategory = _categories.isEmpty ? '' : _categories.first;
-      });
+      if(!mounted)return;
+      setState(()=>_scope.syncTrades());
     } catch (_) {
-      if (mounted) SnackUtils.show(context,'공종 목록 조회 실패. 기존 목록을 표시합니다.');
+      if(mounted)setState(()=>_catalogFailed=true);
+    } finally {
+      if(mounted)setState(()=>_loadingCatalog=false);
     }
   }
 
@@ -89,7 +91,7 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loadingEdit) {
+    if (_loadingEdit||_loadingCatalog) {
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -132,40 +134,13 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
                 const Divider(height: 1),
                 const SizedBox(height: 20),
 
-                // 카테고리 + 추가 버튼 + 삭제 기능
-                _sectionRow(
-                  '카테고리',
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      ..._categories.map((cat) {
-                        final selected = _selectedCategory == cat;
-                        return InputChip(
-                          label: Text(cat),
-                          selected: selected,
-                          selectedColor: const Color(0xFFDCEEFF),
-                          onSelected: (_) => setState(() => _selectedCategory = cat),
-                          onDeleted: () {
-                            setState(() {
-                              _categories.remove(cat);
-                              if (_selectedCategory == cat) {
-                                _selectedCategory = _categories.isNotEmpty ? _categories.first : '';
-                              }
-                            });
-                          },
-                        );
-                      }),
-                      ActionChip(
-                        avatar: const Icon(Icons.add, size: 16, color: Colors.blue),
-                        label: const Text('카테고리 추가', style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
-                        backgroundColor: const Color(0xFFF0F6FF),
-                        onPressed: _showAddCategoryDialog,
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
+                if(_catalogFailed)
+                  _sectionRow('공종',Row(children:[
+                    const Expanded(child:Text('항목관리 목록을 불러오지 못했습니다.')),
+                    TextButton(onPressed:_loadTradeCategories,child:const Text('다시 조회')),
+                  ]))
+                else VendorScopeFields(draft:_scope,enabled:!_loading,onChanged:()=>setState((){})),
+                const Divider(height:1),
 
                 // 업체명
                 _sectionRow(
@@ -385,7 +360,7 @@ class _VendorRegisterScreenWebState extends State<VendorRegisterScreenWeb> {
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                       ),
-                      onPressed: _loading ? null : _save,
+                      onPressed: _loading||_catalogFailed ? null : _save,
                       child: Text(_loading ? '저장 중...' : (_isEdit ? '업체 수정' : '업체 등록')),
                     ),
                     const SizedBox(width: 12),

@@ -4,6 +4,7 @@ import 'package:hoho/screen/setting/widget/trade_item_rules_panel.dart';
 import 'package:hoho/screen/setting/trade_management_screen.dart';
 import 'package:hoho/service/estimate_material_analyzer.dart';
 import 'package:hoho/service/trade_catalog.dart';
+import 'package:hoho/screen/setting/vendor_register_screen_web.dart';
 import 'package:hoho/service/project_margin.dart';
 import 'package:hoho/screen/project/widget/project_schedule_tab.dart';
 
@@ -373,6 +374,82 @@ void main() {
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(result,isNull);
+  });
+  testWidgets('vendor registration filters searchable selections, saves multi-trade scope and restores it',(tester) async{
+    final oldGroups=TradeCatalog.groups,oldRules=TradeCatalog.itemRules,oldInactive=TradeCatalog.inactive;
+    addTearDown(()=>TradeCatalog.groups=oldGroups);
+    addTearDown(()=>TradeCatalog.itemRules=oldRules);
+    addTearDown(()=>TradeCatalog.inactive=oldInactive);
+    TradeCatalog.groups=TradeCatalog.defaults;
+    TradeCatalog.itemRules={};TradeCatalog.inactive={};
+    final draft=VendorScopeDraft.fromData({'category':'철거'});
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:StatefulBuilder(builder:(ctx,refresh)=>
+      VendorScopeFields(draft:draft,onChanged:()=>refresh((){}))))));
+    expect(draft.trades,{'02'});
+    await tester.tap(find.byKey(const ValueKey('vendor-field:공종')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('vendor-search:공종')),'가구');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('vendor-option:공종:02')),findsNothing);
+    await tester.tap(find.byKey(const ValueKey('vendor-option:공종:16')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('선택 완료'));
+    await tester.pumpAndSettle();
+    expect(draft.trades,{'02','16'});
+    expect(draft.validationError,isNotNull);
+    await tester.tap(find.byKey(const ValueKey('vendor-field:세부 분류')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('vendor-search:세부 분류')),'가구');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('vendor-option:세부 분류:가구')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('선택 완료'));
+    await tester.pumpAndSettle();
+    expect(draft.validationError,isNull);
+    await tester.tap(find.byKey(const ValueKey('vendor-field:시공 품목')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('vendor-search:시공 품목')),'07-003');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('vendor-option:시공 품목:07-003')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('선택 완료'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('vendor-field:마감재')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('vendor-search:마감재')),'가구');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('vendor-option:마감재:가구')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('선택 완료'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('vendor-field:부위')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('vendor-search:부위')),'신발장');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('vendor-option:부위:["가구","신발장"]')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('선택 완료'));
+    await tester.pumpAndSettle();
+    final saved=draft.toData();
+    expect(saved['category'],'철거');
+    expect(saved['vendorCategories'],['철거','가구']);
+    expect(saved['estimateItemCodes'],['07-003']);
+    expect(saved['materialCapabilities'],[{'category':'가구','part':'신발장'}]);
+    expect(VendorScopeDraft.fromData(saved).toData(),saved);
+    expect(tester.takeException(),isNull);
+  });
+  test('multi-category vendor candidates respect item and material capabilities and preserve legacy vendor',(){
+    final vendors=<Map<String,dynamic>>[
+      {'id':'a','name':'복합','category':'철거','vendorCategories':['철거','가구'],
+        'estimateItemCodes':['07-003'],'materialCapabilities':[{'category':'가구','part':'신발장'}]},
+      {'id':'b','name':'기존','category':'가구'},
+    ];
+    final found=TradeCatalog.vendorsInCategories(vendors,['가구']);
+    expect(found.length,2);
+    expect(found.firstWhere((v)=>v['id']=='a')['category'],'가구');
+    expect(TradeCatalog.vendorsForItems(found,['07-001']).single['id'],'b');
+    expect(TradeCatalog.vendorsForMaterial(found,'가구','붙박이장').single['id'],'b');
+    expect(TradeCatalog.vendorsForMaterial(TradeCatalog.vendorsForItems(found,['07-003']),'가구','신발장').length,2);
   });
   test('unknown trade remains visible for review',(){
     expect(analyze('신규 공정','품목').single.status,MaterialScopeStatus.review);

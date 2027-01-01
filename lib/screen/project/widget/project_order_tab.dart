@@ -39,7 +39,7 @@ List<OrderVendorMatch> orderVendorMatches(Map<String,String> row,Map<String,dyna
     final code=TradeCatalog.estimateCodeFor(s.code,s.group,rules:rules,catalog:catalog);
     final categories=TradeCatalog.vendorCategoriesForTrade(code,catalog:catalog,inactiveCodes:inactive);
     final linked=TradeCatalog.linkedVendorIds(s.code,rules:rules);
-    final eligible=TradeCatalog.restrictLinkedVendors(TradeCatalog.vendorsInCategories(vendors,categories),linked);
+    final eligible=TradeCatalog.vendorsForMaterial(TradeCatalog.restrictLinkedVendors(TradeCatalog.vendorsForItems(TradeCatalog.vendorsInCategories(vendors,categories),[s.code]),linked),materialCategory(s.category),s.part);
     result[key]=OrderVendorMatch(code:s.code,group:s.group,name:s.name,
       trade:code==null?'미분류':catalog[code]!.$1,exact:exact,vendors:eligible);
   }

@@ -4,6 +4,7 @@ extension _VendorActions on _VendorRegisterScreenWebState {
   Future<void> _loadUsers() async {
     try {
       final qs = await ErpStore.instance.collection('users').get();
+      if(!mounted)return;
       _updateView(() {
         _users = qs.docs.map((d) => {'id': d.id, ...d.data()}).toList();
       });
@@ -14,13 +15,11 @@ extension _VendorActions on _VendorRegisterScreenWebState {
     _updateView(() => _loadingEdit = true);
     try {
       final doc = await ErpStore.instance.collection('receptions').doc(widget.editingVendorId!).get();
+      if(!mounted)return;
       if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
         _updateView(() {
-          _selectedCategory = (data['category'] ?? '철거').toString();
-          if (!_categories.contains(_selectedCategory)) {
-            _categories.add(_selectedCategory);
-          }
+          _scope=VendorScopeDraft.fromData(data);
           _vendorNameController.text = (data['vendorName'] ?? '').toString();
           _nameController.text = (data['name'] ?? '').toString();
           _bankName = (data['bankName'] ?? '국민은행').toString();
@@ -39,36 +38,15 @@ extension _VendorActions on _VendorRegisterScreenWebState {
     if (mounted) _updateView(() => _loadingEdit = false);
   }
 
-  Future<void> _showAddCategoryDialog() async {
-    final controller = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('새 카테고리 추가'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(labelText: '카테고리 이름', border: OutlineInputBorder()),
-          autofocus: true,
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('추가')),
-        ],
-      ),
-    );
-
-    if (name != null && name.isNotEmpty) {
-      _updateView(() {
-        if (!_categories.contains(name)) {
-          _categories.add(name);
-        }
-        _selectedCategory = name;
-      });
-    }
-  }
-
   Future<void> _save() async {
+    if(_loading||_catalogFailed)return;
+    final issue=_scope.validationError;
+    if(issue!=null){
+      await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+        title:const Text('업체 분류 확인'),content:Text(issue),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('확인'))]));
+      return;
+    }
     if (_vendorNameController.text.trim().isEmpty) {
       SnackUtils.show(context, '업체명을 입력해주세요.');
       return;
@@ -83,7 +61,7 @@ extension _VendorActions on _VendorRegisterScreenWebState {
       final managerName = (selectedUser['name'] ?? '').toString();
 
       final data = {
-        'category': _selectedCategory,
+        ..._scope.toData(),
         'vendorName': _vendorNameController.text.trim(),
         'name': _nameController.text.trim(),
         'bankName': _bankName,

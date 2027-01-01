@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
+import 'package:hoho/service/trade_catalog.dart';
 import 'package:hoho/widget/web_list_scaffold.dart';
 import 'package:hoho/widget/web_common_button.dart';
 import 'package:hoho/widget/list/responsive_grid.dart';
@@ -55,7 +56,7 @@ class _VendorListScreenWebState extends State<VendorListScreenWeb> {
 
     return [
       s(data['vendorName']),
-      s(data['category']),
+      ...TradeCatalog.registeredVendorCategories(data),
       s(data['name']),
       s(data['phone']),
       s(data['managerName']),
@@ -172,7 +173,7 @@ class _VendorListScreenWebState extends State<VendorListScreenWeb> {
                 data: {...data, 'id': doc.id},
                 values: <String, String>{
                   '번호': (docs.length - index).toString(),
-                  '카테고리': s(data['category']),
+                  '카테고리': TradeCatalog.registeredVendorCategories(data).join(' · '),
                   '업체명': s(data['vendorName']),
                   '담당자': s(data['name']),
                   '전화번호': s(data['phone']),

@@ -34,7 +34,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
       final categories=stored is List?stored.whereType<String>().toList():[vendorCategory];
       final storedIds=item['linkedVendorIds'];
       final ids=storedIds is List?storedIds.whereType<String>().toList():[if((item['linkedVendorId']??'').toString().isNotEmpty)item['linkedVendorId'].toString()];
-      matchedVendors=TradeCatalog.restrictLinkedVendors(TradeCatalog.vendorsInCategories(await TradeCatalog.approvedVendorChoices(),categories),ids);
+      matchedVendors=TradeCatalog.restrictLinkedVendors(TradeCatalog.vendorsForItems(TradeCatalog.vendorsInCategories(await TradeCatalog.approvedVendorChoices(),categories),[(item['estimateItemCode']??'').toString()]),ids);
     } catch (_) {
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('업체 조회 실패. 다시 시도해 주세요.')));
       return;
@@ -115,7 +115,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
     try{
       final id=vendor['id'].toString();
       final data=(await ErpStore.instance.collection('receptions').doc(id).get()).data();
-      if(data==null||data['isVendor']!=true||data['isDeleted']==true||data['status']!='승인'||data['category']!=category)throw StateError('vendor changed');
+      if(data==null||data['isVendor']!=true||data['isDeleted']==true||data['status']!='승인'||!TradeCatalog.registeredVendorCategories(data).contains(category))throw StateError('vendor changed');
       return {'vendorId':id,'vendorName':data['vendorName']??vendor['name'],'name':data['name']??'','phone':data['phone']??''};
     }catch(_){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('선택한 업체 정보를 확인할 수 없습니다. 다시 선택해 주세요.')));
@@ -133,7 +133,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
     var selectedCategory=vendorCategory;
     try{
       final choices=categories.isEmpty?<Map<String,dynamic>>[]:
-        TradeCatalog.restrictLinkedVendors(TradeCatalog.vendorsInCategories(await TradeCatalog.approvedVendorChoices(),categories),linkedVendorIds);
+        TradeCatalog.restrictLinkedVendors(TradeCatalog.vendorsForItems(TradeCatalog.vendorsInCategories(await TradeCatalog.approvedVendorChoices(),categories),[itemCode]),linkedVendorIds);
       if(!mounted)return;
       final selected=await showScheduleVendorChoice(context,category,vendorCategory,choices);
       if(!mounted||selected==null)return;

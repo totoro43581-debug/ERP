@@ -73,14 +73,34 @@ class TradeCatalog {
     final result=await Supabase.instance.client.rpc('hoho_approved_vendor_choices');
     return (result as List).map((v)=>Map<String,dynamic>.from(v as Map)).toList();
   }
+  static List<String> stringValues(dynamic raw)=>raw is List?raw.whereType<String>().where((s)=>s.trim().isNotEmpty).toSet().toList():[];
+  static List<String> registeredVendorCategories(Map<String,dynamic> vendor){
+    if(vendor['vendorCategories'] is List)return stringValues(vendor['vendorCategories']);
+    final primary=(vendor['category']??'').toString();
+    return primary.isEmpty?[]:[primary];
+  }
+  static List<Map<String,dynamic>> vendorsForItems(List<Map<String,dynamic>> vendors,Iterable<String> codes){
+    final items=codes.where((s)=>s.isNotEmpty).toSet();
+    return vendors.where((v){
+      final allowed=stringValues(v['estimateItemCodes']);
+      return items.isEmpty||allowed.isEmpty||items.every(allowed.contains);
+    }).toList();
+  }
+  static List<Map<String,dynamic>> vendorsForMaterial(List<Map<String,dynamic>> vendors,String category,String part){
+    return vendors.where((v){
+      final entries=v['materialCapabilities'];
+      if(entries is! List||entries.isEmpty)return true;
+      return entries.whereType<Map>().any((e)=>e['category']==category&&(e['part']==''||e['part']==part));
+    }).toList();
+  }
   static List<Map<String,dynamic>> vendorCandidates(Iterable<Map<String,dynamic>> vendors,String category){
     if(category.trim().isEmpty)return [];
     final unique=<String,Map<String,dynamic>>{};
     for(final v in vendors){
       final id=(v['id']??'').toString();
-      if(id.isEmpty||v['category']!=category||(v['name']??'').toString().trim().isEmpty)continue;
+      if(id.isEmpty||!registeredVendorCategories(v).contains(category)||(v['name']??'').toString().trim().isEmpty)continue;
       if(v['isDeleted']==true||(v.containsKey('status')&&v['status']!='승인'))continue;
-      unique[id]=v;
+      unique[id]={...v,'category':category};
     }
     return unique.values.toList();
   }
