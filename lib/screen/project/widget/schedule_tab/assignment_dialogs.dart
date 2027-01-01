@@ -12,7 +12,7 @@ Future<Map<String,dynamic>?> showScheduleVendorChoice(
       const SizedBox(height:8),
       for(final v in choices)ListTile(
         key:ValueKey('schedule-vendor:${v['id']}'),dense:true,
-        title:Text(v['name'].toString()),subtitle:Text(vendorCategory),
+        title:Text(v['name'].toString()),subtitle:Text((v['category']??vendorCategory).toString()),
         onTap:()=>Navigator.pop(ctx,v),
       ),
     ],
@@ -30,7 +30,9 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
     final vendorCategory=(item['vendorCategory']??category).toString();
     List<Map<String,dynamic>> matchedVendors;
     try {
-      matchedVendors=TradeCatalog.vendorCandidates(await TradeCatalog.approvedVendorChoices(),vendorCategory);
+      final stored=item['vendorCategories'];
+      final categories=stored is List?stored.whereType<String>().toList():[vendorCategory];
+      matchedVendors=TradeCatalog.vendorsInCategories(await TradeCatalog.approvedVendorChoices(),categories);
     } catch (_) {
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('업체 조회 실패. 다시 시도해 주세요.')));
       return;
@@ -71,7 +73,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
                           return ListTile(
                             dense: true,
                             title: Text(v['name'] ?? '', style: TextStyle(fontWeight: FontWeight.bold, color: isCurrent ? const Color(0xFF285B51) : Colors.black87)),
-                            subtitle: Text(vendorCategory),
+                            subtitle: Text((v['category']??vendorCategory).toString()),
                             trailing: ElevatedButton(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: isCurrent ? const Color(0xFF16A34A) : const Color(0xFF285B51),
@@ -82,9 +84,10 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
                               onPressed: () async {
                                 if (_scheduleBusy) return;
                                 Navigator.pop(ctx);
-                                final details=await _vendorDetails(v,vendorCategory);
+                                final selectedCategory=(v['category']??vendorCategory).toString();
+                                final details=await _vendorDetails(v,selectedCategory);
                                 if(!mounted||_scheduleBusy||details==null||index>=_scheduleList.length||!identical(_scheduleList[index],item))return;
-                                _updateView(()=>_scheduleList[index]={...item,...details});
+                                _updateView(()=>_scheduleList[index]={...item,...details,'vendorCategory':selectedCategory});
                                 if (!await _saveAssignments() || !mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(content: Text('$category 공정 담당 업체가 [${v['name']}]로 변경되었습니다.')),
@@ -119,19 +122,22 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
   }
 
   Future<void> _addScheduleWithVendor(DateTime day,String category,String vendorCategory,{
-    String itemCode='',String itemName='',
+    String itemCode='',String itemName='',List<String>? tradeVendorCategories,
   }) async{
     if(!mounted||_scheduleBusy||_isEditingSchedule)return;
     _updateView(()=>_scheduleBusy=true);
     Map<String,dynamic> selectedVendor={};
+    final categories=tradeVendorCategories??[if(vendorCategory.isNotEmpty)vendorCategory];
+    var selectedCategory=vendorCategory;
     try{
-      final choices=vendorCategory.isEmpty?<Map<String,dynamic>>[]:
-        TradeCatalog.vendorCandidates(await TradeCatalog.approvedVendorChoices(),vendorCategory);
+      final choices=categories.isEmpty?<Map<String,dynamic>>[]:
+        TradeCatalog.vendorsInCategories(await TradeCatalog.approvedVendorChoices(),categories);
       if(!mounted)return;
       final selected=await showScheduleVendorChoice(context,category,vendorCategory,choices);
       if(!mounted||selected==null)return;
       if(selected.isNotEmpty){
-        final details=await _vendorDetails(selected,vendorCategory);
+        selectedCategory=(selected['category']??vendorCategory).toString();
+        final details=await _vendorDetails(selected,selectedCategory);
         if(details==null)return;
         selectedVendor=details;
       }
@@ -145,7 +151,8 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
     if(!mounted)return;
     final date='${day.year}-${day.month.toString().padLeft(2,'0')}-${day.day.toString().padLeft(2,'0')}';
     _updateView(()=>_scheduleList.add({
-      'category':category,'vendorCategory':vendorCategory,
+      'category':category,'vendorCategory':selectedCategory,
+      if(tradeVendorCategories!=null)'vendorCategories':categories,
       'vendorName':'','name':'-','phone':'-',...selectedVendor,
       if(itemCode.isNotEmpty)'estimateItemCode':itemCode,
       if(itemName.isNotEmpty)'estimateItemName':itemName,
@@ -193,9 +200,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
           for(final l in lines)
             if('${l['name']} ${l['group']}'.contains(search))
               ListTile(dense:true,title:Text((l['name']??'').toString()),subtitle:Text(
-                TradeCatalog.itemVendorRule((l['code']??'').toString(),supply:false).category.isEmpty
-                  ?'${l['group']} · 업체 기준 미설정'
-                  :'${l['group']} · ${TradeCatalog.itemVendorRule((l['code']??'').toString(),supply:false).category}'),
+                TradeCatalog.label(TradeCatalog.estimateCodeFor((l['code']??'').toString(),(l['group']??'').toString())??'미분류')),
                 onTap:()=>Navigator.pop(ctx,l)),
         ])),
       ])),
@@ -205,8 +210,8 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
     final code=(selected['code']??'').toString();
     final group=(selected['group']??'').toString();
     final trade=TradeCatalog.estimateCodeFor(code,group);
-    final rule=TradeCatalog.itemVendorRule(code,supply:false);
-    await _addScheduleWithVendor(day,trade==null?group:TradeCatalog.label(trade),rule.category,
+    await _addScheduleWithVendor(day,trade==null?group:TradeCatalog.label(trade),'',
+      tradeVendorCategories:TradeCatalog.vendorCategoriesForTrade(trade),
       itemCode:code,itemName:(selected['name']??'').toString());
   }
 

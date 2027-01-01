@@ -84,6 +84,27 @@ class TradeCatalog {
     }
     return unique.values.toList();
   }
+  /// The registered vendor categories of a trade are the only candidate pool.
+  static List<String> vendorCategoriesForTrade(String? code,{
+    Map<String,(String,List<String>)>? catalog,
+    Set<String>? inactiveCodes,
+  }){
+    if(code==null||(inactiveCodes??inactive).contains(code))return [];
+    return ((catalog??groups)[code]?.$2??const <String>[]).toSet().toList();
+  }
+  static List<Map<String,dynamic>> vendorsInCategories(
+    Iterable<Map<String,dynamic>> vendors,Iterable<String> categories,
+  ){
+    final unique=<String,Map<String,dynamic>>{};
+    for(final category in categories){
+      for(final v in vendorCandidates(vendors,category)){
+        unique[v['id'].toString()]=v;
+      }
+    }
+    return unique.values.toList()..sort((a,b)=>a['name'].toString().compareTo(b['name'].toString()));
+  }
+  // Legacy item vendor metadata remains readable for compatibility, but
+  // new assignments use the trade's registered vendor categories.
   // Vendor rules identify candidates, never a project assignment.
   // Legacy preferred vendor IDs are deliberately ignored.
   static ({String category}) itemVendorRule(String code,{required bool supply,Map<String,dynamic>? rules}){
