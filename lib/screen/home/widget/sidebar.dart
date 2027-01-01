@@ -273,11 +273,11 @@ extension _Sidebar on _HomeScreenWebState {
                   ),
                   if (_isAdmin) Padding(
                     padding: const EdgeInsets.only(left:16),
-                    child: ListTile(dense:true,leading:const Icon(Icons.category_outlined,size:16),title:const Text('항목관리',style:TextStyle(fontSize:13)),selected:_selectedIndex==7 && _managementSubScreen=='trades',onTap:()=>_selectMenu(()=>_updateView((){_selectedIndex=7;_managementSubScreen='trades';}))),
+                    child: HomeAdminMenuTile(icon:Icons.category_outlined,label:'항목관리',selected:_selectedIndex==7 && _managementSubScreen=='trades',onTap:()=>_selectMenu(()=>_updateView((){_selectedIndex=7;_managementSubScreen='trades';}))),
                   ),
                   if (_isAdmin) Padding(
                     padding: const EdgeInsets.only(left:16),
-                    child: ListTile(dense:true,leading:const Icon(Icons.inventory_2_outlined,size:16),title:const Text('자재관리',style:TextStyle(fontSize:13)),selected:_selectedIndex==7 && _managementSubScreen=='materials',onTap:()=>_selectMenu(()=>_updateView((){_selectedIndex=7;_managementSubScreen='materials';}))),
+                    child: HomeAdminMenuTile(icon:Icons.inventory_2_outlined,label:'자재관리',selected:_selectedIndex==7 && _managementSubScreen=='materials',onTap:()=>_selectMenu(()=>_updateView((){_selectedIndex=7;_managementSubScreen='materials';}))),
                   ),
                   // 이용자 관리
                   Padding(
@@ -365,4 +365,27 @@ extension _Sidebar on _HomeScreenWebState {
       ),
     );
   }
+}
+
+/// Keep ListTile's ink and selection painting above the sidebar's decorated
+/// background. Shared by both admin-only entries; no navigation changes.
+class HomeAdminMenuTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const HomeAdminMenuTile({super.key,required this.icon,required this.label,
+    required this.selected,required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+    type:MaterialType.transparency,
+    child:ListTile(
+      dense:true,
+      leading:Icon(icon,size:16),
+      title:Text(label,style:const TextStyle(fontSize:13)),
+      selected:selected,
+      onTap:onTap,
+    ),
+  );
 }

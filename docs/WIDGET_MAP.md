@@ -182,3 +182,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - 업체 등록 `VendorScopeDraft` / `VendorScopeFields` (`widget/vendor/vendor_fields.dart`): 검색형 다중 선택, 공종→세부 분류·품목 필터, 마감재별 부위, 기존 대표 category 보존. 업체 목록 검색은 복수 분류 지원. 승인 업체 RPC는 최소 업무 분류 정보 배열 제공, `hoho_trade_save` 복수 분류 및 품목코드 검증. 항목관리·일정·발주 후보 선별 재사용. 기존 업체 payload 일괄 변경 없음.
 
 - 격리 QA: `test/erp_synthetic_scenarios_test.dart` 6개 현장 유형 × 8개 업체 조건 = 48건, 공종별 240개 가상 업체. 계약 품목→공간/마감재 슬롯→발주 후보→잠정 공종 마진을 실제 업무 로직으로 검증. Supabase 초기화/운영 DB 쓰기 없음. 기존 위젯 회귀 테스트와 함께 Chrome CI에서 실행.
+
+- 사이드바 관리자 항목관리·자재관리 메뉴 `HomeAdminMenuTile`은 자체 투명 Material 위에 ListTile을 렌더링하여 색상이 있는 상위 DecoratedBox로 인해 발생하는 Flutter assertion을 방지한다. 기존 메뉴 배치·선택 상태·권한 유지. 회귀 테스트 `test/home_admin_menu_test.dart`. Chrome GPU 셰이더 오류는 별도 실행 환경 진단 대상.
