@@ -436,6 +436,12 @@ void main() {
     expect(saved['estimateItemCodes'],['07-003']);
     expect(saved['materialCapabilities'],[{'category':'가구','part':'신발장'}]);
     expect(VendorScopeDraft.fromData(saved).toData(),saved);
+    final categoryOnly=VendorScopeDraft.fromData({
+      ...saved,'materialCapabilities':[{'category':'가구','part':'신발장'},{'category':'필름','part':''}],
+    });
+    expect(categoryOnly.toData()['materialCapabilities'],[
+      {'category':'가구','part':'신발장'},{'category':'필름','part':''},
+    ]);
     expect(tester.takeException(),isNull);
   });
   test('multi-category vendor candidates respect item and material capabilities and preserve legacy vendor',(){

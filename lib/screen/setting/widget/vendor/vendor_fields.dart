@@ -103,11 +103,11 @@ class VendorScopeDraft {
     'estimateItemCodes':itemCodes.toList(),
     'materialCapabilities':[
       for(final cat in materialCategories)
-        if(partKeys.any((p)=>(jsonDecode(p) as List).first==cat))
+        if(partKeys.any((p)=>(jsonDecode(p) as List).first==cat))...[
           for(final key in partKeys)
             if((jsonDecode(key) as List).first==cat)
-              {'category':cat,'part':(jsonDecode(key) as List).last.toString()}
-        else {'category':cat,'part':''},
+              {'category':cat,'part':(jsonDecode(key) as List).last.toString()},
+        ]else {'category':cat,'part':''},
     ],
   };
 }
