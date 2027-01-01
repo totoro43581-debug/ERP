@@ -256,6 +256,34 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
     }
     widget.onChanged(codes,result);
   }
+  Future<void> showLinkedVendors(String name,List<String> linked,List<Map<String,dynamic>> candidates) async{
+    final byId={for(final v in candidates)v['id'].toString():v};
+    final ids=linked.isEmpty?byId.keys.toList():linked;
+    await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text('$name · 협력업체',style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
+      content:SizedBox(width:360,child:SingleChildScrollView(child:Column(
+        crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+          if(widget.vendorLookupFailed)
+            const Text('업체 조회 실패. 다시 조회해 주세요.',style:TextStyle(fontSize:13,color:muted))
+          else...[
+            Text(linked.isEmpty?'품목에 지정된 업체가 없습니다. 아래 공종 업체 중 프로젝트에서 선택합니다.':'연결된 협력업체 ${linked.length}곳',
+              style:const TextStyle(fontSize:12,color:muted)),
+            const SizedBox(height:8),
+            if(ids.isEmpty)const Text('등록된 협력업체 없음',style:TextStyle(fontSize:13,color:muted)),
+            for(final id in ids)
+              Container(
+                constraints:const BoxConstraints(minHeight:38),
+                alignment:Alignment.centerLeft,
+                padding:const EdgeInsets.symmetric(vertical:8),
+                decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:line))),
+                child:Text(byId[id]?['name']?.toString()??'기존 업체 · 확인 필요',style:const TextStyle(fontSize:13)),
+              ),
+          ],
+        ],
+      ))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기'))],
+    ));
+  }
   Widget itemRow(({String group,String name,List<String> codes}) item,bool wide){
     final code=item.codes.first;
     final base=defaults(item.group,item.name,code);
@@ -265,9 +293,15 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
     final material=materials(rule,base);
     final candidates=candidatesFor(tradeCode(item.group,code));
     final linked=TradeCatalog.linkedVendorIds(code,rules:widget.rules);
-    final vendors=widget.vendorLookupFailed?'조회 실패':linked.isNotEmpty?
-      linked.map((id)=>candidates.where((v)=>v['id']==id).firstOrNull?['name']?.toString()??'업체 확인 필요').join(' · '):
-      candidates.isEmpty?'등록 없음':'프로젝트에서 선택';
+    final vendorButton=TextButton(
+      key:ValueKey('trade-vendors:$code'),
+      style:TextButton.styleFrom(foregroundColor:teal,minimumSize:const Size(0,30),
+        padding:const EdgeInsets.symmetric(horizontal:6),tapTargetSize:MaterialTapTargetSize.shrinkWrap,
+        visualDensity:VisualDensity.compact,alignment:Alignment.centerLeft,
+        textStyle:const TextStyle(fontSize:13,fontWeight:FontWeight.w500)),
+      onPressed:()=>showLinkedVendors(item.name,linked,candidates),
+      child:const Text('업체보기',maxLines:1),
+    );
     final name=Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
       Text(item.name,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w500)),
       Text('${shortGroup(item.group)}${item.codes.length>1?' · ${item.codes.length}종':''}',style:const TextStyle(fontSize:11,color:muted)),
@@ -281,14 +315,15 @@ class _TradeItemRulesPanelState extends State<TradeItemRulesPanel>{
           if(wide)...[
             Expanded(flex:5,child:name),
             if(widget.tradeRows.isNotEmpty)Expanded(flex:3,child:Padding(padding:const EdgeInsets.only(right:8),child:Text(owner,style:TextStyle(fontSize:13,color:owner=='미분류'?muted:teal)))),
-            if(widget.tradeRows.isNotEmpty)Expanded(flex:4,child:Padding(padding:const EdgeInsets.only(right:8),child:Text(vendors,style:const TextStyle(fontSize:13,color:muted)))),
+            if(widget.tradeRows.isNotEmpty)Expanded(flex:4,child:Align(alignment:Alignment.centerLeft,child:vendorButton)),
             Expanded(flex:3,child:Text(room,style:const TextStyle(fontSize:13))),
             Expanded(flex:5,child:Text(material,style:const TextStyle(fontSize:13,color:muted))),
           ]else Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             name,
             const SizedBox(height:3),
-            Text([if(widget.tradeRows.isNotEmpty)...[owner,vendors],room,material].join(' · '),style:const TextStyle(fontSize:12,color:muted)),
+            Text([if(widget.tradeRows.isNotEmpty)owner,room,material].join(' · '),style:const TextStyle(fontSize:12,color:muted)),
           ])),
+          if(!wide&&widget.tradeRows.isNotEmpty)vendorButton,
           const SizedBox(width:8),
           const Icon(Icons.chevron_right,size:18,color:muted),
         ]),

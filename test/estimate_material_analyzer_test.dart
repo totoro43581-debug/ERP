@@ -253,6 +253,20 @@ void main() {
       'mode':'fixed','rooms':['현관'],'category':'가구','part':'신발장',
       'tradeCode':'16','vendorIds':['work-1','supply-1'],
     });
+    expect(find.text('시공 업체'),findsNothing);
+    expect(find.text('자재 업체'),findsNothing);
+    final vendorButton=find.byKey(const ValueKey('trade-vendors:07-003'));
+    expect(find.descendant(of:vendorButton,matching:find.text('업체보기')),findsOneWidget);
+    await tester.tap(vendorButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog),findsOneWidget);
+    expect(find.text('연결된 협력업체 2곳'),findsOneWidget);
+    expect(find.text('시공 업체'),findsOneWidget);
+    expect(find.text('자재 업체'),findsOneWidget);
+    expect(find.byKey(const ValueKey('item-vendor')),findsNothing);
+    await tester.tap(find.widgetWithText(TextButton,'닫기'));
+    await tester.pumpAndSettle();
+    expect(rules['07-003']['vendorIds'],['work-1','supply-1']);
     await tester.tap(find.byKey(const ValueKey('trade-item:07-003')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('item-vendor')),findsOneWidget);
@@ -290,7 +304,7 @@ void main() {
     ],rules:rules));
     expect(plan.rooms,['현관','안방']);
     expect(plan.slots.length,4);
-    expect(plan.slots,contains({'공간':'안방','category':'필름','부위':'문틀'}));
+    expect(plan.slots,contains(equals({'공간':'안방','category':'필름','부위':'문틀'})));
     expect(tester.takeException(),isNull);
   });
   test('vendor screening is exact, distinct by id, and ignores legacy preferred vendors',(){
