@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'dart:html' as html;
 import 'package:flutter/rendering.dart';
 import 'package:hoho/service/erp_store.dart';
+import 'package:hoho/service/trade_catalog.dart';
 
 part 'schedule_tab/schedule_storage.dart';
 part 'schedule_tab/calendar_export.dart';

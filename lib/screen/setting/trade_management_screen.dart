@@ -16,7 +16,8 @@ typedef TradeManagementData = ({
 class TradeManagementScreen extends StatefulWidget {
   final Future<TradeManagementData> Function()? loadData;
   final Future<int> Function(int,List<Map<String,dynamic>>,Map<String,dynamic>)? saveData;
-  const TradeManagementScreen({super.key,this.loadData,this.saveData});
+  final Future<List<Map<String,dynamic>>> Function()? loadVendors;
+  const TradeManagementScreen({super.key,this.loadData,this.saveData,this.loadVendors});
   @override
   State<TradeManagementScreen> createState()=>_TradeManagementScreenState();
 }
@@ -26,6 +27,8 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
   String? filterCode;
   Map<String,dynamic> rules={};
   List<String> materialCategories=[];
+  List<Map<String,dynamic>> approvedVendors=[];
+  bool vendorLookupFailed=false;
   bool busy=true, failed=false;
   final Set<String> vendorNames={};
   final name=TextEditingController();
@@ -38,11 +41,18 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
     setState((){busy=true;failed=false;});
     try{
       final data=await (widget.loadData?.call()??readData());
+      List<Map<String,dynamic>> vendors=[];
+      var lookupFailed=false;
+      try{
+        if(widget.loadVendors!=null){vendors=await widget.loadVendors!();}
+        else if(widget.loadData==null){vendors=await TradeCatalog.approvedVendorChoices();}
+      }catch(_){lookupFailed=true;}
       if(!mounted)return;
       setState((){
         rows=data.rows.map((r)=>{...r,'aliases':List<String>.from(r['aliases'] as List)}).toList();
         rules=Map<String,dynamic>.from(data.rules);
         materialCategories=data.materialCategories;
+        approvedVendors=vendors;vendorLookupFailed=lookupFailed;
         vendorNames..clear()..addAll(data.vendorCategories);
         known..clear()..addAll(vendorNames);
         for(final row in rows){known.addAll(List<String>.from(row['aliases'] as List));}
@@ -254,6 +264,7 @@ class _TradeManagementScreenState extends State<TradeManagementScreen> {
               groups:estimateCatalog.keys.toList(),rules:rules,
               materialCategories:materialCategories,enabled:!busy,
               tradeRows:rows,filterCode:filterCode,fillHeight:true,
+              vendorCategories:vendorSource.toList(),approvedVendors:approvedVendors,vendorLookupFailed:vendorLookupFailed,
               onChanged:(codes,rule)=>setState((){for(final code in codes){if(rule==null){rules.remove(code);}else{rules[code]=rule;}}}),
             )),
           ]),

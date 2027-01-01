@@ -3,17 +3,15 @@ part of '../project_schedule_tab.dart';
 extension _AssignmentDialogs on _ProjectScheduleTabContentState {
   Future<void> _showVendorAssignmentDialog(Map<String, dynamic> item, int index) async {
     if (_isEditingSchedule || _scheduleBusy) return;
-    List<Map<String, dynamic>> allVendors = [];
+    final category = (item['category'] ?? '기타').toString();
+    final vendorCategory=(item['vendorCategory']??category).toString();
+    List<Map<String,dynamic>> matchedVendors;
     try {
-      final qs = await ErpStore.instance.collection('receptions').get();
-      allVendors = qs.docs
-          .map((d) => {'id': d.id, ...d.data()})
-          .where((d) => d['isVendor'] == true && d['isDeleted'] != true)
-          .toList();
-    } catch (_) {}
-
-    final category = item['category'] ?? '기타';
-    final matchedVendors = allVendors.where((v) => (v['category'] ?? '').toString() == category).toList();
+      matchedVendors=TradeCatalog.vendorCandidates(await TradeCatalog.approvedVendorChoices(),vendorCategory);
+    } catch (_) {
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('업체 조회 실패. 다시 시도해 주세요.')));
+      return;
+    }
 
     if (!mounted) return;
     await showDialog(
@@ -46,11 +44,11 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
                         itemCount: matchedVendors.length,
                         itemBuilder: (context, vIndex) {
                           final v = matchedVendors[vIndex];
-                          final isCurrent = v['vendorName'] == item['vendorName'];
+                          final isCurrent = item['vendorId']!=null?v['id']==item['vendorId']:v['name']==item['vendorName'];
                           return ListTile(
                             dense: true,
-                            title: Text(v['vendorName'] ?? '', style: TextStyle(fontWeight: FontWeight.bold, color: isCurrent ? const Color(0xFF285B51) : Colors.black87)),
-                            subtitle: Text('담당자: ${v['name'] ?? ''} | 연락처: ${v['phone'] ?? ''}'),
+                            title: Text(v['name'] ?? '', style: TextStyle(fontWeight: FontWeight.bold, color: isCurrent ? const Color(0xFF285B51) : Colors.black87)),
+                            subtitle: Text(vendorCategory),
                             trailing: ElevatedButton(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: isCurrent ? const Color(0xFF16A34A) : const Color(0xFF285B51),
@@ -61,18 +59,12 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
                               onPressed: () async {
                                 if (_scheduleBusy) return;
                                 Navigator.pop(ctx);
-                                _updateView(() {
-                                  _scheduleList[index] = {
-                                    ...item,
-                                    'vendorName': v['vendorName'] ?? '',
-                                    'name': v['name'] ?? '',
-                                    'phone': v['phone'] ?? '',
-                                  };
-                                  
-                                });
+                                final details=await _vendorDetails(v,vendorCategory);
+                                if(!mounted||_scheduleBusy||details==null||index>=_scheduleList.length||!identical(_scheduleList[index],item))return;
+                                _updateView(()=>_scheduleList[index]={...item,...details});
                                 if (!await _saveAssignments() || !mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('$category 공정 담당 업체가 [${v['vendorName']}]로 변경되었습니다.')),
+                                  SnackBar(content: Text('$category 공정 담당 업체가 [${v['name']}]로 변경되었습니다.')),
                                 );
                               },
                               child: Text(isCurrent ? '선택됨' : '선택', style: const TextStyle(fontSize: 12)),
@@ -89,6 +81,126 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
         ],
       ),
     );
+  }
+
+  Future<Map<String,dynamic>?> _vendorDetails(Map<String,dynamic> vendor,String category) async{
+    try{
+      final id=vendor['id'].toString();
+      final data=(await ErpStore.instance.collection('receptions').doc(id).get()).data();
+      if(data==null||data['isVendor']!=true||data['isDeleted']==true||data['status']!='승인'||data['category']!=category)throw StateError('vendor changed');
+      return {'vendorId':id,'vendorName':data['vendorName']??vendor['name'],'name':data['name']??'','phone':data['phone']??''};
+    }catch(_){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('선택한 업체 정보를 확인할 수 없습니다. 다시 선택해 주세요.')));
+      return null;
+    }
+  }
+
+  Future<void> _addScheduleWithVendor(DateTime day,String category,String vendorCategory,{
+    String preferredId='',String itemCode='',String itemName='',
+  }) async{
+    if(!mounted||_scheduleBusy||_isEditingSchedule)return;
+    _updateView(()=>_scheduleBusy=true);
+    Map<String,dynamic> selectedVendor={};
+    try{
+      final choices=vendorCategory.isEmpty?<Map<String,dynamic>>[]:
+        TradeCatalog.vendorCandidates(await TradeCatalog.approvedVendorChoices(),vendorCategory);
+      if(!mounted)return;
+      final automatic=TradeCatalog.automaticVendorId(choices,preferredId:preferredId);
+      Map<String,dynamic>? selected;
+      if(automatic!=null){
+        selected=choices.firstWhere((v)=>v['id']==automatic);
+      }else if(choices.isNotEmpty){
+        selected=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>AlertDialog(
+          title:Text('$category · 업체 선택',style:const TextStyle(fontSize:16)),
+          content:SizedBox(width:400,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+            for(final v in choices)ListTile(dense:true,title:Text(v['name'].toString()),subtitle:Text(vendorCategory),
+              onTap:()=>Navigator.pop(ctx,v)),
+          ]))),
+          actions:[
+            TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),
+            TextButton(onPressed:()=>Navigator.pop(ctx,<String,dynamic>{}),child:const Text('업체 없이 등록')),
+          ],
+        ));
+        if(selected==null)return;
+      }
+      if(selected!=null&&selected.isNotEmpty){
+        final details=await _vendorDetails(selected,vendorCategory);
+        if(details==null)return;
+        selectedVendor=details;
+      }
+      if(!mounted)return;
+    }catch(_){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('업체 조회 실패. 공정을 등록하지 않았습니다.')));
+      return;
+    }finally{
+      if(mounted)_updateView(()=>_scheduleBusy=false);
+    }
+    if(!mounted)return;
+    final date='${day.year}-${day.month.toString().padLeft(2,'0')}-${day.day.toString().padLeft(2,'0')}';
+    _updateView(()=>_scheduleList.add({
+      'category':category,'vendorCategory':vendorCategory,
+      'vendorName':'','name':'-','phone':'-',...selectedVendor,
+      if(itemCode.isNotEmpty)'estimateItemCode':itemCode,
+      if(itemName.isNotEmpty)'estimateItemName':itemName,
+      'startDate':date,'endDate':date,
+    }));
+    if(!await _saveAssignments()||!mounted)return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(selectedVendor.isEmpty?'$category 공정 등록 · 업체 미지정':'$category 공정 · ${selectedVendor['vendorName']} 등록')));
+  }
+
+  Future<void> _showEstimateItemSelection(DateTime day) async{
+    if(!mounted||_scheduleBusy)return;
+    _updateView(()=>_scheduleBusy=true);
+    List<Map<String,dynamic>> lines=[];
+    try{
+      final projectId=(widget.projectData['id']??widget.projectData['docId']??widget.projectData['receptionId']??widget.projectData['documentId']??'').toString();
+      if(projectId.isEmpty)throw StateError('project missing');
+      final project=(await ErpStore.instance.collection('receptions').doc(projectId).get()).data();
+      if(project==null||project['isDeleted']==true)throw StateError('project missing');
+      final id=(project['contractEstimate']??'').toString();
+      if(id.isEmpty)throw StateError('contract missing');
+      final snapshot=project['contractEstimateSnapshot'];
+      Map? estimate;
+      if(snapshot is Map&&snapshot['estimateId']?.toString()==id&&snapshot['estimate'] is Map){
+        estimate=snapshot['estimate'] as Map;
+      }else{
+        final linked=(await ErpStore.instance.collection('estimates').doc(id).get()).data();
+        if(linked!=null&&linked['receptionId']?.toString()==projectId&&linked['isDeleted']!=true&&linked['isTestEstimate']!=true)estimate=linked;
+      }
+      final raw=estimate?['estimateLines'];
+      if(raw is! List)throw StateError('estimate missing');
+      await TradeCatalog.load();
+      lines=raw.whereType<Map>().where((l)=>l['isExcluded']!=true&&l['isExcluded']!='true'&&(num.tryParse('${l['quantity']}')??0)>0)
+        .map((l)=>Map<String,dynamic>.from(l)).toList();
+    }catch(_){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('연결된 계약 견적 또는 항목관리 정보를 확인할 수 없습니다.')));
+      return;
+    }finally{if(mounted)_updateView(()=>_scheduleBusy=false);}
+    if(!mounted)return;
+    var search='';
+    final selected=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
+      title:const Text('계약 견적 품목 선택',style:TextStyle(fontSize:16)),
+      content:SizedBox(width:460,height:360,child:Column(children:[
+        TextField(onChanged:(v)=>refresh(()=>search=v.trim()),decoration:const InputDecoration(hintText:'품목 검색',prefixIcon:Icon(Icons.search),isDense:true)),
+        Expanded(child:ListView(children:[
+          for(final l in lines)
+            if('${l['name']} ${l['group']}'.contains(search))
+              ListTile(dense:true,title:Text((l['name']??'').toString()),subtitle:Text(
+                TradeCatalog.itemVendorRule((l['code']??'').toString(),supply:false).category.isEmpty
+                  ?'${l['group']} · 업체 기준 미설정'
+                  :'${l['group']} · ${TradeCatalog.itemVendorRule((l['code']??'').toString(),supply:false).category}'),
+                onTap:()=>Navigator.pop(ctx,l)),
+        ])),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기'))],
+    )));
+    if(!mounted||selected==null)return;
+    final code=(selected['code']??'').toString();
+    final group=(selected['group']??'').toString();
+    final trade=TradeCatalog.estimateCodeFor(code,group);
+    final rule=TradeCatalog.itemVendorRule(code,supply:false);
+    await _addScheduleWithVendor(day,trade==null?group:TradeCatalog.label(trade),rule.category,
+      preferredId:rule.preferredId,itemCode:code,itemName:(selected['name']??'').toString());
   }
 
   Future<void> _showCategorySelectionDialog(DateTime day) async {
@@ -173,22 +285,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
                             onTap: () async {
                               if (_scheduleBusy) return;
                               Navigator.pop(ctx);
-                              _updateView(() {
-                                final startStr = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-                                _scheduleList.add({
-                                  'category': cat,
-                                  'vendorName': '',
-                                  'name': '-',
-                                  'phone': '-',
-                                  'startDate': startStr,
-                                  'endDate': startStr,
-                                });
-                                
-                              });
-                              if (!await _saveAssignments() || !mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('${day.month}월 ${day.day}일 $cat 공정이 등록되었습니다.')),
-                              );
+                              await _addScheduleWithVendor(day,cat,cat);
                             },
                             borderRadius: BorderRadius.circular(6),
                             child: Container(
@@ -218,6 +315,7 @@ extension _AssignmentDialogs on _ProjectScheduleTabContentState {
           ),
         ),
         actions: [
+          TextButton(onPressed:()async{Navigator.pop(ctx);await _showEstimateItemSelection(day);},child:const Text('견적 품목에서 선택')),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('닫기', style: TextStyle(color: Colors.grey)),

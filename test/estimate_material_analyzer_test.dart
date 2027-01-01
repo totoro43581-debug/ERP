@@ -200,6 +200,25 @@ void main() {
     expect(savedRows?.last['aliases'],contains('가구제작'));
     expect(tester.takeException(),isNull);
   });
+  test('vendor screening is exact, distinct by id, and never silently substitutes an unavailable preferred vendor',(){
+    final vendors=<Map<String,dynamic>>[
+      {'id':'a','name':'가구 A','category':'가구','status':'승인'},
+      {'id':'b','name':'가구 B','category':'가구','status':'승인'},
+      {'id':'c','name':'목자재 A','category':'목자재','status':'승인'},
+      {'id':'d','name':'삭제','category':'가구','isDeleted':true},
+      {'id':'e','name':'대기','category':'가구','status':'미승인'},
+    ];
+    final work=TradeCatalog.vendorCandidates(vendors,'가구');
+    expect(work.map((v)=>v['id']),['a','b']);
+    expect(TradeCatalog.automaticVendorId(work),isNull);
+    expect(TradeCatalog.automaticVendorId(work,preferredId:'b'),'b');
+    expect(TradeCatalog.automaticVendorId(work,preferredId:'missing'),isNull);
+    expect(TradeCatalog.automaticVendorId(TradeCatalog.vendorCandidates(vendors,'목자재')),'c');
+    expect(TradeCatalog.vendorCandidates(vendors,''),isEmpty);
+    final rules={'07-003':{'workVendorCategory':'가구','workVendorId':'b','supplyVendorCategory':'목자재'}};
+    expect(TradeCatalog.itemVendorRule('07-003',supply:false,rules:rules),(category:'가구',preferredId:'b'));
+    expect(TradeCatalog.itemVendorRule('07-003',supply:true,rules:rules),(category:'목자재',preferredId:''));
+  });
   test('unknown trade remains visible for review',(){
     expect(analyze('신규 공정','품목').single.status,MaterialScopeStatus.review);
   });

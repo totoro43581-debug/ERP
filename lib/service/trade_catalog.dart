@@ -68,6 +68,32 @@ class TradeCatalog {
     }
     return null;
   }
+  /// Minimal approved vendor directory. The server never returns payment or personal fields.
+  static Future<List<Map<String,dynamic>>> approvedVendorChoices() async {
+    final result=await Supabase.instance.client.rpc('hoho_approved_vendor_choices');
+    return (result as List).map((v)=>Map<String,dynamic>.from(v as Map)).toList();
+  }
+  static List<Map<String,dynamic>> vendorCandidates(Iterable<Map<String,dynamic>> vendors,String category){
+    if(category.trim().isEmpty)return [];
+    final unique=<String,Map<String,dynamic>>{};
+    for(final v in vendors){
+      final id=(v['id']??'').toString();
+      if(id.isEmpty||v['category']!=category||(v['name']??'').toString().trim().isEmpty)continue;
+      if(v['isDeleted']==true||(v.containsKey('status')&&v['status']!='승인'))continue;
+      unique[id]=v;
+    }
+    return unique.values.toList();
+  }
+  static String? automaticVendorId(List<Map<String,dynamic>> candidates,{String preferredId=''}){
+    if(preferredId.isNotEmpty)return candidates.any((v)=>v['id']==preferredId)?preferredId:null;
+    return candidates.length==1?candidates.single['id'].toString():null;
+  }
+  static ({String category,String preferredId}) itemVendorRule(String code,{required bool supply,Map<String,dynamic>? rules}){
+    final value=(rules??itemRules)[code];
+    final role=supply?'supply':'work';
+    return (category:value is Map?(value['${role}VendorCategory']??'').toString():'',
+      preferredId:value is Map?(value['${role}VendorId']??'').toString():'');
+  }
   static String label(String code) => groups[code]?.$1 ?? code;
   static List<String> get vendorCategories => {
     for(final entry in groups.entries) if(!inactive.contains(entry.key)) ...entry.value.$2.where((name)=>!const {
