@@ -194,3 +194,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - 프로젝트 현장 통합 공종: `hoho_site_trade_plan`이 확정 계약 스냅샷 우선/정확한 연결 견적에서 양수·미제외 품목의 항목관리 tradeCode 우선, 기존 그룹 fallback으로 공종 구성. `ProjectSiteTab`은 `trade:<code>`를 신규 사진·메모의 안정적 키로 사용하고 계약 품목 팝업 표시. 추가 공정은 활성 공종 마스터 사용. 기존 원문 trade 기록은 자동 이동·재분류 없이 별도 카드로 유지. 이름 변경 후 코드 기록 유지. 기존 RLS/Storage/구 RPC 유지. 진행 상태·지출 연동은 후속 작업.
 
 - 프로젝트 지출 원가 연결: `hoho_expense_context/read_linked/save_linked_batch` 승인 업체별 실제 분류 선택, 발주 연결 및 명시적 금액 입력, 신규 공종/견적 품목/발주 ID 스냅샷 저장. 기존 지출 105건 및 회계 상태/날짜 처리 유지. 동일 발주 분할 지출 가능, 중복 UUID 방지, 서버 프로젝트/업체/발주 검증. 공정별 마진은 저장 공종코드 우선 및 계약 스냅샷 우선. 미연결 과거 내역은 기존 분류 fallback, 통합 결제내역 기존 API 유지. 실제 지급/정산 확정 및 테스트 데이터 격리는 별도 작업.
+
+- 프로젝트 정산 탭(10): `ProjectSettlementTab`, `ProjectSettlementRepository` 및 읽기 전용 `hoho_project_settlement_read` RPC. 계약 공급가/VAT/합계와 5차수 합계 일치 검증, 체크된 차수 수금, 날짜 확정 지급/미지급 및 날짜 미확정 지출 별도, 삭제 제외, 공종별 잠정 마진과 계약가 차이. 확정 견적 스냅샷 우선, 없으면 정확한 비테스트 연결 견적. 기존 분류 fallback과 불일치 안내. 기존 금액/지급 상태 변경 없음. 정산 확정·잠금·이력 및 실제 입금 원장은 후속 업무 정책 필요.

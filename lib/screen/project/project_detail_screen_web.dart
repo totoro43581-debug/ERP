@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'widget/project_expense_tab.dart';
+import 'widget/project_settlement_tab.dart';
 import 'widget/project_site_tab.dart';
 import 'widget/project_material_tab.dart';
 import 'widget/project_order_tab.dart';
@@ -284,6 +285,9 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
         return ProjectSiteTab(key: ValueKey(siteId), projectId: siteId);
       case 8:
         return ProjectExpenseTabContent(projectId: _s(widget.projectData['id'] ?? widget.projectData['docId']));
+      case 10:
+        final settlementId=_s(widget.projectData['id'] ?? widget.projectData['docId']);
+        return ProjectSettlementTab(key:ValueKey(settlementId),projectId:settlementId);
       default:
         return Container(
           padding: const EdgeInsets.all(40),
