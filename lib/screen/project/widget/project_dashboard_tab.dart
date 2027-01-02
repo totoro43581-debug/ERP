@@ -59,7 +59,7 @@ class _ProjectDashboardTabState extends State<ProjectDashboardTab>{
           metric('실행가 (포함)',won(f.expenseTotal)),metric('미지급',won(f.unpaid)),metric('날짜 미확정',won(f.undated)),
         ]),
         panel('잠정 정산',Icons.bar_chart,10,[
-          metric('실행가 (별도)',won(f.execution)),metric('현재 마진 (별도)',won(f.margin)),metric('마진율',f.rate==null?'—':'${f.rate!.toStringAsFixed(2)}%'),
+          metric('실행가 (별도)',won(f.execution)),metric('현재 마진 (별도)',won(f.margin)),metric('마진율',f.contractDisplayMarginRate==null?'—':'${f.contractDisplayMarginRate!.toStringAsFixed(2)}%'),
           note('등록된 실행가 기준 · 최종 정산 아님'),
         ]),
       ]),

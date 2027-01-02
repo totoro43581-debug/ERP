@@ -7,17 +7,16 @@ class ProjectMarginRow {
   const ProjectMarginRow(this.category, this.customer, this.execution);
   num get margin => customer - execution;
   num? get rate => customer > 0 ? margin / customer * 100 : null;
-  num get executionDifference => execution - customer;
-  num? get executionDifferenceRate => ProjectMargin.executionRate(customer, execution);
+  num? get displayMarginRate => ProjectMargin.displayMarginRate(customer, execution);
 }
 
 class ProjectMargin {
   /// Operational display policy: no registered execution cost means 0%.
   /// A positive cost without a customer price has no defined denominator.
-  static num? executionRate(num? customer, num? execution) {
+  static num? displayMarginRate(num? customer, num? execution) {
     if (customer == null || execution == null || customer <= 0) return null;
     if (execution == 0) return 0;
-    return (execution - customer) / customer * 100;
+    return (customer - execution) / customer * 100;
   }
 
   // Shared trade codes group legacy estimate and vendor categories.

@@ -38,22 +38,19 @@ void main(){
     expect(rows.singleWhere((r)=>r.category=='철거').execution,70);
     expect(rows.fold<num>(0,(sum,r)=>sum+r.execution),170);
   });
-  test('expense comparison uses execution minus customer',(){
+  test('expense comparison uses customer minus execution',(){
     const row=ProjectMarginRow('철거',100,150);
-    expect(row.executionDifference,50);
-    expect(row.executionDifferenceRate,50);
     expect(row.margin,-50);
-    expect(const ProjectMarginRow('목공',0,150).executionDifferenceRate,isNull);
+    expect(row.displayMarginRate,-50);
+    expect(const ProjectMarginRow('목공',0,150).displayMarginRate,isNull);
   });
-
   test('unregistered execution displays zero percent consistently',(){
-    expect(const ProjectMarginRow('도배',100,0).executionDifferenceRate,0);
-    expect(ProjectMargin.executionRate(100,70),-30);
-    expect(ProjectMargin.executionRate(100,150),50);
-    expect(ProjectMargin.executionRate(0,150),isNull);
-    expect(ProjectMargin.executionRate(0,0),isNull);
-    expect(ProjectMargin.executionRate(null,0),isNull);
-    expect(ProjectMargin.executionRate(100,null),isNull);
+    expect(const ProjectMarginRow('도배',100,0).displayMarginRate,0);
+    expect(ProjectMargin.displayMarginRate(100,70),30);
+    expect(ProjectMargin.displayMarginRate(100,150),-50);
+    expect(ProjectMargin.displayMarginRate(0,150),isNull);
+    expect(ProjectMargin.displayMarginRate(0,0),isNull);
+    expect(ProjectMargin.displayMarginRate(null,0),isNull);
+    expect(ProjectMargin.displayMarginRate(100,null),isNull);
   });
-
 }

@@ -84,36 +84,39 @@ void main(){
     expect(tester.takeException(),isNull);
   });
 
-  test('execution variance uses requested sign without changing profit',(){
+  test('margin is positive when customer price exceeds execution and negative for loss',(){
     const over=SettlementTrade('철거',257100*10/11,500000);
-    expect(over.executionDifference,closeTo(266272.727273,0.001));
-    expect(over.executionDifferenceRate,closeTo(113.924543,0.001));
     expect(over.margin,closeTo(-266272.727273,0.001));
+    expect(over.displayMarginRate,closeTo(-113.924543,0.001));
     const under=SettlementTrade('도배',100,70);
-    expect(under.executionDifferenceRate,-30);
+    expect(under.margin,30);
+    expect(under.displayMarginRate,30);
+    const actual=SettlementTrade('철거',2650818.182,500000);
+    expect(actual.margin,closeTo(2150818.182,0.001));
+    expect(actual.displayMarginRate,closeTo(81.1379,0.01));
     const unpriced=SettlementTrade('목공',0,100);
-    expect(unpriced.executionDifference,100);
-    expect(unpriced.executionDifferenceRate,isNull);
+    expect(unpriced.margin,-100);
+    expect(unpriced.displayMarginRate,isNull);
     final s=ProjectSettlement(fixture());
-    expect(s.contractExecutionDifference,-500000);
-    expect(s.contractExecutionDifferenceRate,-50);
+    expect(s.contractDisplayMarginRate,50);
+    expect(s.estimateDisplayMarginRate,50);
     expect(s.margin,500000);
     expect(s.rate,50);
   });
 
-  test('unregistered execution shows zero variance rate without changing amounts or profit',(){
+  test('unregistered execution displays zero margin rate without changing profit amount',(){
     const unregistered=SettlementTrade('도배',100,0);
-    expect(unregistered.executionDifferenceRate,0);
-    expect(unregistered.executionDifference,-100);
+    expect(unregistered.displayMarginRate,0);
+    expect(unregistered.margin,100);
     expect(unregistered.rate,100);
     final d=fixture();
     d['costGroups']=[];
     d['expenses']={'count':0,'supply':0,'total':0,'paidTotal':0,'unpaidTotal':0,'undatedTotal':0};
     final s=ProjectSettlement(d);
     expect(s.canCalculateTradeMargin,isTrue);
-    expect(s.trades.every((r)=>r.executionDifferenceRate==0),isTrue);
-    expect(s.estimateExecutionDifferenceRate,0);
-    expect(s.contractExecutionDifferenceRate,0);
+    expect(s.trades.every((r)=>r.displayMarginRate==0),isTrue);
+    expect(s.estimateDisplayMarginRate,0);
+    expect(s.contractDisplayMarginRate,0);
     expect(s.rate,100);
   });
   testWidgets('zero execution does not show minus 100 percent in comparison table',(tester)async{

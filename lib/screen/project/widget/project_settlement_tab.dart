@@ -46,7 +46,7 @@ class _ProjectSettlementTabState extends State<ProjectSettlementTab>{
       ]),
       panel('잠정 수익 (VAT 별도)',[
         metric('고객 공급가',won(s.validContract?s.supply:null)),metric('등록 실행가',won(s.execution)),
-        metric('현재 마진',won(s.margin)),metric('마진율',percent(s.rate)),
+        metric('현재 마진',won(s.margin)),metric('마진율',percent(s.contractDisplayMarginRate)),
       ]),
     ];
     final cols=c.maxWidth>=870?3:c.maxWidth>=560?2:1;
@@ -70,18 +70,18 @@ class _ProjectSettlementTabState extends State<ProjectSettlementTab>{
     panel('공종별 견적 · 실행 비교 · VAT 별도',[
       if(!s.canCalculateTradeMargin)notice('연결 견적 품목 및 공종별 지출 합계를 확인해 주세요.')
       else ...[
-        notice('마진 = 실행가 - 고객가 · 마진율 = 마진 / 고객가 × 100'),
+        notice('마진 = 고객가 - 실행가 · 마진율 = 마진 / 고객가 × 100'),
         notice('실행가 0원이고 고객가가 있는 경우 마진율은 0%로 표시합니다(지출 미등록).'),
-        notice('양수는 견적 대비 원가 초과, 음수는 원가 미달입니다. 미등록 비용은 포함되지 않으며 실제 이익률과 반대 방향입니다.'),
+        notice('양수는 이익, 음수는 원가 초과입니다. 미등록 비용은 포함되지 않습니다.'),
         if(!s.estimateMatchesContract) ...[
           notice('견적과 계약금액 차이 · 공종별 마진은 견적 기준이며 실제 계약 이익은 상단에 별도 표시합니다.'),
           notice('연결 견적 합계 (VAT 포함): ${won(s.estimateGross)} / 계약금액: ${won(s.total)}'),
         ],
         gridRow(['공종','견적 공급가','실행가','마진','마진율'],header:true),
-        for(final t in s.trades)gridRow([t.label,won(t.customer),won(t.execution),won(t.executionDifference),percent(t.executionDifferenceRate)]),
-        gridRow(['견적 기준 합계',won(s.estimateSupply),won(s.execution),won(s.estimateExecutionDifference),percent(s.estimateExecutionDifferenceRate)],header:true),
+        for(final t in s.trades)gridRow([t.label,won(t.customer),won(t.execution),won(t.margin),percent(t.displayMarginRate)]),
+        gridRow(['견적 기준 합계',won(s.estimateSupply),won(s.execution),won(s.estimateMargin),percent(s.estimateDisplayMarginRate)],header:true),
         if((s.contractDifference??0).abs()>0.000001)gridRow(['계약 - 견적 차이',won(s.contractDifference),'—','—','—']),
-        if(s.validContract)gridRow(['계약 기준 합계',won(s.supply),won(s.execution),won(s.contractExecutionDifference),percent(s.contractExecutionDifferenceRate)],header:true),
+        if(s.validContract)gridRow(['계약 기준 합계',won(s.supply),won(s.execution),won(s.margin),percent(s.contractDisplayMarginRate)],header:true),
         notice('견적 품목 VAT 포함 금액의 10/11을 공급가로 환산한 참고값입니다. 계약가 차이는 임의 배분하지 않습니다.'),
       ],
     ]),
