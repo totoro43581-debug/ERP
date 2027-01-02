@@ -93,6 +93,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
   bool _isCustomerFolderExpanded = true;
   bool _isCustomerDashboard = true;
   bool _isManagementFolderExpanded = true;
+  bool _isItemFolderExpanded = true;
   String _managementSubScreen = 'dashboard';
 
   String _receptionSubScreen = 'list';

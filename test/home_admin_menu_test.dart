@@ -33,4 +33,39 @@ void main(){
     expect(selected,'trades');
     expect(tester.takeException(),isNull);
   });
+  testWidgets('master data folder nests vendors and materials without changing access',(tester) async{
+    var expanded=true,isAdmin=true,selected='trades';
+    await tester.pumpWidget(MaterialApp(theme:buildErpTheme(),home:Scaffold(body:Align(
+      alignment:Alignment.topLeft,child:SizedBox(width:168,child:StatefulBuilder(builder:(context,refresh)=>Column(children:[
+        HomeItemManagementMenu(isAdmin:isAdmin,expanded:expanded,selectedRoute:selected,
+          onToggle:()=>refresh(()=>expanded=!expanded),
+          onOpen:(route)=>refresh(()=>selected=route)),
+        TextButton(onPressed:()=>refresh(()=>isAdmin=false),child:const Text('일반 사용자')),
+      ]))),
+    ))));
+    await tester.tap(find.text('업체관리'));
+    await tester.pumpAndSettle();
+    expect(selected,'vendors');
+    await tester.tap(find.text('자재관리'));
+    await tester.pumpAndSettle();
+    expect(selected,'materials');
+    await tester.tap(find.byKey(const ValueKey('item-management-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('업체관리'),findsNothing);
+    expect(find.text('자재관리'),findsNothing);
+    await tester.tap(find.byKey(const ValueKey('item-management-parent')));
+    await tester.pumpAndSettle();
+    expect(selected,'trades');
+    await tester.tap(find.byKey(const ValueKey('item-management-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('일반 사용자'));
+    await tester.pumpAndSettle();
+    expect(find.text('업체관리'),findsOneWidget);
+    expect(find.text('자재관리'),findsNothing);
+    await tester.tap(find.text('업체관리'));
+    await tester.pumpAndSettle();
+    expect(selected,'vendors');
+    expect(tester.takeException(),isNull);
+  });
+
 }

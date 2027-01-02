@@ -242,41 +242,20 @@ extension _Sidebar on _HomeScreenWebState {
                   ),
                 ),
                 if (_isManagementFolderExpanded) ...[
-                  // 업체 관리
                   Padding(
                     padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
-                    child: InkWell(
-                      onTap: () => _selectMenu(() => _updateView(() {
+                    child: HomeItemManagementMenu(
+                      isAdmin: _isAdmin,
+                      expanded: _isItemFolderExpanded,
+                      selectedRoute: _selectedIndex == 7 ? _managementSubScreen : '',
+                      onToggle: () => _updateView(() => _isItemFolderExpanded = !_isItemFolderExpanded),
+                      onOpen: (route) => _selectMenu(() => _leaveEstimate(() => _updateView(() {
+                        _popupIndex = null;
                         _selectedIndex = 7;
-                        _managementSubScreen = 'vendors';
-                      })),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        height: 36,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: _selectedIndex == 7 && _managementSubScreen == 'vendors'
-                              ? UiTokens.selected
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Row(
-                          children: [
-                            Icon(Icons.business_outlined, size: 16, color: UiTokens.subText),
-                            SizedBox(width: 10),
-                            Text('업체 관리', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                          ],
-                        ),
-                      ),
+                        _managementSubScreen = route;
+                        _isItemFolderExpanded = true;
+                      }))),
                     ),
-                  ),
-                  if (_isAdmin) Padding(
-                    padding: const EdgeInsets.only(left:16),
-                    child: HomeAdminMenuTile(icon:Icons.category_outlined,label:'항목관리',selected:_selectedIndex==7 && _managementSubScreen=='trades',onTap:()=>_selectMenu(()=>_updateView((){_selectedIndex=7;_managementSubScreen='trades';}))),
-                  ),
-                  if (_isAdmin) Padding(
-                    padding: const EdgeInsets.only(left:16),
-                    child: HomeAdminMenuTile(icon:Icons.inventory_2_outlined,label:'자재관리',selected:_selectedIndex==7 && _managementSubScreen=='materials',onTap:()=>_selectMenu(()=>_updateView((){_selectedIndex=7;_managementSubScreen='materials';}))),
                   ),
                   // 이용자 관리
                   Padding(
@@ -393,5 +372,58 @@ class HomeAdminMenuTile extends StatelessWidget {
       selected:selected,selectedTileColor:UiTokens.selected,
       onTap:onTap,
     ),
+  );
+}
+
+/// Groups master-data screens without changing their routes or permissions.
+/// Non-admin users keep their existing vendor access.
+class HomeItemManagementMenu extends StatelessWidget {
+  final bool isAdmin, expanded;
+  final String selectedRoute;
+  final VoidCallback onToggle;
+  final ValueChanged<String> onOpen;
+  const HomeItemManagementMenu({super.key,required this.isAdmin,required this.expanded,
+    required this.selectedRoute,required this.onToggle,required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment:CrossAxisAlignment.stretch,
+    children:[
+      Material(
+        color:selectedRoute=='trades'?UiTokens.selected:Colors.transparent,
+        borderRadius:BorderRadius.circular(8),
+        child:Row(children:[
+          Expanded(child:InkWell(
+            key:const ValueKey('item-management-parent'),
+            borderRadius:BorderRadius.circular(8),
+            onTap:isAdmin?()=>onOpen('trades'):onToggle,
+            child:const SizedBox(height:36,child:Padding(
+              padding:EdgeInsets.only(left:12),
+              child:Row(children:[
+                Icon(Icons.category_outlined,size:16,color:UiTokens.subText),
+                SizedBox(width:10),
+                Expanded(child:Text('항목관리',style:TextStyle(fontSize:13,fontWeight:FontWeight.w600))),
+              ]),
+            )),
+          )),
+          IconButton(
+            key:const ValueKey('item-management-toggle'),
+            tooltip:expanded?'항목관리 접기':'항목관리 펼치기',
+            onPressed:onToggle,padding:EdgeInsets.zero,
+            constraints:const BoxConstraints.tightFor(width:28,height:36),
+            icon:Icon(expanded?Icons.expand_less:Icons.expand_more,size:16,color:UiTokens.subText),
+          ),
+        ]),
+      ),
+      if(expanded) Padding(
+        padding:const EdgeInsets.only(left:12),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          HomeAdminMenuTile(icon:Icons.business_outlined,label:'업체관리',
+            selected:selectedRoute=='vendors',onTap:()=>onOpen('vendors')),
+          if(isAdmin)HomeAdminMenuTile(icon:Icons.inventory_2_outlined,label:'자재관리',
+            selected:selectedRoute=='materials',onTap:()=>onOpen('materials')),
+        ]),
+      ),
+    ],
   );
 }
