@@ -41,6 +41,8 @@ class ProjectSettlement {
   int? get vat=>money(data['contractVat']);
   int? get total=>money(data['contractTotal']);
   bool get validContract=>supply!=null&&vat!=null&&total!=null&&total!>0&&supply! + vat! == total;
+  bool get isTestProject=>data['isTestProject']==true;
+  int get excludedTestCount=>money(data['excludedTestCount'])??0;
   String get source=>(data['estimateSource']??'none').toString();
   List<SettlementPayment> get payments=>maps(data['payments']).map((p){
     // An entirely unused stage is zero; partially missing values remain invalid.

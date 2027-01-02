@@ -47,4 +47,13 @@ void main(){
     await tester.pumpAndSettle();expect(calls,2);
     expect(tester.takeException(),isNull);
   });
+  testWidgets('test projects never display operational settlement totals',(tester) async{
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(child:ProjectSettlementTab(
+      projectId:'test-p',loader:(_)async=>ProjectSettlement({'isTestProject':true}))))));
+    await tester.pumpAndSettle();
+    expect(find.text('테스트 프로젝트는 실제 정산 집계에서 제외됩니다.'),findsOneWidget);
+    expect(find.text('현재 마진'),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
+
 }

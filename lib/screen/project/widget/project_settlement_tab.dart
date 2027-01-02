@@ -16,7 +16,7 @@ class _ProjectSettlementTabState extends State<ProjectSettlementTab>{
   Future<ProjectSettlement> _load()=>widget.loader?.call(widget.projectId)??ProjectSettlementRepository().load(widget.projectId);
   @override void initState(){super.initState();_future=_load();}
   @override void didUpdateWidget(covariant ProjectSettlementTab old){super.didUpdateWidget(old);if(old.projectId!=widget.projectId)_future=_load();}
-  void _refresh()=>setState(()=>_future=_load());
+  void _refresh(){final next=_load();setState((){_future=next;});}
   String won(num? n)=>n==null?'—':'${_money.format(n)}원';
   String percent(num? n)=>n==null?'—':'${n.toStringAsFixed(2)}%';
   Widget panel(String label,List<Widget> children)=>Container(
@@ -53,8 +53,9 @@ class _ProjectSettlementTabState extends State<ProjectSettlementTab>{
     final w=(c.maxWidth-10*(cols-1))/cols;
     return Wrap(spacing:10,runSpacing:10,children:[for(final card in cards)SizedBox(width:w,child:card)]);
   });
-  Widget body(ProjectSettlement s)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    notice('현재 저장본 기준 잠정 정산입니다. 실제 입금액·지급액은 기존 확인 상태를 기준으로 집계합니다.'),
+  Widget body(ProjectSettlement s)=>s.isTestProject?panel('테스트 프로젝트',[notice('테스트 프로젝트는 실제 정산 집계에서 제외됩니다.')]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    notice('현재 프로젝트 DB 저장본 기준 · 테스트 지출 제외 · 잠정 정산'),
+    if(s.excludedTestCount>0)notice('테스트 지출 ${s.excludedTestCount}건은 정산에서 제외했습니다.'),
     if(!s.validContract)notice('계약금액 누락 또는 공급가·부가세·합계 불일치: 수익을 계산하지 않습니다.')
     else if(!s.validPlan)notice('결제 차수와 계약 합계가 일치하지 않습니다. 수금 및 미수금은 표시하지 않습니다.'),
     if(s.source!='snapshot')notice(s.source=='linked'?'확정 견적 스냅샷 없음 · 연결 견적 기준입니다.':'연결 견적 없음 · 공종별 고객가는 표시하지 않습니다.'),

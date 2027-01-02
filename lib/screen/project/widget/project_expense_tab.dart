@@ -31,7 +31,7 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
     }
   }
   Future<void> _save() async {
-    if (_saving || _loadingSaved || _savedError) return;
+    if (_saving || _loadingSaved || _savedError || _testProject) return;
     final rows = _rows.where((r)=>!r.isEmpty).toList();
     if(rows.isNotEmpty&&(_vendorLoading||_vendorError||_catalogRevision==null))return;
     if(rows.isEmpty && _pendingDates.isEmpty) return;
@@ -129,6 +129,7 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
   List<ExpenseVendorOption> _vendors = [];
   List<Map<String,dynamic>> _orders=[];
   int? _catalogRevision;
+  bool _testProject=false;
   bool _vendorLoading = true;
   bool _vendorError = false;
   @override
@@ -144,7 +145,7 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
       final data=await _repo.context(widget.projectId);
       final vendors=expenseVendorOptions(data['vendors']);
       final orders=(data['orders'] as List? ?? const []).whereType<Map>().map((v)=>Map<String,dynamic>.from(v)).toList();
-      if (mounted) setState(() { _vendors=vendors;_orders=orders;_catalogRevision=(data['catalogRevision'] as num?)?.toInt();_vendorLoading=false;_vendorError=false; });
+      if (mounted) setState(() { _vendors=vendors;_orders=orders;_testProject=data['isTestProject']==true;_catalogRevision=(data['catalogRevision'] as num?)?.toInt();_vendorLoading=false;_vendorError=false; });
     } catch (_) {
       if (mounted) setState(() { _vendorLoading=false;_vendorError=true; });
     }
@@ -221,9 +222,9 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
         Text('${_total}원', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _teal)),
         IconButton(tooltip:'회계 상태 새로고침',onPressed:_saving||_loadingSaved||_vendorLoading?null:_refreshAll,icon:const Icon(Icons.refresh,size:18)),
         const SizedBox(width:8),
-        OutlinedButton.icon(onPressed:_saving||_vendorLoading||_vendorError?null:_addFromOrder,icon:const Icon(Icons.link,size:16),label:const Text('발주 연결')),
+        OutlinedButton.icon(onPressed:_saving||_vendorLoading||_vendorError||_testProject?null:_addFromOrder,icon:const Icon(Icons.link,size:16),label:const Text('발주 연결')),
         const SizedBox(width:8),
-        FilledButton(onPressed: _saving || _loadingSaved || _savedError ? null : _save, child: Text(_saving ? '저장 중' : '저장')),
+        FilledButton(onPressed: _saving || _loadingSaved || _savedError || _testProject ? null : _save, child: Text(_saving ? '저장 중' : '저장')),
       ]),
       const SizedBox(height: 12),
       LayoutBuilder(builder: (context, constraints) {
@@ -254,7 +255,8 @@ class _ProjectExpenseTabContentState extends State<ProjectExpenseTabContent> {
                 onChanged: () => setState(() {}))),
             if (_vendorLoading) const Text('업체 불러오는 중…')
             else if (_vendorError) TextButton(onPressed: _loadVendors, child: const Text('업체 조회 실패 · 다시 시도'))
-            else if (_vendors.isEmpty) const Text('등록된 업체가 없습니다.'),
+            else if (_testProject) const Text('테스트 프로젝트는 실제 지출 및 결제 집계에서 제외됩니다.')
+            else if (_vendors.isEmpty) const Text('등록된 실제 승인 업체가 없습니다.'),
             if(_loadingSaved) const Text('저장된 지출 조회 중…')
             else if(_savedError) TextButton(onPressed:_loadSaved,child:const Text('지출 조회 실패 · 다시 시도')),
             const Padding(padding: EdgeInsets.all(8), child: Text('업체와 실제 작업 분류를 선택하거나 발주를 연결한 후 금액을 직접 입력하세요. 저장 전에는 반영되지 않습니다.',
