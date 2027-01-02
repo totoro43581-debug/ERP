@@ -40,8 +40,10 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
         if (mounted) setState(() => _message = '계약 견적서 및 공급가액을 확인하세요.');
         return;
       }
-      final estimate = await EstimateDatabase.read(id);
-      if (estimate['receptionId']?.toString() != widget.projectId) {
+      final snapshot=project['contractEstimateSnapshot'];
+      final hasSnapshot=snapshot is Map&&snapshot['estimateId']?.toString()==id&&snapshot['estimate'] is Map&&(snapshot['estimate'] as Map)['estimateLines'] is List;
+      final estimate=hasSnapshot?Map<String,dynamic>.from((snapshot as Map)['estimate'] as Map):await EstimateDatabase.read(id);
+      if (!hasSnapshot&&(estimate['receptionId']?.toString() != widget.projectId||estimate['isTestEstimate']==true||estimate['isTestEstimate']=='true')) {
         if (mounted) setState(() => _message = '계약 견적서의 현장 연결을 확인하세요.');
         return;
       }
@@ -50,6 +52,7 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
       final lines = <Map<String, dynamic>>[];
       for (final item in raw) {
         if (item is! Map) throw StateError('견적 품목 형식 오류');
+        if(item['isExcluded']==true||item['isExcluded']=='true')continue;
         final amount = num.tryParse('${item['amount']}');
         if (amount == null || !amount.isFinite) throw StateError('견적 금액 형식 오류');
         if (amount != 0) lines.add(Map<String, dynamic>.from(item));

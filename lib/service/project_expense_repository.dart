@@ -28,8 +28,12 @@ class ProjectExpenseRepository {
     final h = b.map((v) => v.toRadixString(16).padLeft(2, '0')).join();
     return '${h.substring(0,8)}-${h.substring(8,12)}-${h.substring(12,16)}-${h.substring(16,20)}-${h.substring(20)}';
   }
+  Future<Map<String,dynamic>> context(String projectId) async {
+    final result=await Supabase.instance.client.rpc('hoho_expense_context',params:{'project_key':projectId});
+    return Map<String,dynamic>.from(result as Map);
+  }
   Future<List<Map<String,dynamic>>> load([String? projectId]) async {
-    final result = await Supabase.instance.client.rpc('hoho_expense_read', params: {'project_key': projectId});
+    final result = await Supabase.instance.client.rpc(projectId==null?'hoho_expense_read':'hoho_expense_read_linked', params: {'project_key': projectId});
     return (result as List).map((e) => Map<String,dynamic>.from(e as Map)).toList();
   }
   Future<void> confirmDate(String projectId, String id, DateTime date) async {
@@ -37,8 +41,9 @@ class ProjectExpenseRepository {
       'project_key': projectId, 'expense_key': id, 'confirmed_date': date.toIso8601String().split('T').first,
     });
   }
-  Future<void> saveBatch(String projectId, List<Map<String,dynamic>> rows, Map<String,DateTime> dates) async {
-    await Supabase.instance.client.rpc('hoho_expense_save_batch', params: {
+  Future<void> saveBatch(String projectId, List<Map<String,dynamic>> rows, Map<String,DateTime> dates,{int? catalogRevision}) async {
+    await Supabase.instance.client.rpc('hoho_expense_save_linked_batch', params: {
+      'expected_catalog_revision':catalogRevision,
       'project_key':projectId,'entries':rows,
       'dates':[for(final e in dates.entries) {'id':e.key,'date':e.value.toIso8601String().split('T').first}],
     });

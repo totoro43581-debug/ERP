@@ -26,7 +26,9 @@ class ProjectMargin {
       gross[key] = (gross[key] ?? 0) + amount;
     }
     for (final expense in expenses) {
-      final key = category(expense['category']);
+      final code=(expense['trade_code']??'').toString().trim();
+      final stored=(expense['trade_name']??'').toString().trim();
+      final key=code.isEmpty?category(expense['category']):TradeCatalog.groups.containsKey(code)?TradeCatalog.label(code):stored.isNotEmpty?stored:'미연결 공종: $code';
       costs[key] = (costs[key] ?? 0) + num.parse(expense['supply'].toString());
     }
     return [

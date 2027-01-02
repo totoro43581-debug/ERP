@@ -1,12 +1,36 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/service/project_expense_repository.dart';
 
+typedef ExpenseVendorOption = ({String id,String name,String category});
+
+List<ExpenseVendorOption> expenseVendorOptions(dynamic raw){
+  final options=<ExpenseVendorOption>{};
+  if(raw is List)for(final v in raw.whereType<Map>()){
+    final id=(v['id']??'').toString(),name=(v['name']??'').toString();
+    if(id.isEmpty||name.isEmpty||v['categories'] is! List)continue;
+    for(final cat in (v['categories'] as List).whereType<String>()){
+      if(cat.trim().isNotEmpty)options.add((id:id,name:name,category:cat));
+    }
+  }
+  return options.toList();
+}
+
 class ExpenseDraft {
   final id = ProjectExpenseRepository.newId();
   String category = '', vendor = '', supply = '', included = '', memo = '';
-  String vendorId = '';
+  String vendorId = '', orderId = '', orderLabel = '';
+  void selectVendor(ExpenseVendorOption v){
+    vendorId=v.id; vendor=v.name; category=v.category; orderId=''; orderLabel='';
+  }
+  void linkOrder(Map<String,dynamic> order){
+    vendorId=order['vendorId'].toString(); vendor=order['vendorName'].toString();
+    category=order['vendorCategory'].toString(); orderId=order['id'].toString();
+    orderLabel=[order['room'],order['part'],order['itemName']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' · ');
+  }
+  void unlinkOrder(){orderId='';orderLabel='';}
   DateTime? date;
   String dateInput = '';
   final int year = DateTime.now().year;
@@ -27,13 +51,13 @@ class ExpenseDraft {
     return NumberFormat('#,##0').format(ProjectExpenseRepository.includedAmount(amount));
   }
   bool get isEmpty => category.isEmpty && vendor.isEmpty && supply.isEmpty &&
-      included.isEmpty && memo.isEmpty && dateInput.isEmpty && date == null;
+      included.isEmpty && memo.isEmpty && dateInput.isEmpty && date == null && orderId.isEmpty;
 }
 
 class ExpenseInputRow extends StatefulWidget {
   final ExpenseDraft draft;
   final List<double> widths;
-  final List<({String id, String name, String category})> vendors;
+  final List<ExpenseVendorOption> vendors;
   final VoidCallback onAdd, onRemove, onChanged;
   final bool canRemove;
   const ExpenseInputRow({super.key, required this.draft, required this.widths,
@@ -47,7 +71,7 @@ class ExpenseInputRow extends StatefulWidget {
 class _ExpenseInputRowState extends State<ExpenseInputRow> {
   ExpenseDraft get draft => widget.draft;
   List<double> get widths => widget.widths;
-  List<({String id, String name, String category})> get vendors => widget.vendors;
+  List<ExpenseVendorOption> get vendors => widget.vendors;
   VoidCallback get onChanged => widget.onChanged;
   VoidCallback get onAdd => widget.onAdd;
   VoidCallback get onRemove => widget.onRemove;
@@ -74,13 +98,18 @@ class _ExpenseInputRowState extends State<ExpenseInputRow> {
         _action(Icons.add, const Color(0xFF285B51), onAdd, '행 추가'),
         _action(Icons.remove, const Color(0xFFB84040), canRemove ? onRemove : null, '행 삭제'),
       ]),
-      Text(draft.category.isEmpty ? '—' : draft.category, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-      LayoutBuilder(builder: (context, constraints) => DropdownMenu<String>(
-        key: ValueKey(draft.vendorId),
+      Row(children:[
+        Expanded(child:Tooltip(message:draft.orderId.isEmpty?draft.category:'발주: ${draft.orderLabel}',
+          child:Text(draft.orderId.isEmpty?(draft.category.isEmpty?'—':draft.category):'↳ ${draft.category}',overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13)))),
+        if(draft.orderId.isNotEmpty)InkWell(onTap:(){draft.unlinkOrder();onChanged();},child:const Tooltip(message:'발주 연결 해제',child:Icon(Icons.link_off,size:16))),
+      ]),
+      if(draft.orderId.isNotEmpty)Tooltip(message:draft.orderLabel,child:Text(draft.vendor,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13)))
+      else LayoutBuilder(builder: (context, constraints) => DropdownMenu<String>(
+        key: ValueKey(jsonEncode([draft.vendorId,draft.category])),
         width: constraints.maxWidth,
         menuHeight: 280,
         enabled: vendors.isNotEmpty,
-        initialSelection: vendors.any((v) => v.id == draft.vendorId) ? draft.vendorId : null,
+        initialSelection: vendors.any((v) => v.id == draft.vendorId&&v.category==draft.category) ? jsonEncode([draft.vendorId,draft.category]) : null,
         hintText: '업체 선택',
         enableFilter: true,
         requestFocusOnTap: true,
@@ -93,17 +122,17 @@ class _ExpenseInputRowState extends State<ExpenseInputRow> {
         filterCallback: (entries, query) {
           final q = query.trim().toLowerCase();
           return entries.where((entry) {
-            final v = vendors.firstWhere((v) => v.id == entry.value);
+            final v = vendors.firstWhere((v) => jsonEncode([v.id,v.category]) == entry.value);
             return '${v.name} ${v.category}'.toLowerCase().contains(q);
           }).toList();
         },
         dropdownMenuEntries: [for (final v in vendors)
-          DropdownMenuEntry(value: v.id, label: v.name,
+          DropdownMenuEntry(value: jsonEncode([v.id,v.category]), label: '${v.name} · ${v.category}',
             labelWidget: Text('${v.name} · ${v.category}', style: const TextStyle(fontSize: 13)))],
         onSelected: (id) {
           if (id == null) return;
-          final v = vendors.firstWhere((v) => v.id == id);
-          draft.vendorId = v.id; draft.vendor = v.name; draft.category = v.category;
+          final v = vendors.firstWhere((v) => jsonEncode([v.id,v.category]) == id);
+          draft.selectVendor(v);
           onChanged();
         },
       )),
