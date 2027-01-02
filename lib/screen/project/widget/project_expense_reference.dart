@@ -90,8 +90,9 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
     final gross=_lines.fold<num>(0,(sum,l)=>sum+num.parse('${l['amount']}'));
     final reconciled=ProjectSettlement.reconciledAmounts(gross,_contractTotal,customer);
     final estimateSupply=gross*10/11;
-    final estimateRate=canCompare&&estimateSupply>0?'${((execution!-estimateSupply)/estimateSupply*100).toStringAsFixed(2)}%':'—';
-    final differenceRate=customer!=null&&customer>0&&execution!=null?'${((execution-customer)/customer*100).toStringAsFixed(2)}%':'—';
+    String displayRate(num? value)=>value==null?'—':'${value.toStringAsFixed(2)}%';
+    final estimateRate=displayRate(canCompare?ProjectMargin.executionRate(estimateSupply,execution):null);
+    final differenceRate=displayRate(ProjectMargin.executionRate(customer,execution));
     final values = [('계약 공급가 (VAT 별도)', _won(customer)), ('실행가 (VAT 별도)', _won(execution)),
       ('현재 마진 (VAT 별도)', _won(margin)), ('마진율', rate)];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -120,7 +121,7 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
             if(customer!=null&&difference.abs()>0.000001)
               _groupRow('계약 - 견적 차이',_money.format(difference),'—','—'),
             if(customer!=null)_groupRow('계약 기준 합계',_money.format(customer),_money.format(execution),differenceRate,header:true),
-            const Padding(padding:EdgeInsets.symmetric(vertical:6),child:Text('차이율 = (실행가 - 고객가) / 고객가 × 100 · 양수 원가 초과 · 미등록 비용 제외 · 실제 이익률과 구분',style:TextStyle(fontSize:12,color:Color(0xFF66736F)))),
+            const Padding(padding:EdgeInsets.symmetric(vertical:6),child:Text('차이율 = (실행가 - 고객가) / 고객가 × 100 · 실행가 0원이고 고객가가 있으면 0% 표시(지출 미등록) · 양수 원가 초과 · 실제 이익률과 구분',style:TextStyle(fontSize:12,color:Color(0xFF66736F)))),
           ] else const Text('계약 견적 및 지출 조회 후 표시됩니다.',style:TextStyle(fontSize:13)),
           const Divider(),
           const Text('고객 견적내역', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),

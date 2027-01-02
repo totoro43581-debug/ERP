@@ -46,4 +46,14 @@ void main(){
     expect(const ProjectMarginRow('목공',0,150).executionDifferenceRate,isNull);
   });
 
+  test('unregistered execution displays zero percent consistently',(){
+    expect(const ProjectMarginRow('도배',100,0).executionDifferenceRate,0);
+    expect(ProjectMargin.executionRate(100,70),-30);
+    expect(ProjectMargin.executionRate(100,150),50);
+    expect(ProjectMargin.executionRate(0,150),isNull);
+    expect(ProjectMargin.executionRate(0,0),isNull);
+    expect(ProjectMargin.executionRate(null,0),isNull);
+    expect(ProjectMargin.executionRate(100,null),isNull);
+  });
+
 }

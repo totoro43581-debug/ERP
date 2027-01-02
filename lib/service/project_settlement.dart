@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'trade_catalog.dart';
+import 'project_margin.dart';
 
 class ProjectSettlementRepository {
   Future<ProjectSettlement> load(String projectId) async {
@@ -25,7 +26,7 @@ class SettlementTrade {
   num? get rate=>customer>0?margin/customer*100:null;
   // Operational cost variance, not accounting profit.
   num get executionDifference=>execution-customer;
-  num? get executionDifferenceRate=>customer>0?executionDifference/customer*100:null;
+  num? get executionDifferenceRate=>ProjectMargin.executionRate(customer,execution);
 }
 
 /// Read-only provisional figures. Never substitutes a missing contract amount.
@@ -115,8 +116,8 @@ class ProjectSettlement {
   num? get estimateMargin=>canCalculateTradeMargin?estimateSupply!-execution:null;
   num? get estimateRate=>estimateMargin!=null&&estimateSupply!>0?estimateMargin!/estimateSupply!*100:null;
   num? get estimateExecutionDifference=>estimateMargin==null?null:-estimateMargin!;
-  num? get estimateExecutionDifferenceRate=>estimateRate==null?null:-estimateRate!;
+  num? get estimateExecutionDifferenceRate=>canCalculateTradeMargin?ProjectMargin.executionRate(estimateSupply,execution):null;
   num? get contractExecutionDifference=>margin==null?null:-margin!;
-  num? get contractExecutionDifferenceRate=>rate==null?null:-rate!;
+  num? get contractExecutionDifferenceRate=>validContract?ProjectMargin.executionRate(supply,execution):null;
   num? get contractDifference=>validContract&&hasLineAmounts?supply!-trades.fold<num>(0,(s,t)=>s+t.customer):null;
 }

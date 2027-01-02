@@ -71,6 +71,7 @@ class _ProjectSettlementTabState extends State<ProjectSettlementTab>{
       if(!s.canCalculateTradeMargin)notice('연결 견적 품목 및 공종별 지출 합계를 확인해 주세요.')
       else ...[
         notice('실행 차이 = 실행가 - 고객가 · 차이율 = 실행 차이 / 고객가 × 100'),
+        notice('실행가 0원이고 고객가가 있는 경우 차이율은 0%로 표시합니다(지출 미등록).'),
         notice('양수는 견적 대비 원가 초과, 음수는 원가 미달입니다. 미등록 비용은 포함되지 않으며 실제 이익률과 반대 방향입니다.'),
         if(!s.estimateMatchesContract) ...[
           notice('견적과 계약금액 차이 · 공종별 실행 차이는 견적 기준이며 실제 계약 이익은 상단에 별도 표시합니다.'),

@@ -101,4 +101,29 @@ void main(){
     expect(s.rate,50);
   });
 
+  test('unregistered execution shows zero variance rate without changing amounts or profit',(){
+    const unregistered=SettlementTrade('도배',100,0);
+    expect(unregistered.executionDifferenceRate,0);
+    expect(unregistered.executionDifference,-100);
+    expect(unregistered.rate,100);
+    final d=fixture();
+    d['costGroups']=[];
+    d['expenses']={'count':0,'supply':0,'total':0,'paidTotal':0,'unpaidTotal':0,'undatedTotal':0};
+    final s=ProjectSettlement(d);
+    expect(s.canCalculateTradeMargin,isTrue);
+    expect(s.trades.every((r)=>r.executionDifferenceRate==0),isTrue);
+    expect(s.estimateExecutionDifferenceRate,0);
+    expect(s.contractExecutionDifferenceRate,0);
+    expect(s.rate,100);
+  });
+  testWidgets('zero execution does not show minus 100 percent in comparison table',(tester)async{
+    final d=fixture();
+    d['costGroups']=[{'category':'철거','trade_code':'02','supply':500000}];
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(child:ProjectSettlementTab(projectId:'p',loader:(_)async=>ProjectSettlement(d))))));
+    await tester.pumpAndSettle();
+    expect(find.text('0.00%'),findsOneWidget);
+    expect(find.text('-100.00%'),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
+
 }
