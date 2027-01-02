@@ -71,7 +71,7 @@ class ProjectSettlement {
   num? get rate=>margin!=null&&supply!>0?margin!/supply!*100:null;
   int? get cashBalance=>received==null?null:received!-paid;
   bool get costTotalsValid=>paid+unpaid+undated==expenseTotal;
-  bool get hasLineAmounts=>source!='none'&&maps(data['estimateLines']).every((l){
+  bool get hasLineAmounts=>source!='none'&&maps(data['estimateLines']).isNotEmpty&&maps(data['estimateLines']).every((l){
     final n=num.tryParse('${l['amount']}');return n!=null&&n.isFinite;
   });
   List<SettlementTrade> get trades {
@@ -105,6 +105,11 @@ class ProjectSettlement {
   }
   num? get estimateGross=>hasLineAmounts?maps(data['estimateLines']).fold<num>(0,(sum,l)=>sum+num.parse('${l['amount']}')):null;
   static bool reconciledAmounts(num? estimateGross,int? contractTotal,int? contractSupply)=>estimateGross!=null&&contractTotal!=null&&contractSupply!=null&&(estimateGross-contractTotal).abs()<0.000001&&(estimateGross*10/11-contractSupply).abs()<=1;
-  bool get canCalculateTradeMargin=>validContract&&reconciledAmounts(estimateGross,total,supply);
+  // Contract reconciliation is a warning, not a condition for estimate-based margins.
+  bool get estimateMatchesContract=>validContract&&reconciledAmounts(estimateGross,total,supply);
+  bool get canCalculateTradeMargin=>hasLineAmounts&&data['tradeCatalog'] is Map&&data['costGroups'] is List&&trades.fold<num>(0,(sum,t)=>sum+t.execution)==execution;
+  num? get estimateSupply=>estimateGross==null?null:estimateGross!*10/11;
+  num? get estimateMargin=>canCalculateTradeMargin?estimateSupply!-execution:null;
+  num? get estimateRate=>estimateMargin!=null&&estimateSupply!>0?estimateMargin!/estimateSupply!*100:null;
   num? get contractDifference=>validContract&&hasLineAmounts?supply!-trades.fold<num>(0,(s,t)=>s+t.customer):null;
 }

@@ -68,17 +68,18 @@ class _ProjectSettlementTabState extends State<ProjectSettlementTab>{
       for(final p in s.payments)gridRow([ProjectOverviewRepository.paymentLabels[p.stage]??p.stage,won(p.total),p.total==0?'—':p.checked?'확인':'미확인',p.date.isEmpty?'—':p.date]),
     ]),const SizedBox(height:12),
     panel('공종별 견적 · 실행 비교 · VAT 별도',[
-      if(!s.validContract||!s.hasLineAmounts)notice('계약금액과 연결 견적 품목을 확인해 주세요.')
+      if(!s.canCalculateTradeMargin)notice('연결 견적 품목 및 공종별 지출 합계를 확인해 주세요.')
       else ...[
-        if(!s.canCalculateTradeMargin) ...[
-          notice('견적과 계약금액 불일치 · 공종별 마진 미산정'),
+        notice('공종별 마진 = 견적 공급가 - 등록 실행가 · 아직 등록되지 않은 비용은 포함되지 않습니다.'),
+        if(!s.estimateMatchesContract) ...[
+          notice('견적과 계약금액 차이 · 공종별 마진은 견적 기준, 전체 계약 마진은 별도 표시합니다.'),
           notice('연결 견적 합계 (VAT 포함): ${won(s.estimateGross)} / 계약금액: ${won(s.total)}'),
-          notice('실제 계약 품목과 금액을 확인하기 전까지 견적가와 실행가만 비교합니다.'),
         ],
         gridRow(['공종','견적 공급가','실행가','마진','마진율'],header:true),
-        for(final t in s.trades)gridRow([t.label,won(t.customer),won(t.execution),s.canCalculateTradeMargin?won(t.margin):'미산정',s.canCalculateTradeMargin?percent(t.rate):'—']),
-        if((s.contractDifference??0).abs()>0.000001)gridRow(['계약가 차이',won(s.contractDifference),'—','—','—']),
-        gridRow(['계약 기준 합계',won(s.supply),won(s.execution),won(s.margin),percent(s.rate)],header:true),
+        for(final t in s.trades)gridRow([t.label,won(t.customer),won(t.execution),won(t.margin),percent(t.rate)]),
+        gridRow(['견적 기준 합계',won(s.estimateSupply),won(s.execution),won(s.estimateMargin),percent(s.estimateRate)],header:true),
+        if((s.contractDifference??0).abs()>0.000001)gridRow(['계약 - 견적 차이',won(s.contractDifference),'—','—','—']),
+        if(s.validContract)gridRow(['계약 기준 합계',won(s.supply),won(s.execution),won(s.margin),percent(s.rate)],header:true),
         notice('견적 품목 VAT 포함 금액의 10/11을 공급가로 환산한 참고값입니다. 계약가 차이는 임의 배분하지 않습니다.'),
       ],
     ]),

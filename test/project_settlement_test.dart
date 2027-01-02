@@ -56,15 +56,32 @@ void main(){
     expect(tester.takeException(),isNull);
   });
 
-  test('mismatched contract and estimate cannot calculate trade margins',(){
+  test('estimate trade margins remain available when contract differs',(){
     final d=fixture();
     d['contractSupply']=1095410;d['contractVat']=109540;d['contractTotal']=1204950;
     d['estimateLines']=[{'code':'01-011','group':'철거','amount':257100},{'code':'09-012','group':'거실욕실','amount':8944550}];
     final s=ProjectSettlement(d);
     expect(s.estimateGross,9201650);
-    expect(s.canCalculateTradeMargin,isFalse);
-    expect(ProjectSettlement(fixture()).canCalculateTradeMargin,isTrue);
+    expect(s.estimateMatchesContract,isFalse);
+    expect(s.canCalculateTradeMargin,isTrue);
+    expect(s.trades.singleWhere((t)=>t.label=='철거').margin,closeTo(33727.272727,0.001));
+    expect(s.estimateMargin,closeTo(7865136.363636,0.001));
+    expect(ProjectSettlement(fixture()).estimateMatchesContract,isTrue);
     expect(s.margin,595410);
+    expect(ProjectSettlement(d..remove('contractSupply')).canCalculateTradeMargin,isTrue);
+    expect(ProjectSettlement(d..['costGroups']=[]).canCalculateTradeMargin,isFalse);
+  });
+
+  testWidgets('mismatched totals still show estimate and contract margins separately',(tester)async{
+    final d=fixture();
+    d['contractSupply']=100;d['contractVat']=10;d['contractTotal']=110;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(child:ProjectSettlementTab(projectId:'p',loader:(_)async=>ProjectSettlement(d))))));
+    await tester.pumpAndSettle();
+    expect(find.text('견적 기준 합계'),findsOneWidget);
+    expect(find.text('계약 기준 합계'),findsOneWidget);
+    expect(find.text('견적과 계약금액 차이 · 공종별 마진은 견적 기준, 전체 계약 마진은 별도 표시합니다.'),findsOneWidget);
+    expect(find.text('미산정'),findsNothing);
+    expect(tester.takeException(),isNull);
   });
 
 }
