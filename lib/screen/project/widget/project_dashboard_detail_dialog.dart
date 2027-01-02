@@ -59,7 +59,7 @@ class _ProjectDashboardDetailDialogState extends State<ProjectDashboardDetailDia
         item('계약금액 (VAT 포함)',won(f.validContract?f.total:null)),
         item('입금 확인액',won(f.received)),item('미수금',won(f.receivable)),
         item('연결 견적 합계',won(f.estimateGross)),
-        if(!f.estimateMatchesContract)const Text('견적과 계약금액 차이 · 공종별 마진은 견적 기준으로 표시'),
+        if(!f.estimateMatchesContract)const Text('견적과 계약금액 차이 · 공종별 실행 차이는 견적 기준으로 표시'),
         const Divider(),
         for(final p in f.payments)item(ProjectOverviewRepository.paymentLabels[p.stage]??p.stage,join([p.date,p.checked?'입금 확인':'미확인']),trailing:Text(won(p.total))),
       ]);

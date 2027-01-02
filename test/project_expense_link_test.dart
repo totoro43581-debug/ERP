@@ -38,4 +38,12 @@ void main(){
     expect(rows.singleWhere((r)=>r.category=='철거').execution,70);
     expect(rows.fold<num>(0,(sum,r)=>sum+r.execution),170);
   });
+  test('expense comparison uses execution minus customer',(){
+    const row=ProjectMarginRow('철거',100,150);
+    expect(row.executionDifference,50);
+    expect(row.executionDifferenceRate,50);
+    expect(row.margin,-50);
+    expect(const ProjectMarginRow('목공',0,150).executionDifferenceRate,isNull);
+  });
+
 }

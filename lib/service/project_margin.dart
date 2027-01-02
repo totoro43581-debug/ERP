@@ -7,6 +7,8 @@ class ProjectMarginRow {
   const ProjectMarginRow(this.category, this.customer, this.execution);
   num get margin => customer - execution;
   num? get rate => customer > 0 ? margin / customer * 100 : null;
+  num get executionDifference => execution - customer;
+  num? get executionDifferenceRate => customer > 0 ? executionDifference / customer * 100 : null;
 }
 
 class ProjectMargin {

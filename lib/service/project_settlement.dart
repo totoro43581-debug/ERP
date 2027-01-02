@@ -23,6 +23,9 @@ class SettlementTrade {
   const SettlementTrade(this.label,this.customer,this.execution);
   num get margin=>customer-execution;
   num? get rate=>customer>0?margin/customer*100:null;
+  // Operational cost variance, not accounting profit.
+  num get executionDifference=>execution-customer;
+  num? get executionDifferenceRate=>customer>0?executionDifference/customer*100:null;
 }
 
 /// Read-only provisional figures. Never substitutes a missing contract amount.
@@ -111,5 +114,9 @@ class ProjectSettlement {
   num? get estimateSupply=>estimateGross==null?null:estimateGross!*10/11;
   num? get estimateMargin=>canCalculateTradeMargin?estimateSupply!-execution:null;
   num? get estimateRate=>estimateMargin!=null&&estimateSupply!>0?estimateMargin!/estimateSupply!*100:null;
+  num? get estimateExecutionDifference=>estimateMargin==null?null:-estimateMargin!;
+  num? get estimateExecutionDifferenceRate=>estimateRate==null?null:-estimateRate!;
+  num? get contractExecutionDifference=>margin==null?null:-margin!;
+  num? get contractExecutionDifferenceRate=>rate==null?null:-rate!;
   num? get contractDifference=>validContract&&hasLineAmounts?supply!-trades.fold<num>(0,(s,t)=>s+t.customer):null;
 }

@@ -70,16 +70,17 @@ class _ProjectSettlementTabState extends State<ProjectSettlementTab>{
     panel('공종별 견적 · 실행 비교 · VAT 별도',[
       if(!s.canCalculateTradeMargin)notice('연결 견적 품목 및 공종별 지출 합계를 확인해 주세요.')
       else ...[
-        notice('공종별 마진 = 견적 공급가 - 등록 실행가 · 아직 등록되지 않은 비용은 포함되지 않습니다.'),
+        notice('실행 차이 = 실행가 - 고객가 · 차이율 = 실행 차이 / 고객가 × 100'),
+        notice('양수는 견적 대비 원가 초과, 음수는 원가 미달입니다. 미등록 비용은 포함되지 않으며 실제 이익률과 반대 방향입니다.'),
         if(!s.estimateMatchesContract) ...[
-          notice('견적과 계약금액 차이 · 공종별 마진은 견적 기준, 전체 계약 마진은 별도 표시합니다.'),
+          notice('견적과 계약금액 차이 · 공종별 실행 차이는 견적 기준이며 실제 계약 이익은 상단에 별도 표시합니다.'),
           notice('연결 견적 합계 (VAT 포함): ${won(s.estimateGross)} / 계약금액: ${won(s.total)}'),
         ],
-        gridRow(['공종','견적 공급가','실행가','마진','마진율'],header:true),
-        for(final t in s.trades)gridRow([t.label,won(t.customer),won(t.execution),won(t.margin),percent(t.rate)]),
-        gridRow(['견적 기준 합계',won(s.estimateSupply),won(s.execution),won(s.estimateMargin),percent(s.estimateRate)],header:true),
+        gridRow(['공종','견적 공급가','실행가','실행 차이','차이율'],header:true),
+        for(final t in s.trades)gridRow([t.label,won(t.customer),won(t.execution),won(t.executionDifference),percent(t.executionDifferenceRate)]),
+        gridRow(['견적 기준 합계',won(s.estimateSupply),won(s.execution),won(s.estimateExecutionDifference),percent(s.estimateExecutionDifferenceRate)],header:true),
         if((s.contractDifference??0).abs()>0.000001)gridRow(['계약 - 견적 차이',won(s.contractDifference),'—','—','—']),
-        if(s.validContract)gridRow(['계약 기준 합계',won(s.supply),won(s.execution),won(s.margin),percent(s.rate)],header:true),
+        if(s.validContract)gridRow(['계약 기준 합계',won(s.supply),won(s.execution),won(s.contractExecutionDifference),percent(s.contractExecutionDifferenceRate)],header:true),
         notice('견적 품목 VAT 포함 금액의 10/11을 공급가로 환산한 참고값입니다. 계약가 차이는 임의 배분하지 않습니다.'),
       ],
     ]),

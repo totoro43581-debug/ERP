@@ -79,9 +79,26 @@ void main(){
     await tester.pumpAndSettle();
     expect(find.text('견적 기준 합계'),findsOneWidget);
     expect(find.text('계약 기준 합계'),findsOneWidget);
-    expect(find.text('견적과 계약금액 차이 · 공종별 마진은 견적 기준, 전체 계약 마진은 별도 표시합니다.'),findsOneWidget);
+    expect(find.text('견적과 계약금액 차이 · 공종별 실행 차이는 견적 기준이며 실제 계약 이익은 상단에 별도 표시합니다.'),findsOneWidget);
     expect(find.text('미산정'),findsNothing);
     expect(tester.takeException(),isNull);
+  });
+
+  test('execution variance uses requested sign without changing profit',(){
+    const over=SettlementTrade('철거',257100*10/11,500000);
+    expect(over.executionDifference,closeTo(266272.727273,0.001));
+    expect(over.executionDifferenceRate,closeTo(113.924543,0.001));
+    expect(over.margin,closeTo(-266272.727273,0.001));
+    const under=SettlementTrade('도배',100,70);
+    expect(under.executionDifferenceRate,-30);
+    const unpriced=SettlementTrade('목공',0,100);
+    expect(unpriced.executionDifference,100);
+    expect(unpriced.executionDifferenceRate,isNull);
+    final s=ProjectSettlement(fixture());
+    expect(s.contractExecutionDifference,-500000);
+    expect(s.contractExecutionDifferenceRate,-50);
+    expect(s.margin,500000);
+    expect(s.rate,50);
   });
 
 }

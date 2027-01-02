@@ -90,7 +90,8 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
     final gross=_lines.fold<num>(0,(sum,l)=>sum+num.parse('${l['amount']}'));
     final reconciled=ProjectSettlement.reconciledAmounts(gross,_contractTotal,customer);
     final estimateSupply=gross*10/11;
-    final estimateRate=canCompare&&estimateSupply>0?'${((estimateSupply-execution!)/estimateSupply*100).toStringAsFixed(2)}%':'—';
+    final estimateRate=canCompare&&estimateSupply>0?'${((execution!-estimateSupply)/estimateSupply*100).toStringAsFixed(2)}%':'—';
+    final differenceRate=customer!=null&&customer>0&&execution!=null?'${((execution-customer)/customer*100).toStringAsFixed(2)}%':'—';
     final values = [('계약 공급가 (VAT 별도)', _won(customer)), ('실행가 (VAT 별도)', _won(execution)),
       ('현재 마진 (VAT 별도)', _won(margin)), ('마진율', rate)];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -111,15 +112,15 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
           const SizedBox(height:8),
           const Text('VAT 별도 · 저장된 지출 기준',style:TextStyle(fontSize:12,color:Color(0xFF66736F))),
           if (canCompare) ...[
-            if(!reconciled) Text('견적과 계약금액 차이 · 공종별 마진율은 견적 기준\n연결 견적 ${_won(gross)} / 계약 ${_won(_contractTotal)} (VAT 포함)',style:const TextStyle(fontSize:12,color:Color(0xffB84040))),
-            _groupRow('통합공종','견적 공급가','실행가','마진율',header:true),
+            if(!reconciled) Text('견적과 계약금액 차이 · 공종별 차이율은 견적 기준\n연결 견적 ${_won(gross)} / 계약 ${_won(_contractTotal)} (VAT 포함)',style:const TextStyle(fontSize:12,color:Color(0xffB84040))),
+            _groupRow('통합공종','견적 공급가','실행가','차이율',header:true),
             for(final row in groups)
-              _groupRow(row.category,_money.format(row.customer),_money.format(row.execution),row.rate == null ? '—' : '${row.rate!.toStringAsFixed(2)}%',negative:row.margin<0),
+              _groupRow(row.category,_money.format(row.customer),_money.format(row.execution),row.executionDifferenceRate == null ? '—' : '${row.executionDifferenceRate!.toStringAsFixed(2)}%',negative:row.executionDifference>0),
             _groupRow('견적 기준 합계',_money.format(estimateSupply),_money.format(execution),estimateRate,header:true),
             if(customer!=null&&difference.abs()>0.000001)
               _groupRow('계약 - 견적 차이',_money.format(difference),'—','—'),
-            if(customer!=null)_groupRow('계약 기준 합계',_money.format(customer),_money.format(execution),rate,header:true),
-            const Padding(padding:EdgeInsets.symmetric(vertical:6),child:Text('통합공종 기준 · 미등록 비용 제외 · 견적 기준 마진율은 잠정값',style:TextStyle(fontSize:12,color:Color(0xFF66736F)))),
+            if(customer!=null)_groupRow('계약 기준 합계',_money.format(customer),_money.format(execution),differenceRate,header:true),
+            const Padding(padding:EdgeInsets.symmetric(vertical:6),child:Text('차이율 = (실행가 - 고객가) / 고객가 × 100 · 양수 원가 초과 · 미등록 비용 제외 · 실제 이익률과 구분',style:TextStyle(fontSize:12,color:Color(0xFF66736F)))),
           ] else const Text('계약 견적 및 지출 조회 후 표시됩니다.',style:TextStyle(fontSize:13)),
           const Divider(),
           const Text('고객 견적내역', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
