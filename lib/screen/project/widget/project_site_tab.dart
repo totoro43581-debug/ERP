@@ -37,7 +37,30 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
     final data=loadRecords();
     setState((){estimate=next;records=data;urls.clear();});
   }
-  String tradeLabel(String name)=>name=='주방가구(현장 미팅 이후 변동될 수 있습니다)'?'주방가구':name;
+  // Display labels are derived from the current directory; stored keys never change.
+  Map<String,String> _tradeLabels={};
+  String tradeLabel(String name)=>_tradeLabels[name]??(name.startsWith('trade:')
+    ?'공종 ${name.substring(6)}'
+    :name=='주방가구(현장 미팅 이후 변동될 수 있습니다)'?'주방가구':name);
+
+  Future<void> showEstimateItems(String key,List<Map<String,dynamic>> items) async{
+    await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text('${tradeLabel(key)} · 계약 품목',style:const TextStyle(fontSize:16)),
+      content:SizedBox(width:520,height:340,child:ListView.separated(
+        itemCount:items.length,separatorBuilder:(_,i)=>const Divider(height:1),
+        itemBuilder:(context,i){
+          final item=items[i];
+          final spaces={for(final k in ['room','space']) if((item[k]??'').toString().trim().isNotEmpty) item[k].toString()};
+          return Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text((item['name']??'품목명 미등록').toString(),style:const TextStyle(fontWeight:FontWeight.w600)),
+              Text([item['code'],item['group'],...spaces].where((v)=>v!=null&&v.toString().isNotEmpty).join(' · '),
+                style:const TextStyle(fontSize:12,color:muted)),
+            ]));
+        })),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기'))],
+    ));
+  }
   String dateOf(Map<String,dynamic> row){
     final date=DateTime.tryParse(row['created_at'].toString())?.toLocal();
     return date==null?'':date.toString().substring(0,16);
@@ -168,7 +191,7 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
       ]);
     });
   }
-  Widget tradeCard(String name,double width,Map<String,List<Map<String,dynamic>>> memos,Map<String,List<Map<String,dynamic>>> photos){
+  Widget tradeCard(String name,double width,Map<String,List<Map<String,dynamic>>> memos,Map<String,List<Map<String,dynamic>>> photos,{List<Map<String,dynamic>> items=const [],bool legacy=false,bool unclassified=false}){
     final notes=memos[name]??[];
     final images=photos[name]??[];
     return SizedBox(width:width,key:ValueKey('site-trade:$name'),
@@ -187,6 +210,11 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
             ]),
           ),
           Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            if(legacy)const Padding(padding:EdgeInsets.only(bottom:4),child:Text('기존 공정 기록',style:TextStyle(fontSize:12,color:muted))),
+            if(unclassified)const Padding(padding:EdgeInsets.only(bottom:4),child:Text('항목관리 공종 미분류',style:TextStyle(fontSize:12,color:muted))),
+            if(items.isNotEmpty)Align(alignment:Alignment.centerLeft,child:TextButton.icon(
+              style:_compact,onPressed:()=>showEstimateItems(name,items),icon:const Icon(Icons.list_alt_outlined,size:15),
+              label:Text('계약 품목 ${items.length}건'))),
             Row(children:[
               const Expanded(child:Text('현장 사진',style:TextStyle(fontSize:13,fontWeight:FontWeight.w600))),
               if(images.isNotEmpty)TextButton(style:_compact,onPressed:()=>showPhotos(name),child:const Text('전체 보기')),
@@ -219,7 +247,18 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
     color:Colors.white,shape:RoundedRectangleBorder(side:const BorderSide(color:line),borderRadius:BorderRadius.circular(6)),
     child:Padding(padding:const EdgeInsets.all(8),child:FutureBuilder<Map<String,dynamic>>(future:estimate,builder:(context,est)=>
       FutureBuilder<Map<String,Map<String,List<Map<String,dynamic>>>>>(future:records,builder:(context,snapshot){
-        final groups=(est.data?['trades'] as List? ?? const []).map((v)=>(v as Map)['trade'].toString()).toList();
+        final tradeRows=(est.data?['trades'] as List? ?? const []).whereType<Map>().toList();
+        final groups=tradeRows.map((v)=>v['trade'].toString()).toList();
+        final directory=(est.data?['trade_catalog'] as List? ?? const []).whereType<Map>().toList();
+        final hasDirectory=est.data?['trade_catalog'] is List;
+        if(hasDirectory)_tradeLabels={
+          for(final g in directory)'trade:${g['code']}':g['name'].toString(),
+        };
+        final itemsByTrade=<String,List<Map<String,dynamic>>>{
+          for(final g in tradeRows)g['trade'].toString():
+            (g['estimate_items'] as List? ?? const []).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList(),
+        };
+        final unmapped={for(final g in tradeRows)if(hasDirectory&&g['trade_code']==null)g['trade'].toString()};
         final memos=snapshot.data?['memos']??<String,List<Map<String,dynamic>>>{};
         final photos=snapshot.data?['photos']??<String,List<Map<String,dynamic>>>{};
         final names=<String>{...groups,...memos.keys,...photos.keys,...added}.where((v)=>v!='전체'&&v.isNotEmpty).toList();
@@ -229,7 +268,10 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
           final rank=tradeRank(a).compareTo(tradeRank(b));
           return rank!=0?rank:originalOrder[a]!.compareTo(originalOrder[b]!);
         });
-        final extras=defaults.where((v)=>!names.contains(v)).toList();
+        final available=hasDirectory
+          ?[for(final g in directory)if(g['active']==true)'trade:${g['code']}']
+          :defaults;
+        final extras=available.where((v)=>!names.contains(v)).toList();
         final pending=est.connectionState!=ConnectionState.done||snapshot.connectionState!=ConnectionState.done;
         return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Row(children:[
@@ -251,7 +293,10 @@ class _ProjectSiteTabState extends State<ProjectSiteTab>{
             final width=(c.maxWidth-gap*(columns-1))/columns;
             return Wrap(key:ValueKey(columns>1?'site-wide-layout':'site-narrow-layout'),
               spacing:gap,runSpacing:gap,children:[
-                for(final name in names)tradeCard(name,width,memos,photos),
+                for(final name in names)tradeCard(name,width,memos,photos,
+                  items:itemsByTrade[name]??const [],
+                  legacy:hasDirectory&&!name.startsWith('trade:')&&!groups.contains(name),
+                  unclassified:unmapped.contains(name)),
               ]);
           })),
         ]);

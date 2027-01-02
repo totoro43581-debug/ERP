@@ -7,8 +7,9 @@ class FakeSite implements SitePhotoRepository {
   final saved=<Map<String,dynamic>>[
     {'trade':'필름','memo':'기존 현장 기록','created_at':'2026-12-29T00:00:00Z'},
   ];
+  Map<String,dynamic>? plan;
   @override
-  Future<Map<String,dynamic>> estimateTrades(String project) async => {
+  Future<Map<String,dynamic>> estimateTrades(String project) async => plan??{
     'source':'linked','trades':[{'trade':'철거','items':2},{'trade':'방수','items':1},{'trade':'주방가구(현장 미팅 이후 변동될 수 있습니다)','items':1}]
   };
   @override
@@ -121,4 +122,52 @@ void main(){
     expect(find.byKey(const ValueKey('site-narrow-layout')),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
+  testWidgets('mapped site trades retain code keys and legacy records after label change',(tester) async{
+    final repo=FakeSite();
+    repo.plan={
+      'source':'snapshot','catalog_revision':3,
+      'trade_catalog':[
+        {'code':'02','name':'철거','active':true},
+        {'code':'11','name':'욕실','active':true},
+        {'code':'13','name':'필름','active':true},
+      ],
+      'trades':[
+        {'trade':'trade:02','trade_code':'02','items':1,'estimate_items':[
+          {'code':'01-011','group':'철거','name':'보일러 바닥철거'}]},
+        {'trade':'trade:11','trade_code':'11','items':1,'estimate_items':[
+          {'code':'09-012','group':'거실욕실','name':'바닥타일 철거'}]},
+      ],
+    };
+    tester.view.physicalSize=const Size(1400,1000);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(
+      child:ProjectSiteTab(projectId:'p',repository:repo)))));
+    await tester.pumpAndSettle();
+    final bath=find.byKey(const ValueKey('site-trade:trade:11'));
+    expect(bath,findsOneWidget);
+    expect(find.byKey(const ValueKey('site-trade:trade:02')),findsOneWidget);
+    expect(find.text('기존 현장 기록'),findsOneWidget);
+    expect(find.text('기존 공정 기록'),findsOneWidget);
+    await tester.tap(find.descendant(of:bath,matching:find.text('계약 품목 1건')));
+    await tester.pumpAndSettle();
+    expect(find.text('바닥타일 철거'),findsOneWidget);
+    expect(find.text('보일러 바닥철거'),findsNothing);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.descendant(of:bath,matching:find.byType(TextField)),'욕실 철거 완료');
+    await tester.tap(find.byTooltip('욕실 메모 저장'));
+    await tester.pumpAndSettle();
+    expect(repo.saved.last['trade'],'trade:11');
+    (repo.plan!['trade_catalog'] as List)[1]['name']='욕실공사';
+    await tester.tap(find.text('새로고침'));
+    await tester.pumpAndSettle();
+    expect(bath,findsOneWidget);
+    expect(find.text('욕실공사'),findsOneWidget);
+    expect(find.text('욕실 철거 완료'),findsOneWidget);
+    expect(find.text('기존 현장 기록'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
 }

@@ -26,7 +26,7 @@ class SitePhotoRepository {
   Future<Map<String,List<Map<String,dynamic>>>> photoPreviews(String project)=>
     _previews(project,'hoho_site_photos','id,trade,path,created_at',3);
   Future<Map<String,dynamic>> estimateTrades(String project) async {
-    final result=await _db.rpc('hoho_site_estimate_trades',params:{'project_key':project});
+    final result=await _db.rpc('hoho_site_trade_plan',params:{'project_key':project});
     return Map<String,dynamic>.from(result as Map);
   }
   Future<List<Map<String,dynamic>>> memos(String project,String trade) async {
