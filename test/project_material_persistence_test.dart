@@ -80,6 +80,8 @@ void main() {
     expect(received?['source_index'],0);
     expect(received?['vendor_key'],'vendor-1');
     expect(received?['order_quantity'],2.5);
+    expect(received?['estimate_code'],'');
+    expect(received?['estimate_group'],'');
     expect(find.text('등록된 발주 내역 · 1건'),findsOneWidget);
     expect(find.text('등록 완료'),findsOneWidget);
     expect(find.text('발주 등록'),findsNothing);
@@ -94,13 +96,15 @@ void main() {
       {'id':'c','name':'철거 업체','category':'철거'},
     ];
     repo.data['estimate_lines']=[{'code':'05-001','group':'중문','name':'중문 설치'}];
+    repo.data['source_estimate_id']='estimate-1';
     repo.data['trade_catalog']={
-      'groups':[{'code':'09','name':'중문','aliases':['중문'],'active':true}],
+      'revision':3,'groups':[{'code':'09','name':'중문','aliases':['중문'],'active':true}],
       'item_rules':{'05-001':{'mode':'fixed','rooms':['현관'],'category':'중문','part':'중문','tradeCode':'09','vendorIds':['b']}},
     };
     var saves=0;
+    Map<String,dynamic>? received;
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(
-      child:ProjectOrderTab(projectId:'test-project',loadMaterials:repo.load,registerOrder:(_)async{saves++;}),
+      child:ProjectOrderTab(projectId:'test-project',loadMaterials:repo.load,registerOrder:(p)async{saves++;received=p;}),
     ))));
     await tester.pumpAndSettle();
     await tester.tap(find.text('발주 등록'));
@@ -117,6 +121,15 @@ void main() {
     await tester.tap(find.text('중문 업체 B').last);
     await tester.pumpAndSettle();
     expect(saves,0);
+    await tester.enterText(find.byType(TextFormField).at(0),'1');
+    await tester.enterText(find.byType(TextFormField).at(1),'EA');
+    await tester.tap(find.text('등록'));
+    await tester.pumpAndSettle();
+    expect(saves,1);
+    expect(received?['estimate_code'],'05-001');
+    expect(received?['estimate_group'],'중문');
+    expect(received?['expected_catalog_revision'],3);
+    expect(received?['expected_estimate_id'],'estimate-1');
     expect(tester.takeException(),isNull);
   });
 

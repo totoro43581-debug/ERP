@@ -188,3 +188,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - 전역 UI 디자인 개선: `lib/widget/ui/erp_theme.dart`에서 Material 3 기반 공통 버튼, 입력창, 카드, 팝업, 칩, 표, 툴팁 테마 정의. `main.dart`는 테마만 연결. 기존 UiTokens와 Pretendard 유지, 홈 배경/상단/사이드바, 공통 목록 및 버튼/다이얼로그 보완. 메뉴 계층·저장·권한·DB 변경 없음. 기존 화면의 명시적 스타일은 유지되며 개별 그래프·마감재 이미지는 후속 개선 대상. `test/erp_theme_test.dart` 및 웹 전체 빌드 CI 추가.
 
 - 관리 사이드바 `HomeItemManagementMenu`: 항목관리 하위에 업체관리·자재관리 배치. 관리자 상위 클릭은 공종/품목 설정, 일반 사용자는 폴더 펼침/접기만 가능하며 기존 업체 접근 유지. 기존 라우트 및 DB 변경 없음.
+
+- 발주 원본 연결: `hoho_order_register_linked` 신규 RPC 및 발주 레코드에 견적 ID/품목코드·분류·명칭, 공종코드·명칭, 업체분류, 항목관리 revision 저장. 서버는 원본 품목 존재/활성 공종/승인 업체/품목 및 업체 ID 제한/마감재 capability/명시적 공간·부위 규칙 검증. 자동 공간 분석은 기존 Dart 로직 유지. 미연결 수동 발주는 공종/품목 null로 저장하고 표시. 기존 RPC 호환 및 과거 발주 변경 없음. 지출·정산 연결은 다음 단계.

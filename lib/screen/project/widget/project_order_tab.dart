@@ -167,12 +167,19 @@ class _ProjectOrderTabState extends State<ProjectOrderTab> {
               try{
                 final params=<String,dynamic>{
                   'project_key':widget.projectId,'expected_revision':revision,'source_index':index,
-                  'vendor_key':vendor,'order_quantity':n,'order_unit':unit,'order_memo':memo};
+                  'vendor_key':vendor,'order_quantity':n,'order_unit':unit,'order_memo':memo,
+                  'expected_catalog_revision':(source['trade_catalog'] as Map?)?['revision'],
+                  'expected_estimate_id':(source['source_estimate_id']??'').toString(),
+                  'estimate_code':chosen?.code??'','estimate_group':chosen?.group??''};
                 if(widget.registerOrder!=null){await widget.registerOrder!(params);}
-                else{await Supabase.instance.client.rpc('hoho_order_register',params:params);}
+                else{await Supabase.instance.client.rpc('hoho_order_register_linked',params:params);}
                 if(ctx.mounted){refresh(()=>saving=false);Navigator.pop(ctx,true);}
               }catch(e){
-                if(ctx.mounted)refresh((){saving=false;error=e.toString().contains('revision conflict')
+                if(ctx.mounted)refresh((){saving=false;error=e.toString().contains('catalog revision conflict')||e.toString().contains('estimate source conflict')
+                  ?'항목관리 또는 연결 견적이 변경되었습니다. 취소하고 새로고침해 주세요.'
+                  :e.toString().contains('ineligible vendor')||e.toString().contains('invalid estimate')||e.toString().contains('invalid item trade')
+                    ?'품목 또는 업체 연결 상태가 변경되었습니다. 취소하고 새로고침해 주세요.'
+                  :e.toString().contains('revision conflict')
                   ?'마감재 저장본이 변경되었습니다. 취소하고 새로고침해 주세요.'
                   :e.toString().contains('already registered')
                     ?'이미 등록된 발주입니다. 취소하고 내역을 새로고침해 주세요.'
@@ -251,7 +258,8 @@ class _ProjectOrderTabState extends State<ProjectOrderTab> {
             for(final order in orders)
               _line(Map<String,String>.from(order['material'] as Map),
                 "${order['vendor_name']} · ${order['quantity']} ${order['unit']}",
-                extra:(order['memo']??'').toString()),
+                extra:(order['memo']??'').toString(),
+                linkedItem:order['estimate_item_code']==null?(order['catalog_revision']==null?'':'견적 품목 미연결'):'${order['trade_name']} · ${order['estimate_item_name']} (${order['estimate_item_code']})'),
             if(rows.isEmpty) const Padding(padding:EdgeInsets.symmetric(vertical:20),
               child:Text('선정된 제품이 없습니다.')),
             for(final category in categories) ...[
@@ -278,7 +286,7 @@ class _ProjectOrderTabState extends State<ProjectOrderTab> {
   Widget _heading(String text)=>Padding(padding:const EdgeInsets.only(top:16,bottom:6),
     child:Text(text,style:const TextStyle(fontSize:15,fontWeight:FontWeight.bold,color:teal)));
 
-  Widget _line(Map<String,String> row,String status,{VoidCallback? onRegister,String extra=''})=>Container(
+  Widget _line(Map<String,String> row,String status,{VoidCallback? onRegister,String extra='',String linkedItem=''})=>Container(
     margin:const EdgeInsets.only(bottom:6),padding:const EdgeInsets.all(10),
     decoration:BoxDecoration(border:Border.all(color:border),borderRadius:BorderRadius.circular(6)),
     child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -289,6 +297,7 @@ class _ProjectOrderTabState extends State<ProjectOrderTab> {
         for(final key in ['제조사','제품명 / 모델번호','규격','적용 위치','작업내용','특이사항','시공 특이사항'])
           if((row[key]??'').trim().isNotEmpty)
             Text('$key: ${row[key]}',style:const TextStyle(fontSize:13)),
+        if(linkedItem.isNotEmpty)Text(linkedItem,style:const TextStyle(fontSize:13,color:teal)),
         if(extra.isNotEmpty)Text('발주 메모: $extra',style:const TextStyle(fontSize:13)),
       ])),
       const SizedBox(width:8),
