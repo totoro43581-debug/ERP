@@ -79,7 +79,7 @@ void main(){
     await tester.pumpAndSettle();
     expect(find.text('견적 기준 합계'),findsOneWidget);
     expect(find.text('계약 기준 합계'),findsOneWidget);
-    expect(find.text('견적과 계약금액 차이 · 공종별 실행 차이는 견적 기준이며 실제 계약 이익은 상단에 별도 표시합니다.'),findsOneWidget);
+    expect(find.text('견적과 계약금액 차이 · 공종별 마진은 견적 기준이며 실제 계약 이익은 상단에 별도 표시합니다.'),findsOneWidget);
     expect(find.text('미산정'),findsNothing);
     expect(tester.takeException(),isNull);
   });
@@ -121,6 +121,9 @@ void main(){
     d['costGroups']=[{'category':'철거','trade_code':'02','supply':500000}];
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(child:ProjectSettlementTab(projectId:'p',loader:(_)async=>ProjectSettlement(d))))));
     await tester.pumpAndSettle();
+    expect(find.text('마진율'),findsNWidgets(2));
+    expect(find.text('마진'),findsOneWidget);
+    expect(find.text('차이율'),findsNothing);
     expect(find.text('0.00%'),findsOneWidget);
     expect(find.text('-100.00%'),findsNothing);
     expect(tester.takeException(),isNull);
