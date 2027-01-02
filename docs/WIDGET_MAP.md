@@ -198,3 +198,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - 프로젝트 정산 탭(10): `ProjectSettlementTab`, `ProjectSettlementRepository` 및 읽기 전용 `hoho_project_settlement_read` RPC. 계약 공급가/VAT/합계와 5차수 합계 일치 검증, 체크된 차수 수금, 날짜 확정 지급/미지급 및 날짜 미확정 지출 별도, 삭제 제외, 공종별 잠정 마진과 계약가 차이. 확정 견적 스냅샷 우선, 없으면 정확한 비테스트 연결 견적. 기존 분류 fallback과 불일치 안내. 기존 금액/지급 상태 변경 없음. 정산 확정·잠금·이력 및 실제 입금 원장은 후속 업무 정책 필요.
 
 - 실제 재무 연동: `hoho_project_expenses.is_test` 명시적 TEST ID/이름/메모/프로젝트·업체 isTest 표시 기반 분리(최초 105건 중 101건), 원본 보존. `hoho_expense_read` 기반 통합 결제내역·프로젝트 지출 및 `hoho_project_settlement_read` 동일 제외. 운영 신규 지출은 실제 승인 업체·동일 현장 발주만 제공, 테스트 프로젝트 정산 차단. 구 클라이언트 삽입도 trigger로 표시. 정산 새로고침 setState Future 반환 오류 수정. 테스트용 프로젝트 재무 별도 UI는 미구현.
+
+- 프로젝트 상세 종합현황(11, 기존 탭 순서 유지): `ProjectDashboardTab`/`ProjectDashboardRepository`와 읽기 전용 `hoho_project_dashboard_read`로 계약·지출·정산 및 저장 일정, 마감재, 발주, 현장 기록 집계. 기존 정산/현장 접근권한 재사용. 테스트 프로젝트 제외, 테스트 업체 배정 건수 별도, 테스트 발주 제외, 실제 업무 탭으로 이동. 저장 건수이지 공정 완료율 아님. 상단 `ProjectAmountCard`는 계약 공급가/VAT/합계 일치할 때만 표시하며 150만원 가상 기본값 및 무관한 견적 fallback 제거.

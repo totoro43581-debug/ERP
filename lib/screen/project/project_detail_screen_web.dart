@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'widget/project_expense_tab.dart';
 import 'widget/project_settlement_tab.dart';
+import 'widget/project_dashboard_tab.dart';
 import 'widget/project_site_tab.dart';
 import 'widget/project_material_tab.dart';
 import 'widget/project_order_tab.dart';
@@ -62,7 +63,8 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
     '현장',
     '지출',
     'AS',
-    '정산'
+    '정산',
+    '종합현황'
   ];
 
   String _s(dynamic v) => (v ?? '').toString();
@@ -192,7 +194,7 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
     final d = widget.projectData;
     final projectName = _s(d['project']).ifEmpty(_s(d['projectName'])).ifEmpty('프로젝트명 미지정');
     final address = _s(d['address1']).isNotEmpty ? '${_s(d['address1'])} ${_s(d['address2'])}'.trim() : _s(d['address']);
-    final statusText = _s(d['status']) == 'contract' ? '계약' : (_s(d['status']) == 'construct' ? '시공중' : '예정');
+    final statusText = _s(d['status']) == 'contract' ? '계약' : (_s(d['status']) == 'construct' ? '시공중' : _s(d['status']) == 'done' ? '완료' : '예정');
 
     return Scaffold(
       backgroundColor: const Color(0xffF5F8F7),
@@ -288,6 +290,9 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
       case 10:
         final settlementId=_s(widget.projectData['id'] ?? widget.projectData['docId']);
         return ProjectSettlementTab(key:ValueKey(settlementId),projectId:settlementId);
+      case 11:
+        final dashboardId=_s(widget.projectData['id'] ?? widget.projectData['docId']);
+        return ProjectDashboardTab(key:ValueKey('dashboard:$dashboardId'),projectId:dashboardId,onOpenTab:(i)=>_selectedTab.value=i);
       default:
         return Container(
           padding: const EdgeInsets.all(40),
