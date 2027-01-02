@@ -24,8 +24,8 @@ class WebTableStyle {
   static TextStyle headingTextStyle() {
     return const TextStyle(
       fontSize: 13,
-      fontWeight: FontWeight.w700,
-      color: Color(0xFF202826),
+      fontWeight: FontWeight.w600,
+      color: Color(0xFF183D37),
     );
   }
 

@@ -64,20 +64,20 @@ class UiButton extends StatelessWidget {
       height: height,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(UiTokens.controlRadius),
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
             color: bg(),
             border: border(),
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(UiTokens.controlRadius),
           ),
           alignment: Alignment.center,
           child: Text(
             text,
             style: TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: fg(),
             ),
           ),

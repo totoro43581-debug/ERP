@@ -23,7 +23,7 @@ class _WebTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 52,
-      color: const Color(0xFF000000),
+      color: UiTokens.deep,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Stack(
         alignment: Alignment.center,
@@ -41,7 +41,7 @@ class _WebTopBar extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(width: 8),
                 if (MediaQuery.sizeOf(context).width >= 680)
@@ -60,7 +60,7 @@ class _WebTopBar extends StatelessWidget {
                   Container(
                     constraints: const BoxConstraints(maxWidth: 150),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(20)),
+                    decoration: BoxDecoration(color: const Color(0xFF285B51), borderRadius: BorderRadius.circular(8)),
                     child: Text(userName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -68,7 +68,7 @@ class _WebTopBar extends StatelessWidget {
                   ),
                 const SizedBox(width: 8),
                 PopupMenuButton<int>(
-                  icon: const Icon(Icons.settings, color: Colors.white),
+                  icon: const Icon(Icons.settings_outlined, color: Colors.white),
                   onSelected: (value) async {
                     if (value == 10) {
                       await onHolidaySync();

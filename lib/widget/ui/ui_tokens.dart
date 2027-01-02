@@ -17,6 +17,11 @@ class UiTokens {
 
   // Accent (필요시 프로젝트 컬러로 변경)
   static const Color primary = Color(0xFF285B51);
+  static const Color deep = Color(0xFF183D37);
+  static const Color outline = Color(0xFF829994);
+  static const Color hover = Color(0xFFF0F5F3);
+  static const double controlRadius = 8;
+  static const double panelRadius = 12;
   static const Color selected = Color(0xFFEAF0EE);
   static const Color danger = Color(0xFFB42318);
 

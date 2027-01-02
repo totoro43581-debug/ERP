@@ -16,12 +16,12 @@ extension _ProjectMenu on _HomeScreenWebState {
 
   Widget _projectMenu() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     Container(height: 40, padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(color: _selectedIndex == 3 && _projectSubScreen == 'dashboard' ? const Color(0xFFEAF0EE) : Colors.transparent, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: _selectedIndex == 3 && _projectSubScreen == 'dashboard' ? UiTokens.selected : Colors.transparent, borderRadius: BorderRadius.circular(8)),
       child: Row(children: [
-        const Icon(Icons.folder_open_outlined, size: 18, color: Colors.black54),
+        const Icon(Icons.folder_open_outlined, size: 18, color: UiTokens.subText),
         const SizedBox(width: 10),
         Expanded(child: InkWell(onTap: () => _openProjectMenu('dashboard'), child: const Align(alignment: Alignment.centerLeft, child: Text('프로젝트', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))))),
-        IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(), icon: Icon(_isProjectFolderExpanded ? Icons.expand_less : Icons.expand_more, size: 16, color: Colors.black45), onPressed: () => _updateView(() => _isProjectFolderExpanded = !_isProjectFolderExpanded)),
+        IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(), icon: Icon(_isProjectFolderExpanded ? Icons.expand_less : Icons.expand_more, size: 16, color: UiTokens.subText), onPressed: () => _updateView(() => _isProjectFolderExpanded = !_isProjectFolderExpanded)),
       ])),
     if (_isProjectFolderExpanded)
       for (final item in const [('list','프로젝트 목록',Icons.folder_outlined),('overview','프로젝트 현황',Icons.assignment_outlined),('payments','입금 관리',Icons.account_balance_wallet_outlined),('expenses','결제내역',Icons.receipt_long_outlined)])
@@ -29,7 +29,7 @@ extension _ProjectMenu on _HomeScreenWebState {
           Padding(padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
             child: InkWell(onTap: () => _openProjectMenu(item.$1), borderRadius: BorderRadius.circular(8),
               child: Container(height: 36, padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: _selectedIndex == 3 && (_projectSubScreen == item.$1 || item.$1 == 'list' && ['detail','edit'].contains(_projectSubScreen)) ? const Color(0xFFEAF0EE) : Colors.transparent),
-                child: Row(children: [Icon(item.$3, size: 16, color: Colors.black54), const SizedBox(width: 10), Text(item.$2, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))])))),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: _selectedIndex == 3 && (_projectSubScreen == item.$1 || item.$1 == 'list' && ['detail','edit'].contains(_projectSubScreen)) ? UiTokens.selected : Colors.transparent),
+                child: Row(children: [Icon(item.$3, size: 16, color: UiTokens.subText), const SizedBox(width: 10), Text(item.$2, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))])))),
   ]);
 }

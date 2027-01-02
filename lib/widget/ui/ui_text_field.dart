@@ -50,11 +50,11 @@ class UiTextField extends StatelessWidget {
               vertical: 12,
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(UiTokens.controlRadius),
               borderSide: const BorderSide(color: UiTokens.line),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(UiTokens.controlRadius),
               borderSide: const BorderSide(color: UiTokens.primary, width: 1.2),
             ),
           ),

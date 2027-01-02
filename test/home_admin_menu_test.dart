@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoho/screen/home/home_screen_web.dart';
+import 'package:hoho/widget/ui/erp_theme.dart';
 
 void main(){
   testWidgets('admin menu tiles paint above decorated sidebar and retain selection and navigation',(tester) async{
     var selected='trades';
-    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Align(
+    await tester.pumpWidget(MaterialApp(theme:buildErpTheme(),home:Scaffold(body:Align(
       alignment:Alignment.topLeft,
       child:Container(
         width:184,

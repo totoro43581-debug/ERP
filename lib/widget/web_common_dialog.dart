@@ -8,20 +8,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:hoho/widget/web_common_button.dart';
+import 'ui/ui_tokens.dart';
 
 class WebCommonDialog {
   // ============================================================
   // 수정1차: 공통 버튼 스타일(회색 바탕 + 보라 글자/테두리)
   // ============================================================
   static ButtonStyle greyPurpleBtn() {
-    const purple = Color(0xFF000000);
+    const purple = UiTokens.deep;
     return ElevatedButton.styleFrom(
-      backgroundColor: const Color(0xFFDCEEFF),
+      backgroundColor: UiTokens.selected,
       foregroundColor: purple,
       elevation: 0,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(UiTokens.controlRadius),
         side: const BorderSide(color: purple),
       ),
     );
@@ -69,6 +70,7 @@ class WebCommonDialog {
           actions: [
             WebCommonButton.pill(
               text: cancelText,
+              type: WebButtonType.edit,
               onPressed: () {
                 onCancel?.call();
                 Navigator.pop(context);
@@ -76,6 +78,7 @@ class WebCommonDialog {
             ),
             WebCommonButton.pill(
               text: okText,
+              type: WebButtonType.register,
               onPressed: () {
                 onOk?.call();
               },

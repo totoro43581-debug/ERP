@@ -184,3 +184,5 @@ ERP용 Supabase에 기존 마이그레이션 이후 `supabase/migrations/2026121
 - 격리 QA: `test/erp_synthetic_scenarios_test.dart` 6개 현장 유형 × 8개 업체 조건 = 48건, 공종별 240개 가상 업체. 계약 품목→공간/마감재 슬롯→발주 후보→잠정 공종 마진을 실제 업무 로직으로 검증. Supabase 초기화/운영 DB 쓰기 없음. 기존 위젯 회귀 테스트와 함께 Chrome CI에서 실행.
 
 - 사이드바 관리자 항목관리·자재관리 메뉴 `HomeAdminMenuTile`은 자체 투명 Material 위에 ListTile을 렌더링하여 색상이 있는 상위 DecoratedBox로 인해 발생하는 Flutter assertion을 방지한다. 기존 메뉴 배치·선택 상태·권한 유지. 회귀 테스트 `test/home_admin_menu_test.dart`. Chrome GPU 셰이더 오류는 별도 실행 환경 진단 대상.
+
+- 전역 UI 디자인 개선: `lib/widget/ui/erp_theme.dart`에서 Material 3 기반 공통 버튼, 입력창, 카드, 팝업, 칩, 표, 툴팁 테마 정의. `main.dart`는 테마만 연결. 기존 UiTokens와 Pretendard 유지, 홈 배경/상단/사이드바, 공통 목록 및 버튼/다이얼로그 보완. 메뉴 계층·저장·권한·DB 변경 없음. 기존 화면의 명시적 스타일은 유지되며 개별 그래프·마감재 이미지는 후속 개선 대상. `test/erp_theme_test.dart` 및 웹 전체 빌드 CI 추가.

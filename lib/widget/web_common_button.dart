@@ -9,6 +9,7 @@
 // ===================================================================
 
 import 'package:flutter/material.dart';
+import 'ui/ui_tokens.dart';
 
 enum WebButtonType { delete, register, edit, neutral }
 
@@ -28,7 +29,7 @@ class WebCommonButton extends StatelessWidget {
     required this.onPressed,
     this.type = WebButtonType.neutral,
     this.height = 32,
-    this.radius = 5,
+    this.radius = UiTokens.controlRadius,
     this.minWidth = 70,
     this.padding = const EdgeInsets.symmetric(horizontal: 10),
   });
@@ -40,7 +41,7 @@ class WebCommonButton extends StatelessWidget {
     required VoidCallback? onPressed,
     WebButtonType type = WebButtonType.neutral,
     double height = 32,
-    double radius = 5,
+    double radius = UiTokens.controlRadius,
     double minWidth = 70,
     EdgeInsets padding = const EdgeInsets.symmetric(horizontal: 10),
   }) {
@@ -77,7 +78,7 @@ class WebCommonButton extends StatelessWidget {
         break;
       case WebButtonType.edit:
         bg = Colors.white;
-        fg = Colors.black87;
+        fg = UiTokens.text;
         border = const Color(0xFFDDE5E3);
         break;
       case WebButtonType.neutral:
@@ -89,7 +90,7 @@ class WebCommonButton extends StatelessWidget {
 
     if (disabled) {
       bg = const Color(0xFFF5F8F7);
-      fg = const Color(0xFF64748B);
+      fg = UiTokens.subText;
       border = const Color(0xFFDDE5E3);
     }
 
@@ -104,6 +105,8 @@ class WebCommonButton extends StatelessWidget {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             backgroundColor: bg,
             foregroundColor: fg,
+            disabledBackgroundColor: UiTokens.bg,
+            disabledForegroundColor: UiTokens.subText,
             padding: padding,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(radius),

@@ -31,7 +31,6 @@ extension _Sidebar on _HomeScreenWebState {
     ];
 
     final isCustomerActive = _selectedIndex >= 0 && _selectedIndex <= 2;
-    final isManagementActive = _selectedIndex == 7;
 
     return Container(
       width: 184,
@@ -53,13 +52,13 @@ extension _Sidebar on _HomeScreenWebState {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: _isCustomerDashboard && isCustomerActive
-                        ? const Color(0xFFEAF0EE)
+                        ? UiTokens.selected
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.folder_shared_outlined, size: 18, color: Colors.black54),
+                      const Icon(Icons.folder_shared_outlined, size: 18, color: UiTokens.subText),
                       const SizedBox(width: 10),
                       Expanded(
                         child: InkWell(
@@ -74,7 +73,7 @@ extension _Sidebar on _HomeScreenWebState {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: Colors.black87,
+                                color: UiTokens.text,
                               ),
                             ),
                           ),
@@ -86,7 +85,7 @@ extension _Sidebar on _HomeScreenWebState {
                         icon: Icon(
                           _isCustomerFolderExpanded ? Icons.expand_less : Icons.expand_more,
                           size: 16,
-                          color: Colors.black45,
+                          color: UiTokens.subText,
                         ),
                         onPressed: () => _updateView(() => _isCustomerFolderExpanded = !_isCustomerFolderExpanded),
                       ),
@@ -108,7 +107,7 @@ extension _Sidebar on _HomeScreenWebState {
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
                             color: !_isCustomerDashboard && (_popupIndex == null) && _selectedIndex == i
-                                ? const Color(0xFFEAF0EE)
+                                ? UiTokens.selected
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -118,8 +117,8 @@ extension _Sidebar on _HomeScreenWebState {
                                 icons[i],
                                 size: 16,
                                 color: !_isCustomerDashboard && (_popupIndex == null) && _selectedIndex == i
-                                    ? const Color(0xFF183D37)
-                                    : Colors.black54,
+                                    ? UiTokens.deep
+                                    : UiTokens.subText,
                               ),
                               const SizedBox(width: 10),
                               Text(
@@ -130,8 +129,8 @@ extension _Sidebar on _HomeScreenWebState {
                                       ? FontWeight.w600
                                       : FontWeight.w500,
                                   color: !_isCustomerDashboard && (_popupIndex == null) && _selectedIndex == i
-                                      ? const Color(0xFF183D37)
-                                      : Colors.black87,
+                                      ? UiTokens.deep
+                                      : UiTokens.text,
                                 ),
                               ),
                             ],
@@ -158,7 +157,7 @@ extension _Sidebar on _HomeScreenWebState {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: (_popupIndex == null) && _selectedIndex == i
-                        ? const Color(0xFFEAF0EE)
+                        ? UiTokens.selected
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -168,8 +167,8 @@ extension _Sidebar on _HomeScreenWebState {
                         icons[i],
                         size: 18,
                         color: (_popupIndex == null) && _selectedIndex == i
-                            ? const Color(0xFF183D37)
-                            : Colors.black54,
+                            ? UiTokens.deep
+                            : UiTokens.subText,
                       ),
                       const SizedBox(width: 10),
                       Text(
@@ -180,8 +179,8 @@ extension _Sidebar on _HomeScreenWebState {
                               ? FontWeight.w600
                               : FontWeight.w500,
                           color: (_popupIndex == null) && _selectedIndex == i
-                              ? const Color(0xFF183D37)
-                              : Colors.black87,
+                              ? UiTokens.deep
+                              : UiTokens.text,
                         ),
                       ),
                     ],
@@ -202,13 +201,13 @@ extension _Sidebar on _HomeScreenWebState {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: _selectedIndex == 7 && _managementSubScreen == 'dashboard'
-                        ? const Color(0xFFEAF0EE)
+                        ? UiTokens.selected
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.admin_panel_settings_outlined, size: 18, color: Colors.black54),
+                      const Icon(Icons.admin_panel_settings_outlined, size: 18, color: UiTokens.subText),
                       const SizedBox(width: 10),
                       Expanded(
                         child: InkWell(
@@ -223,7 +222,7 @@ extension _Sidebar on _HomeScreenWebState {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: Colors.black87,
+                                color: UiTokens.text,
                               ),
                             ),
                           ),
@@ -235,7 +234,7 @@ extension _Sidebar on _HomeScreenWebState {
                         icon: Icon(
                           _isManagementFolderExpanded ? Icons.expand_less : Icons.expand_more,
                           size: 16,
-                          color: Colors.black45,
+                          color: UiTokens.subText,
                         ),
                         onPressed: () => _updateView(() => _isManagementFolderExpanded = !_isManagementFolderExpanded),
                       ),
@@ -257,13 +256,13 @@ extension _Sidebar on _HomeScreenWebState {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           color: _selectedIndex == 7 && _managementSubScreen == 'vendors'
-                              ? const Color(0xFFEAF0EE)
+                              ? UiTokens.selected
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Row(
                           children: [
-                            Icon(Icons.business_outlined, size: 16, color: Colors.black54),
+                            Icon(Icons.business_outlined, size: 16, color: UiTokens.subText),
                             SizedBox(width: 10),
                             Text('업체 관리', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                           ],
@@ -293,13 +292,13 @@ extension _Sidebar on _HomeScreenWebState {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           color: _selectedIndex == 7 && _managementSubScreen == 'users'
-                              ? const Color(0xFFEAF0EE)
+                              ? UiTokens.selected
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Row(
                           children: [
-                            Icon(Icons.people_outline, size: 16, color: Colors.black54),
+                            Icon(Icons.people_outline, size: 16, color: UiTokens.subText),
                             SizedBox(width: 10),
                             Text('이용자 관리', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                           ],
@@ -321,7 +320,7 @@ extension _Sidebar on _HomeScreenWebState {
                         ),
                         child: const Row(
                           children: [
-                            Icon(Icons.event_available_outlined, size: 16, color: Colors.black54),
+                            Icon(Icons.event_available_outlined, size: 16, color: UiTokens.subText),
                             SizedBox(width: 10),
                             Text('공휴일 동기화', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                           ],
@@ -343,13 +342,13 @@ extension _Sidebar on _HomeScreenWebState {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           color: _selectedIndex == 7 && _managementSubScreen == 'recycleBin'
-                              ? const Color(0xFFEAF0EE)
+                              ? UiTokens.selected
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Row(
                           children: [
-                            Icon(Icons.delete_outline, size: 16, color: Colors.black54),
+                            Icon(Icons.delete_outline, size: 16, color: UiTokens.subText),
                             SizedBox(width: 10),
                             Text('휴지통 관리', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                           ],
@@ -382,9 +381,16 @@ class HomeAdminMenuTile extends StatelessWidget {
     type:MaterialType.transparency,
     child:ListTile(
       dense:true,
-      leading:Icon(icon,size:16),
-      title:Text(label,style:const TextStyle(fontSize:13)),
-      selected:selected,
+      visualDensity:VisualDensity.compact,
+      minTileHeight:36,
+      contentPadding:const EdgeInsets.symmetric(horizontal:12),
+      minLeadingWidth:16,
+      horizontalTitleGap:10,
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
+      leading:Icon(icon,size:16,color:selected?UiTokens.deep:UiTokens.subText),
+      title:Text(label,style:TextStyle(fontSize:13,fontWeight:selected?FontWeight.w600:FontWeight.w500,
+        color:selected?UiTokens.deep:UiTokens.text)),
+      selected:selected,selectedTileColor:UiTokens.selected,
       onTap:onTap,
     ),
   );

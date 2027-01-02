@@ -1,4 +1,5 @@
 import 'package:hoho/widget/backspace_region.dart';
+import 'package:hoho/widget/ui/ui_tokens.dart';
 // lib/screen/home/home_screen_web.dart
 // ============================================================
 // HomeScreenWeb — 왼쪽 사이드바 및 모던 UI 적용 버전
@@ -255,7 +256,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
     return Scaffold(
       key:_shellKey,
       drawer:narrow?Drawer(width:224,backgroundColor:Colors.white,child:SafeArea(child:_buildSidebar())):null,
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: UiTokens.bg,
       body: Column(
         children: [
           _buildTopBar(),
@@ -265,7 +266,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
                 if(!narrow) _buildSidebar(),
                 Expanded(
                   child: Container(
-                    color: const Color(0xFFF8FAFC),
+                    color: UiTokens.bg,
                     padding: EdgeInsets.all(width<720?4:10),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
@@ -275,15 +276,7 @@ class _HomeScreenWebState extends State<HomeScreenWeb> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
-                          boxShadow: const [
-                            BoxShadow(
-                              blurRadius: 12,
-                              spreadRadius: 0,
-                              offset: Offset(0, 4),
-                              color: Color(0x14000000),
-                            ),
-                          ],
-                          border: const Border.fromBorderSide(BorderSide(color: Color(0xFFDCEEFF))),
+                          border: UiTokens.border1(),
                         ),
                         child: Stack(
                           children: [

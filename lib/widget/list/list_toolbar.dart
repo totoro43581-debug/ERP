@@ -32,7 +32,7 @@ class _ListToolbarState extends State<_ListToolbar> {
         final actions = Row(mainAxisSize: MainAxisSize.min, children: [
           if (c.showDeleteButton) ...[
             WebCommonButton.pill(
-                text: '삭제', onPressed: c.onDeleteTap, type: WebButtonType.delete, minWidth: 54, radius: 5, height: 30),
+                text: '삭제', onPressed: c.onDeleteTap, type: WebButtonType.delete, minWidth: 54, radius: 8, height: 30),
             const SizedBox(width: 6)
           ],
           SizedBox(width: 66, height: 30, child: _LimitDropdown(value: c.limit, onChanged: c.onLimitChanged)),
@@ -59,21 +59,21 @@ class _ListToolbarState extends State<_ListToolbar> {
                           prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Colors.black54),
                           prefixIconConstraints: const BoxConstraints(minWidth: 34),
                           enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(5),
+                              borderRadius: BorderRadius.circular(8),
                               borderSide: const BorderSide(color: Color(0xffdde5e3))),
                           focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(5),
+                              borderRadius: BorderRadius.circular(8),
                               borderSide: const BorderSide(color: Color(0xff35685f))))))),
           if (c.showRegisterButton) ...[
             const SizedBox(width: 8),
             FilledButton.icon(
                 style: FilledButton.styleFrom(
-                    backgroundColor: c.compactToolbar ? const Color(0xff285b51) : const Color(0xff35685f),
+                    backgroundColor: const Color(0xff285b51),
                     foregroundColor: Colors.white,
                     minimumSize: const Size(72, 30),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(c.compactToolbar ? 5 : 9))),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
                 onPressed: c.onRegisterTap,
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('등록', style: TextStyle(fontSize: 13)))
