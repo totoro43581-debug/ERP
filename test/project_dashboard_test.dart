@@ -26,14 +26,18 @@ void main(){
     final restricted=ProjectDashboard(fixture()..remove('operations'));
     expect(restricted.hasOperations,isFalse);expect(restricted.count('site','photos'),isNull);
   });
-  testWidgets('dashboard opens actual tab and refreshes',(tester)async{
-    var calls=0;int? tab;
-    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(child:ProjectDashboardTab(projectId:'p',onOpenTab:(v)=>tab=v,loader:(_)async{calls++;return ProjectDashboard(fixture());})))));
+  testWidgets('dashboard opens popup without leaving and refreshes',(tester)async{
+    var calls=0;String? section;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(child:ProjectDashboardTab(projectId:'p',detailLoader:(_,s,__)async{section=s;return {'finance':fixture()['finance']};},loader:(_)async{calls++;return ProjectDashboard(fixture());})))));
     await tester.pumpAndSettle();
     expect(find.text('프로젝트 종합현황'),findsOneWidget);
     expect(find.text('테스트 지출 2건 제외'),findsOneWidget);
     await tester.tap(find.text('상세 보기').first);
-    expect(tab,3);
+    await tester.pumpAndSettle();
+    expect(section,'contract');
+    expect(find.text('계약 및 수금 상세'),findsOneWidget);
+    await tester.tap(find.text('닫기'));await tester.pumpAndSettle();
+    expect(find.text('프로젝트 종합현황'),findsOneWidget);
     await tester.tap(find.text('새로고침'));await tester.pumpAndSettle();
     expect(calls,2);expect(tester.takeException(),isNull);
   });

@@ -56,4 +56,15 @@ void main(){
     expect(tester.takeException(),isNull);
   });
 
+  test('mismatched contract and estimate cannot calculate trade margins',(){
+    final d=fixture();
+    d['contractSupply']=1095410;d['contractVat']=109540;d['contractTotal']=1204950;
+    d['estimateLines']=[{'code':'01-011','group':'철거','amount':257100},{'code':'09-012','group':'거실욕실','amount':8944550}];
+    final s=ProjectSettlement(d);
+    expect(s.estimateGross,9201650);
+    expect(s.canCalculateTradeMargin,isFalse);
+    expect(ProjectSettlement(fixture()).canCalculateTradeMargin,isTrue);
+    expect(s.margin,595410);
+  });
+
 }

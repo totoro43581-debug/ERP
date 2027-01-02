@@ -292,7 +292,7 @@ class _ProjectDetailScreenWebState extends State<ProjectDetailScreenWeb> {
         return ProjectSettlementTab(key:ValueKey(settlementId),projectId:settlementId);
       case 11:
         final dashboardId=_s(widget.projectData['id'] ?? widget.projectData['docId']);
-        return ProjectDashboardTab(key:ValueKey('dashboard:$dashboardId'),projectId:dashboardId,onOpenTab:(i)=>_selectedTab.value=i);
+        return ProjectDashboardTab(key:ValueKey('dashboard:$dashboardId'),projectId:dashboardId);
       default:
         return Container(
           padding: const EdgeInsets.all(40),

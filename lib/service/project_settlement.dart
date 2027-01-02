@@ -103,5 +103,8 @@ class ProjectSettlement {
     }
     return [for(final k in {...gross.keys,...cost.keys})SettlementTrade(labels[k]!, (gross[k]??0)*10/11,cost[k]??0)];
   }
+  num? get estimateGross=>hasLineAmounts?maps(data['estimateLines']).fold<num>(0,(sum,l)=>sum+num.parse('${l['amount']}')):null;
+  static bool reconciledAmounts(num? estimateGross,int? contractTotal,int? contractSupply)=>estimateGross!=null&&contractTotal!=null&&contractSupply!=null&&(estimateGross-contractTotal).abs()<0.000001&&(estimateGross*10/11-contractSupply).abs()<=1;
+  bool get canCalculateTradeMargin=>validContract&&reconciledAmounts(estimateGross,total,supply);
   num? get contractDifference=>validContract&&hasLineAmounts?supply!-trades.fold<num>(0,(s,t)=>s+t.customer):null;
 }

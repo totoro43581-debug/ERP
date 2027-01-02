@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hoho/service/project_margin.dart';
+import 'package:hoho/service/project_settlement.dart';
 import 'package:hoho/service/trade_catalog.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/service/erp_store.dart';
@@ -16,7 +17,7 @@ class ProjectExpenseReference extends StatefulWidget {
 }
 
 class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
-  int? _customer;
+  int? _customer, _contractTotal;
   List<Map<String, dynamic>> _lines = [];
   String _message = '계약 견적서 조회 중…';
   bool _error = false;
@@ -29,14 +30,16 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
   }
 
   Future<void> _load() async {
-    setState(() { _error = false; _customer = null; _lines = []; _message = '계약 견적서 조회 중…'; });
+    setState(() { _error = false; _customer = null; _contractTotal = null; _lines = []; _message = '계약 견적서 조회 중…'; });
     try {
       await TradeCatalog.load();
       final project = (await ErpStore.instance.collection('receptions').doc(widget.projectId).get()).data();
       if (project == null || project['isDeleted'] == true) throw StateError('계약 정보 없음');
       final id = (project['contractEstimate'] ?? '').toString().trim();
-      final supply = int.tryParse('${project['payTotalSupply']}');
-      if (id.isEmpty || supply == null || supply <= 0) {
+      final supply = ProjectSettlement.money(project['payTotalSupply']);
+      final vat=ProjectSettlement.money(project['payTotalVat']);
+      final total=ProjectSettlement.money(project['payTotalSum']);
+      if (id.isEmpty || supply == null || supply <= 0 || vat==null || total==null || supply+vat!=total) {
         if (mounted) setState(() => _message = '계약 견적서 및 공급가액을 확인하세요.');
         return;
       }
@@ -52,12 +55,11 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
       final lines = <Map<String, dynamic>>[];
       for (final item in raw) {
         if (item is! Map) throw StateError('견적 품목 형식 오류');
-        if(item['isExcluded']==true||item['isExcluded']=='true')continue;
         final amount = num.tryParse('${item['amount']}');
         if (amount == null || !amount.isFinite) throw StateError('견적 금액 형식 오류');
         if (amount != 0) lines.add(Map<String, dynamic>.from(item));
       }
-      if (mounted) setState(() { _customer = supply; _lines = lines; _message = '표시할 견적 품목이 없습니다.'; });
+      if (mounted) setState(() { _customer = supply; _contractTotal=total; _lines = lines; _message = '표시할 견적 품목이 없습니다.'; });
     } catch (_) {
       if (mounted) setState(() { _error = true; _message = '계약 견적서 조회 실패'; });
     }
@@ -82,6 +84,8 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
     final rate = margin == null || customer == null || customer == 0 ? '—' : '${(margin / customer * 100).toStringAsFixed(2)}%';
     final groups = customer == null || execution == null ? <ProjectMarginRow>[] : ProjectMargin.calculate(_lines, widget.expenses);
     final difference = customer == null ? 0 : customer - groups.fold<num>(0, (sum, row) => sum + row.customer);
+    final gross=_lines.fold<num>(0,(sum,l)=>sum+num.parse('${l['amount']}'));
+    final reconciled=ProjectSettlement.reconciledAmounts(gross,_contractTotal,customer);
     final values = [('고객가 (VAT 별도)', _won(customer)), ('실행가 (VAT 별도)', _won(execution)),
       ('현재 마진 (VAT 별도)', _won(margin)), ('마진율', rate)];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -102,12 +106,13 @@ class _ProjectExpenseReferenceState extends State<ProjectExpenseReference> {
           const SizedBox(height:8),
           const Text('VAT 별도 · 저장된 지출 기준',style:TextStyle(fontSize:12,color:Color(0xFF66736F))),
           if (customer != null && execution != null) ...[
-            _groupRow('통합공종','고객가','실행가','마진율',header:true),
+            if(!reconciled) Text('견적과 계약금액 불일치 · 공종별 마진 미산정\n연결 견적 ${_won(gross)} / 계약 ${_won(_contractTotal)} (VAT 포함)',style:const TextStyle(fontSize:12,color:Color(0xffB84040))),
+            _groupRow('통합공종','견적 공급가','실행가','마진율',header:true),
             for(final row in groups)
-              _groupRow(row.category,_money.format(row.customer),_money.format(row.execution),row.rate == null ? '미산정' : '${row.rate!.toStringAsFixed(2)}%',negative:row.margin<0),
+              _groupRow(row.category,_money.format(row.customer),_money.format(row.execution),!reconciled||row.rate == null ? '미산정' : '${row.rate!.toStringAsFixed(2)}%',negative:reconciled&&row.margin<0),
             if(difference.abs()>0.000001)
               _groupRow('계약가 차이',_money.format(difference),'—','—'),
-            _groupRow('합계',_money.format(customer),_money.format(execution),rate,header:true),
+            _groupRow('계약 기준 합계',_money.format(customer),_money.format(execution),rate,header:true),
             const Padding(padding:EdgeInsets.symmetric(vertical:6),child:Text('통합공종 기준 · 미연결 분류 별도 표시 · 현재 마진은 잠정값',style:TextStyle(fontSize:12,color:Color(0xFF66736F)))),
           ] else const Text('계약 견적 및 지출 조회 후 표시됩니다.',style:TextStyle(fontSize:13)),
           const Divider(),

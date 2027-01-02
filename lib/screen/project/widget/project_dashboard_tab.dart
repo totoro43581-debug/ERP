@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:hoho/service/project_dashboard.dart';
+import 'project_dashboard_detail_dialog.dart';
 
 class ProjectDashboardTab extends StatefulWidget{
   final String projectId;
-  final ValueChanged<int> onOpenTab;
+  final Future<Map<String,dynamic>> Function(String,String,int)? detailLoader;
   final Future<ProjectDashboard> Function(String)? loader;
-  const ProjectDashboardTab({super.key,required this.projectId,required this.onOpenTab,this.loader});
+  const ProjectDashboardTab({super.key,required this.projectId,this.detailLoader,this.loader});
   @override State<ProjectDashboardTab> createState()=>_ProjectDashboardTabState();
 }
 class _ProjectDashboardTabState extends State<ProjectDashboardTab>{
@@ -29,7 +30,7 @@ class _ProjectDashboardTabState extends State<ProjectDashboardTab>{
     decoration:BoxDecoration(color:Colors.white,border:Border.all(color:line),borderRadius:BorderRadius.circular(8)),
     child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[Icon(icon,color:teal,size:17),const SizedBox(width:6),Expanded(child:Text(label,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w600))),
-        TextButton(onPressed:()=>widget.onOpenTab(tab),child:const Text('상세 보기'))]),
+        TextButton(onPressed:()=>showDialog<void>(context:context,builder:(_)=>ProjectDashboardDetailDialog(projectId:widget.projectId,title:label,section:const {0:'schedule',3:'contract',5:'material',6:'order',7:'site',8:'expense',10:'settlement'}[tab]!,loader:widget.detailLoader)),child:const Text('상세 보기'))]),
       const Divider(height:1,color:line),const SizedBox(height:4),...children,
     ]));
   Widget grid(List<Widget> cards)=>LayoutBuilder(builder:(context,c){
